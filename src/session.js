@@ -1,0 +1,148 @@
+// Account + key handling: sign up, sign in/unlock, recovery, password change,
+// lock and sign out. The data key lives only in memory while unlocked.
+import * as C from './crypto.js';
+import { supabase } from './supa.js';
+
+let unlocked = null; // { userId, email, dataKey, keyring }
+
+export const current = () => unlocked;
+
+export async function getUser() {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user || null;
+}
+
+async function fetchKeyring(userId) {
+  const { data, error } = await supabase.from('keyrings').select('*').eq('user_id', userId).maybeSingle();
+  if (error) throw friendly(error);
+  return data;
+}
+
+function friendly(err) {
+  const m = String(err?.message || err);
+  if (/Invalid login credentials/i.test(m)) return new Error('That email and password don\'t match. Check both and try again.');
+  if (/Email not confirmed/i.test(m)) return new Error('Please confirm your email first: open the link we sent you.');
+  if (/rate limit|too many/i.test(m)) return new Error('Too many tries. Wait a few minutes and try again.');
+  if (/already registered/i.test(m)) return new Error('There\'s already an account with that email. Try signing in.');
+  if (/Failed to fetch|NetworkError/i.test(m)) return new Error('Can\'t reach the server. Check your connection.');
+  return err instanceof Error ? err : new Error(m);
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 30)); // let the "Unlocking…" text paint before heavy work
+
+export async function signUp(email, password) {
+  await C.ready();
+  const problem = C.passwordProblem(password, email);
+  if (problem) throw new Error(problem);
+  await tick();
+  const { loginToken } = C.deriveFromPassword(email, password);
+  const { data, error } = await supabase.auth.signUp({
+    email: C.normalizeEmail(email),
+    password: loginToken,
+    options: { emailRedirectTo: location.origin + '/' },
+  });
+  if (error) throw friendly(error);
+  // With email confirmation on, there's no session until the link is clicked.
+  // Supabase hides whether the email already existed (no identities returned).
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    throw new Error('There\'s already an account with that email. Try signing in.');
+  }
+  return { needsConfirm: !data.session };
+}
+
+/**
+ * Sign in (if needed) and unlock. Returns { recoveryKey } the very first time,
+ * when the account's keys are created, so the user can save it.
+ */
+export async function signInAndUnlock(email, password) {
+  await C.ready();
+  await tick();
+  const { loginToken, wrapKey } = C.deriveFromPassword(email, password);
+  try {
+    let user = await getUser();
+    if (!user || C.normalizeEmail(user.email) !== C.normalizeEmail(email)) {
+      if (user) await supabase.auth.signOut({ scope: 'local' });
+      const { data, error } = await supabase.auth.signInWithPassword({ email: C.normalizeEmail(email), password: loginToken });
+      if (error) throw friendly(error);
+      user = data.user;
+    }
+    let keyring = await fetchKeyring(user.id);
+    let recoveryKey = null, dataKey;
+    if (!keyring) {
+      const made = C.keyringFromWrapKey(wrapKey);
+      const { data, error } = await supabase.from('keyrings').insert(made.stored).select().single();
+      if (error) throw friendly(error);
+      keyring = data; recoveryKey = made.recoveryKey; dataKey = made.dataKey;
+    } else {
+      try { dataKey = C.unlockWithWrapKey(keyring, wrapKey); }
+      catch { throw new Error('That password doesn\'t unlock your data. If you changed it on another device, use the new one.'); }
+    }
+    unlocked = { userId: user.id, email: C.normalizeEmail(user.email), dataKey, keyring };
+    return { recoveryKey };
+  } finally { C.wipe(wrapKey); }
+}
+
+/** After a password-reset email: unlock with the recovery key and set a new password. */
+export async function resetWithRecoveryKey(recoveryKeyText, newPassword) {
+  await C.ready();
+  const user = await getUser();
+  if (!user) throw new Error('The reset link has expired. Ask for a new one.');
+  const problem = C.passwordProblem(newPassword, user.email);
+  if (problem) throw new Error(problem);
+  const keyring = await fetchKeyring(user.id);
+  if (!keyring) throw new Error('This account has no saved data yet. Just sign in with a new password.');
+  const dataKey = C.unlockWithRecovery(keyring, recoveryKeyText); // throws if wrong
+  await tick();
+  const r = C.rewrapForPassword(dataKey, user.email, newPassword);
+  const { error: e1 } = await supabase.auth.updateUser({ password: r.loginToken });
+  if (e1) throw friendly(e1);
+  const { data, error: e2 } = await supabase.from('keyrings')
+    .update({ kdf_version: r.kdf_version, wrapped_key_pw: r.wrapped_key_pw }).eq('user_id', user.id).select().single();
+  if (e2) throw friendly(e2);
+  unlocked = { userId: user.id, email: C.normalizeEmail(user.email), dataKey, keyring: data };
+}
+
+/** Change password while unlocked. Data stays as is; only the key wrapping changes. */
+export async function changePassword(currentPassword, newPassword) {
+  if (!unlocked) throw new Error('Unlock first.');
+  await C.ready();
+  const problem = C.passwordProblem(newPassword, unlocked.email);
+  if (problem) throw new Error(problem);
+  await tick();
+  C.unlockWithPassword(unlocked.keyring, unlocked.email, currentPassword); // proves they know it
+  const r = C.rewrapForPassword(unlocked.dataKey, unlocked.email, newPassword);
+  const { error: e1 } = await supabase.auth.updateUser({ password: r.loginToken });
+  if (e1) throw friendly(e1);
+  const { data, error: e2 } = await supabase.from('keyrings')
+    .update({ kdf_version: r.kdf_version, wrapped_key_pw: r.wrapped_key_pw }).eq('user_id', unlocked.userId).select().single();
+  if (e2) throw friendly(e2);
+  unlocked.keyring = data;
+}
+
+/** Make a new recovery key; the old one stops working. */
+export async function newRecoveryKey() {
+  if (!unlocked) throw new Error('Unlock first.');
+  await C.ready();
+  const r = C.rewrapForRecovery(unlocked.dataKey);
+  const { data, error } = await supabase.from('keyrings')
+    .update({ wrapped_key_recovery: r.wrapped_key_recovery }).eq('user_id', unlocked.userId).select().single();
+  if (error) throw friendly(error);
+  unlocked.keyring = data;
+  return r.recoveryKey;
+}
+
+export async function requestPasswordReset(email) {
+  const { error } = await supabase.auth.resetPasswordForEmail(C.normalizeEmail(email), { redirectTo: location.origin + '/#reset' });
+  if (error) throw friendly(error);
+}
+
+/** Forget the key; the account stays signed in so unlocking needs only the password. */
+export function lock() {
+  if (unlocked) C.wipe(unlocked.dataKey);
+  unlocked = null;
+}
+
+export async function signOut() {
+  lock();
+  await supabase.auth.signOut({ scope: 'local' });
+}

@@ -1,0 +1,35 @@
+# Budget
+
+A personal budgeting app for a small group of friends, built so that **nobody but you can read your data**: not the database, not the hosting company, and not whoever runs the app.
+
+## How your data stays private
+
+- Your password never leaves your device. The app turns it into two things: a login token (sent to the server to prove it's you) and an encryption key (kept on your device).
+- Everything you save is encrypted on your device before it's uploaded. The server only stores scrambled data.
+- At sign-up you get a **recovery key**. If you forget your password, it's the only way back in. Nobody can reset it for you, because nobody else can unlock your data.
+- The database also refuses to show anyone's rows to anyone else (row level security), as a second wall.
+- This code is public so anyone can check what it does. Every change runs automatic security tests.
+
+See [SECURITY.md](SECURITY.md) for the technical details.
+
+## Running it locally (developers)
+
+```sh
+npm ci
+cp .env.example .env          # fill in a Supabase URL and anon key
+npm run dev
+```
+
+Tests:
+
+```sh
+npm test                                                     # encryption tests
+DATABASE_URL=postgres://postgres@localhost:5432/postgres npm test   # + database security tests
+npx supabase start            # then see .github/workflows/ci.yml for the API security tests
+node tests/e2e/flow.mjs       # full browser walk-through against a local Supabase
+```
+
+## Deploying
+
+- **Database:** a Supabase project in the Canada (Central) region. Run the files in `supabase/migrations/` in order (SQL editor). In Authentication settings: confirm email on, minimum password length 64 (the app always sends a 64-character derived token, so this blocks anything else), Site URL = your Netlify address.
+- **Website:** Netlify, building from this repo (`netlify.toml`). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Netlify's environment variables. Never put the `service_role` key anywhere in this project.

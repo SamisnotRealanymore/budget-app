@@ -1,0 +1,50 @@
+# Security design
+
+## Goal
+
+Users should not have to trust the server, the hosting providers, or the app's administrator with their financial data. The server stores only ciphertext and the minimum metadata needed to sync.
+
+## Keys (`src/crypto.js`)
+
+| Key | Made from | Where it lives |
+|---|---|---|
+| Master key | Argon2id(password, salt = BLAKE2b(email)), 64 MiB, 3 passes | Memory only, wiped after use |
+| Login token | KDF(master key, id 1) | Sent to Supabase Auth as the account password (Supabase hashes it again) |
+| Wrap key | KDF(master key, id 2) | Memory only |
+| Data key | 32 random bytes | Server stores it only wrapped (XChaCha20-Poly1305) by the wrap key and by the recovery key |
+| Recovery key | 52 random symbols (~257 bits) | Shown once to the user; never stored |
+| Alert key pair | X25519 | Public key on server; secret key encrypted by the data key |
+
+Every record is encrypted with XChaCha20-Poly1305 using the data key, with associated data `rec/<user id>/<record id>`, so the server cannot move a ciphertext to another record or another user without detection. All primitives come from libsodium; there is no custom cryptography.
+
+## Server (`supabase/migrations/`)
+
+- `keyrings` and `records` have row level security enabled **and forced**; policies only match `user_id = auth.uid()`.
+- Anonymous users have no privileges on any table. Logged-in users can't delete keyrings or change the alert key pair.
+- The server assigns revision numbers and timestamps; clients can't fake them or change a row's owner.
+- Record size and per-account record count are capped to protect the shared free tier.
+- Supabase Auth minimum password length is 64, matching the derived token, so raw passwords can't be used.
+
+## Browser
+
+- Strict Content Security Policy (`security-headers.js`): scripts, styles and fonts only from this site; network only to this site and the Supabase project; no framing.
+- Fonts are bundled (no third-party requests).
+- The data key is held only in memory while unlocked. The app locks after 15 minutes without use or 5 minutes in the background. The on-device cache (IndexedDB) holds ciphertext only and is cleared on sign-out.
+
+## Tests
+
+- `tests/crypto.test.js`: key derivation, wrong password/recovery key rejection, tamper detection, cross-record and cross-user binding, no secrets in what's stored.
+- `tests/db/security.test.js`: RLS on every table, anon has no access, user A can't read, change, insert into, or delete from user B's data, server-assigned revisions, cascade delete.
+- `tests/api/api-security.test.js`: the same through the real Supabase API, plus "the server never receives the password or plaintext".
+- `tests/e2e/flow.mjs`: full browser flow (sign-up, email confirm, recovery key, sync across two devices, lock, password reset with recovery key, password change) under the production CSP.
+
+## Known limits
+
+- **Code delivery:** a malicious version of the website could capture passwords. Mitigation: public repository, deploys only from it, every change visible. This is inherent to all web-based end-to-end encryption.
+- **Metadata:** the server sees each user's email, number of records, sizes and timing.
+- **Email account takeover:** someone controlling a user's email could reset the login and delete or overwrite their ciphertext, but can't read it. Backups/export (planned) reduce this risk.
+- **Lost password and lost recovery key** means the data can't be recovered by anyone.
+
+## Reporting
+
+Found a problem? Please tell the maintainer privately rather than opening a public issue.
