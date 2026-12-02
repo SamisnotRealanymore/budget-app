@@ -27,6 +27,8 @@ function show(name, extra = {}) {
 
 function panel(inner) { return `<div class="auth"><form class="panel" novalidate>${inner}</form></div>`; }
 const brand = '<div class="brand"><i>$</i>Budget</div>';
+const G_LOGO = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.4 5.7c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
+const googleBtn = () => `<button class="btn wide gbtn" type="button" data-a="google" ${view.busy ? 'disabled' : ''}>${G_LOGO}Continue with Google</button><div class="or"><span>or use email</span></div>`;
 const errBox = () => (view.error ? `<div class="err" role="alert">${esc(view.error)}</div>` : '');
 const okBox = () => (view.ok ? `<div class="ok" role="status">${esc(view.ok)}</div>` : '');
 const busyBtn = (label, busyLabel) => `<button class="btn primary wide" type="submit" ${view.busy ? 'disabled' : ''}>${view.busy ? `<span class="spin"></span>${busyLabel}` : label}</button>`;
@@ -38,7 +40,7 @@ const screens = {
 
   setup: () => panel(`${brand}<h1>Almost there</h1><p>This copy of the app isn't connected to a database yet. Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> to the site's settings, then redeploy.</p>`),
 
-  signin: () => panel(`${brand}<h1>Sign in</h1>${okBox()}${errBox()}
+  signin: () => panel(`${brand}<h1>Sign in</h1>${okBox()}${errBox()}${googleBtn()}
     ${field('email', 'Email', 'email', `autocomplete="username" required value="${esc(view.email || remembered())}"`)}
     ${field('password', 'Password', 'password', 'autocomplete="current-password" required')}
     ${busyBtn('Sign in', 'Unlocking…')}
@@ -48,9 +50,17 @@ const screens = {
     <input type="email" name="email" autocomplete="username" value="${esc(view.email)}" hidden>
     ${field('password', 'Password', 'password', 'autocomplete="current-password" required autofocus')}
     ${busyBtn('Unlock', 'Unlocking…')}
-    <div class="alt"><button class="link" type="button" data-a="signout">Use another account</button><button class="link" type="button" data-a="go" data-to="forgot">Forgot password?</button></div>`),
+    <div class="alt"><button class="link" type="button" data-a="signout">Use another account</button><button class="link" type="button" data-a="go" data-to="reset">Forgot password?</button></div>`),
 
-  signup: () => panel(`${brand}<h1>Create your account</h1><p>Pick a password you'll remember. It's the key to your data, and it never leaves this device.</p>${errBox()}
+  setpass: () => panel(`${brand}<h1>Choose your unlock password</h1>
+    <p>Google signed you in as <b>${esc(view.email)}</b>. Now choose a password that locks your data. It never leaves this device, and Google never sees it, so only you can open your budget.</p>${errBox()}
+    <input type="email" name="email" autocomplete="username" value="${esc(view.email)}" hidden>
+    ${field('password', 'Unlock password', 'password', 'autocomplete="new-password" required minlength="12"', 'At least 12 characters. A short sentence works well.')}
+    ${field('password2', 'Unlock password again', 'password', 'autocomplete="new-password" required')}
+    ${busyBtn('Continue', 'Creating your keys…')}
+    <div class="alt"><button class="link" type="button" data-a="signout">Use another account</button></div>${lockNote}`),
+
+  signup: () => panel(`${brand}<h1>Create your account</h1>${errBox()}${googleBtn()}<p>Or pick a password you'll remember. It's the key to your data, and it never leaves this device.</p>
     ${field('email', 'Email', 'email', `autocomplete="username" required value="${esc(view.email || '')}"`)}
     ${field('password', 'Password', 'password', 'autocomplete="new-password" required minlength="12"', 'At least 12 characters. A short sentence works well.')}
     ${field('password2', 'Password again', 'password', 'autocomplete="new-password" required')}
@@ -157,6 +167,13 @@ const submit = {
       if (recoveryKey) show('recovery', { recoveryKey }); else await openApp();
     });
   },
+  async setpass(v) {
+    await run(async () => {
+      if (v.password !== v.password2) throw new Error('The two passwords don\'t match.');
+      const { recoveryKey } = await S.createUnlockPassword(v.password);
+      show('recovery', { recoveryKey });
+    });
+  },
   async unlock(v) {
     await run(async () => {
       const { recoveryKey } = await S.signInAndUnlock(view.email, v.password);
@@ -237,6 +254,7 @@ root.addEventListener('click', async (e) => {
   if (!b) { if (view.menu && !e.target.closest('.menu')) { view.menu = false; render(); } return; }
   const a = b.dataset.a;
   if (a === 'go') { show(b.dataset.to, { email: root.querySelector('#email')?.value || view.email }); }
+  else if (a === 'google') { await run(() => S.signInWithGoogle()); }
   else if (a === 'copykey') { try { await navigator.clipboard.writeText(view.recoveryKey); view.copied = true; render(); } catch { view.error = 'Copy didn\'t work here. Select the key and copy it by hand.'; render(); } }
   else if (a === 'savekey') download('budget-recovery-key.txt', keyFile(view.recoveryKey));
   else if (a === 'printkey') window.print();
@@ -287,8 +305,11 @@ async function start() {
     const u = await S.getUser();
     return show(u ? 'reset' : 'forgot', { email: u?.email, error: u ? '' : 'That reset link has expired. Ask for a new one.' });
   }
+  const params = new URLSearchParams(location.search + '&' + location.hash.slice(1));
+  const oauthError = params.get('error_description');
+  if (oauthError) history.replaceState(null, '', '/');
   const user = await S.getUser();
-  if (user) show('unlock', { email: user.email });
-  else show('signin');
+  if (user) show(await S.lockState(user), { email: user.email });
+  else show('signin', { error: oauthError ? 'Google sign-in didn\'t finish: ' + oauthError : '' });
 }
 start().catch((e) => { console.error(e); show('signin', { error: 'Something went wrong while starting. Reload the page.' }); });

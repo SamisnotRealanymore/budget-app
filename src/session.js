@@ -7,6 +7,50 @@ let unlocked = null; // { userId, email, dataKey, keyring }
 
 export const current = () => unlocked;
 
+/** True when the account can log in with an email + password (vs. Google only). */
+export function hasPasswordLogin(user) {
+  const providers = user?.app_metadata?.providers || (user?.app_metadata?.provider ? [user.app_metadata.provider] : []);
+  return providers.includes('email');
+}
+
+/** Google sign-in: Google proves who you are; your unlock password still never leaves this device. */
+export async function signInWithGoogle() {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin + '/', queryParams: { prompt: 'select_account' } },
+  });
+  if (error) throw friendly(error);
+}
+
+/**
+ * For a signed-in account: 'unlock' if it has keys (or logs in with a password,
+ * whose password is also its unlock password), 'setpass' if it's a new Google
+ * account that still needs to choose an unlock password.
+ */
+export async function lockState(user) {
+  if (hasPasswordLogin(user)) return 'unlock';
+  return (await fetchKeyring(user.id)) ? 'unlock' : 'setpass';
+}
+
+/** New Google account: choose the unlock password and create the keys. */
+export async function createUnlockPassword(password) {
+  await C.ready();
+  const user = await getUser();
+  if (!user) throw new Error('Your sign-in expired. Sign in again.');
+  const problem = C.passwordProblem(password, user.email);
+  if (problem) throw new Error(problem);
+  if (await fetchKeyring(user.id)) throw new Error('This account already has an unlock password. Use Unlock instead.');
+  await tick();
+  const { wrapKey } = C.deriveFromPassword(user.email, password);
+  try {
+    const made = C.keyringFromWrapKey(wrapKey);
+    const { data, error } = await supabase.from('keyrings').insert(made.stored).select().single();
+    if (error) throw friendly(error);
+    unlocked = { userId: user.id, email: C.normalizeEmail(user.email), dataKey: made.dataKey, keyring: data };
+    return { recoveryKey: made.recoveryKey };
+  } finally { C.wipe(wrapKey); }
+}
+
 export async function getUser() {
   const { data } = await supabase.auth.getSession();
   return data.session?.user || null;
@@ -94,8 +138,10 @@ export async function resetWithRecoveryKey(recoveryKeyText, newPassword) {
   const dataKey = C.unlockWithRecovery(keyring, recoveryKeyText); // throws if wrong
   await tick();
   const r = C.rewrapForPassword(dataKey, user.email, newPassword);
-  const { error: e1 } = await supabase.auth.updateUser({ password: r.loginToken });
-  if (e1) throw friendly(e1);
+  if (hasPasswordLogin(user)) {
+    const { error: e1 } = await supabase.auth.updateUser({ password: r.loginToken });
+    if (e1) throw friendly(e1);
+  }
   const { data, error: e2 } = await supabase.from('keyrings')
     .update({ kdf_version: r.kdf_version, wrapped_key_pw: r.wrapped_key_pw }).eq('user_id', user.id).select().single();
   if (e2) throw friendly(e2);
@@ -111,8 +157,10 @@ export async function changePassword(currentPassword, newPassword) {
   await tick();
   C.unlockWithPassword(unlocked.keyring, unlocked.email, currentPassword); // proves they know it
   const r = C.rewrapForPassword(unlocked.dataKey, unlocked.email, newPassword);
-  const { error: e1 } = await supabase.auth.updateUser({ password: r.loginToken });
-  if (e1) throw friendly(e1);
+  if (hasPasswordLogin(await getUser())) {
+    const { error: e1 } = await supabase.auth.updateUser({ password: r.loginToken });
+    if (e1) throw friendly(e1);
+  }
   const { data, error: e2 } = await supabase.from('keyrings')
     .update({ kdf_version: r.kdf_version, wrapped_key_pw: r.wrapped_key_pw }).eq('user_id', unlocked.userId).select().single();
   if (e2) throw friendly(e2);

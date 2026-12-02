@@ -44,3 +44,6 @@ header.bar .wrap.shell-h{display:flex;align-items:center;justify-content:space-b
 .modal .panel{width:100%;max-width:420px;background:var(--surface);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px}
 .mh{margin:0;font-size:1.1rem}
 .row2.mid{align-items:center}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--surface)}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.78rem}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}

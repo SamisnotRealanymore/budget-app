@@ -17,6 +17,10 @@ Users should not have to trust the server, the hosting providers, or the app's a
 
 Every record is encrypted with XChaCha20-Poly1305 using the data key, with associated data `rec/<user id>/<record id>`, so the server cannot move a ciphertext to another record or another user without detection. All primitives come from libsodium; there is no custom cryptography.
 
+## Google sign-in
+
+Google (via Supabase Auth) only proves who the user is. A Google-only account has no login password, so the app asks for a separate **unlock password** the first time; it is turned into the wrap key on the device exactly like a normal password and is never sent to Google or Supabase. The recovery key works the same way. Consequence: Google, or anyone who takes over the Google account, can sign in to the server as the user and could delete or overwrite their ciphertext, but cannot read it without the unlock password or recovery key.
+
 ## Server (`supabase/migrations/`)
 
 - `keyrings` and `records` have row level security enabled **and forced**; policies only match `user_id = auth.uid()`.

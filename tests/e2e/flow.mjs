@@ -99,7 +99,9 @@ await page.getByRole('button', { name: 'Lock now' }).click();
 await page.getByRole('heading', { name: 'Unlock' }).waitFor();
 assert.equal(await page.getByText('Coffee at Tims').count(), 0);
 
-// 6. forgot password -> reset link -> recovery key -> new password
+// 6. forgot password (signed out) -> reset link -> recovery key -> new password
+await page.getByRole('button', { name: 'Use another account' }).click();
+await page.getByRole('heading', { name: 'Sign in' }).waitFor();
 await page.getByRole('button', { name: 'Forgot password?' }).click();
 await page.getByRole('button', { name: 'Send reset link' }).click();
 await page.getByRole('status').waitFor();
