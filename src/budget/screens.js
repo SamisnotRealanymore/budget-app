@@ -994,6 +994,7 @@ function drawOv(){
   if(o.type==="manage"){title="Categories & rules";body=manageHTML()}
   if(o.type==="import"){title="Import statement";body=importHTML()}
   if(o.type==="goal"){title=o.arg;body=goalDetailHTML(o.arg)}
+  if(o.type==="unread"){title="Emails we couldn't read";body=unreadHTML()}
   if(o.type==="report"){const ym=o.arg;title=mName(ym)+" report";body=`<div class="crumbs"><button class="btn sm" data-a="rpmonth" data-m="${shiftMonth(ym,-1)}" aria-label="Previous month">‹ ${mShort(shiftMonth(ym,-1))}</button><span class="sp"></span>${ym<curYm()?`<button class="btn sm" data-a="rpmonth" data-m="${shiftMonth(ym,1)}" aria-label="Next month">${mShort(shiftMonth(ym,1))} ›</button>`:""}</div>${ym===curYm()?`<p class="hint">This month isn't over yet, so the numbers are so far.</p>`:""}${reportHTML(ym)}<div class="rdl"><button class="btn primary" data-a="rpdl" data-m="${ym}">Download report</button><button class="btn" data-a="rpcsv" data-m="${ym}">Download as spreadsheet (CSV)</button></div><p class="sub">Downloads are not encrypted: keep them somewhere private. Open the report and use Print to save it as a PDF.</p>`}
   if(o.type==="drill"){title=drillTitle(o.arg);body=drillHTML(o.arg)}
   if(o.type==="chart"){const c=CHARTS[o.arg];title=c.title;body=(["cashflow","cattrend","dow","srate"].includes(o.arg)?rangeChips():"")+`<div class="card chart">${c.sub?`<p class="sub" style="margin:0 0 10px">${c.sub()}</p>`:""}<div class="chbody" data-ch="${o.arg}" data-big="1">${c.render(true)}</div></div>`}
@@ -1124,6 +1125,7 @@ function renderSettings(){
   h+=`<section class="setsec"><h3>Bank alerts from Gmail</h3><p class="sub">Purchases show up by themselves a few minutes after your bank emails you. A small script in your own Gmail locks each alert so only you can read it.</p><div class="card setcard">
     <div class="setrow"><span>Status</span><span class="sub" id="alertstat">${ALERTS.off?"Not available yet":ALERTS.connected==null?"Checking…":ALERTS.connected?"On"+(ALERTS.last?" · last alert "+esc(ALERTS.last):""):"Not set up"}</span></div>
     <button class="setlink" data-a="alertsetup">${ALERTS.connected?"Set up again or change banks":"Set up bank alerts"}<span>›</span></button>
+    ${UNREAD.length?`<button class="setlink" data-a="unreadlist">Emails we couldn't read <span class="cnt">${UNREAD.length}</span><span>›</span></button>`:""}
     ${ALERTS.connected?`<button class="setlink" data-a="alertpull">Check for new alerts now<span>›</span></button><button class="setlink danger" data-a="alertoff">Turn off<span>›</span></button>`:""}</div></section>`;
   h+=`<section class="setsec"><h3>Your data</h3><div class="card setcard">
     <button class="setlink" data-a="sheetimp">Import from Google Sheet<span>›</span></button>
@@ -1269,7 +1271,7 @@ function readDraft(){
   const r=$("#e-rule");draft._rule=r?r.checked:false;
 }
 function saveDraft(){
-  readDraft();const amt=parseFloat(String(draft.abs).replace(/[$,\s]/g,""));const err=$("#e-err");
+  readDraft();const unreadId=draft._unread;const amt=parseFloat(String(draft.abs).replace(/[$,\s]/g,""));const err=$("#e-err");
   if(!(amt>0)){err.textContent="Enter an amount above zero, like 12.50.";err.hidden=false;$("#e-amt").focus();return}
   if(!draft.date){err.textContent="Pick a date.";err.hidden=false;return}
   const k=draft.cat?kindOfCat(draft.cat):"";
@@ -1286,6 +1288,7 @@ function saveDraft(){
     txns.forEach(t=>{if(t.id!==after.id&&!t.cat&&t.bank&&norm(t.bank).includes(norm(kw))){changes.push({before:t,after:withCat(t,after.cat)});extra++}})}
   const msg=draft.orig?"Saved":`Added ${after.cat||"transaction"} ${money(Math.abs(after.amount))}`;
   if(!draft.orig)S.month=after.date.slice(0,7);
+  if(unreadId){UNREAD=UNREAD.filter(m=>m.id!==unreadId);ctx.backend.call("dismissUnread",[[unreadId]])}
   closeLayer();commit(changes,msg+(learn?(extra?` · rule filed ${extra} more`:" · rule added"):""),learn);
 }
 function withCat(t,cat){const k=kindOfCat(cat);const a={...t,cat};
@@ -1333,13 +1336,20 @@ function armOnce(el,label){if(el.classList.contains("armed"))return true;el.clas
 
 
 /* ================= bank alerts ================= */
-const ALERTS={connected:null,last:"",keys:new Set(),made:null};
+const ALERTS={connected:null,last:"",keys:new Set(),made:null};let UNREAD=[];
+function loadUnread(){return ctx.backend.call("unreadAlerts").then(l=>{UNREAD=l||[];if(S.tab==="settings"||S.ov?.type==="unread")refresh()}).catch(()=>{})}
+function unreadHTML(){
+  if(!UNREAD.length)return `<div class="empty">Nothing here. Every bank email has been read.</div>`;
+  return `<p class="sub">These emails from your bank had an amount in them, but the app couldn't tell what they were. Add them yourself, or send one to the person who runs the app so the reader can learn it. They stay encrypted like the rest of your budget.</p><div class="unreadl">${UNREAD.map(m=>`<div class="card unread"><div class="ur-h"><b>${esc(m.subject||"(no subject)")}</b><span class="sub">${esc(dName(localDayOf(m.at)))} · ${esc(String(m.from).replace(/<.*>/,"").trim()||m.from)}</span></div><p class="ur-b">${esc(String(m.body).slice(0,320))}${String(m.body).length>320?"…":""}</p><div class="ur-a"><button class="btn sm primary" data-a="unreadadd" data-id="${esc(m.id)}">Add as transaction</button><button class="btn sm" data-a="unreadcopy" data-id="${esc(m.id)}">Copy to report it</button><button class="btn sm" data-a="unreaddel" data-id="${esc(m.id)}">Dismiss</button></div></div>`).join("")}</div>`;
+}
+const localDayOf=ms=>localDay(new Date(Number(ms)||Date.now()));
 function alertStatus(){ctx.alerts?.status().then(st=>{ALERTS.connected=st.connected;ALERTS.off=false;if(S.tab==="settings")refresh()}).catch(()=>{ALERTS.connected=false;ALERTS.off=true;if(S.tab==="settings")refresh()})}
 function pullAlerts(manual){
   if(!ctx.alerts)return;ctx.alerts.pull().then(r=>{
     if(!r){if(manual)toast("No new alerts");return}
     ALERTS.last=new Date().toLocaleTimeString(LOC,{hour:"numeric",minute:"2-digit"});
-    if(r.added)toast(`Added ${r.added} transaction${r.added===1?"":"s"} from bank alerts`);else if(manual)toast(r.matched?"Those alerts were already in your budget":"No new transactions in those emails");
+    if(r.skipped)loadUnread();
+    if(r.added)toast(`Added ${r.added} transaction${r.added===1?"":"s"} from bank alerts`+(r.skipped?` · ${r.skipped} email${r.skipped===1?"":"s"} not read (see Settings)`:""));else if(manual)toast(r.matched?"Those alerts were already in your budget":"No new transactions in those emails");
   }).catch(e=>{if(manual)toast("Couldn't check alerts: "+(e.message||e))});
 }
 let BANKLIST=null;
@@ -1362,9 +1372,10 @@ function drawAlertSetup(err){
      <button class="btn wide" data-a="close">Done</button>`
    :`<p class="sub">Which banks or cards email you about purchases? The script will only look at emails from these.</p>
      <div class="bankpick">${mod.BANKS.map(([k,n])=>`<button type="button" class="qchip ${ALERTS.keys.has(k)?"on":""}" data-a="bankpick" data-k="${k}" aria-pressed="${ALERTS.keys.has(k)}">${esc(n)}</button>`).join("")}</div>
+     <div class="field"><label for="bankother">Bank not listed? Type the email address its alerts come from</label><input class="in" id="bankother" placeholder="e.g. alerts@mybank.ca" value="${esc(ALERTS.other||"")}" autocomplete="off"></div>
      <p class="hint">Turn on purchase alerts in your bank's app first (for example "every purchase over $0"), sent by email.</p>
      ${err?`<p class="over">${esc(err)}</p>`:""}
-     <button class="btn wide primary" data-a="alertmake" ${ALERTS.keys.size?"":"disabled"}>Make my script</button>`}
+     <button class="btn wide primary" data-a="alertmake">Make my script</button>`}
   </div></div>`;
 }
 async function copyText(text,what){try{await navigator.clipboard.writeText(text);toast(what+" copied")}catch(e){saveFile(what.toLowerCase().includes("settings")?"appsscript.json":"Code.gs",text,"text/plain");toast(what+" downloaded (copying isn't allowed here)")}}
@@ -1473,11 +1484,16 @@ document.addEventListener("click",e=>{
     case "back":if(PUSHED>0)history.back();else goHist(-1);break;
     case "mpick":openMonthPicker();break;
     case "alertsetup":closeSideOverlay();openAlertSetup();break;
-    case "bankpick":{const k=el.dataset.k;ALERTS.keys.has(k)?ALERTS.keys.delete(k):ALERTS.keys.add(k);drawAlertSetup();break}
-    case "alertmake":{el.disabled=true;ctx.alerts.newToken().then(({token,publicKey})=>{const mod=BANKLIST;ALERTS.made={script:mod.buildScript({...ctx.alerts.config,token,publicKey,search:mod.searchFor([...ALERTS.keys])}),manifest:mod.buildManifest(ctx.alerts.timeZone())};ALERTS.connected=true;drawAlertSetup()}).catch(e=>drawAlertSetup(e.message||String(e)));break}
+    case "bankpick":{ALERTS.other=$("#bankother")?.value||ALERTS.other||"";const k=el.dataset.k;ALERTS.keys.has(k)?ALERTS.keys.delete(k):ALERTS.keys.add(k);drawAlertSetup();break}
+    case "alertmake":{ALERTS.other=$("#bankother")?.value||"";const extra=BANKLIST.cleanDomains(ALERTS.other);if(!ALERTS.keys.size&&!extra.length){drawAlertSetup("Pick at least one bank, or type the email address your bank's alerts come from.");break}el.disabled=true;ctx.alerts.newToken().then(({token,publicKey})=>{const mod=BANKLIST;ALERTS.made={script:mod.buildScript({...ctx.alerts.config,token,publicKey,search:mod.searchFor([...ALERTS.keys],extra)}),manifest:mod.buildManifest(ctx.alerts.timeZone())};ALERTS.connected=true;drawAlertSetup()}).catch(e=>drawAlertSetup(e.message||String(e)));break}
     case "copyscript":if(ALERTS.made)copyText(ALERTS.made.script,"Script");break;
     case "copyman":if(ALERTS.made)copyText(ALERTS.made.manifest,"Settings file");break;
     case "alertpull":pullAlerts(true);break;
+    case "unreadlist":openOv("unread");break;
+    case "unreaddel":{const id=el.dataset.id;UNREAD=UNREAD.filter(m=>m.id!==id);ctx.backend.call("dismissUnread",[[id]]);drawOv();break}
+    case "unreadcopy":{const m=UNREAD.find(x=>x.id===el.dataset.id);if(!m)break;const t=`Bank alert the budget app couldn't read\nFrom: ${m.from}\nSubject: ${m.subject}\n\n${m.body}`;
+      navigator.clipboard.writeText(t).then(()=>toast("Copied. Remove anything private, like card or account numbers, before sending it.")).catch(()=>{saveFile("unread-alert.txt",t,"text/plain");toast("Saved as a file. Remove anything private before sending it.")});break}
+    case "unreadadd":{const m=UNREAD.find(x=>x.id===el.dataset.id);if(!m)break;const am=/\$\s?([\d,]+\.\d{2})/.exec(m.subject+" "+m.body);closeOv();openEdit(null);draft.date=localDayOf(m.at);draft.abs=am?am[1].replace(/,/g,""):"";draft.notes="";draft._unread=m.id;drawEdit();break}
     case "alertoff":{if(!armOnce(el,"Tap again to turn off"))return;ctx.alerts.disconnect().then(()=>{ALERTS.connected=false;toast("Bank alerts turned off. You can delete the script in Google too.");refresh()}).catch(e=>toast(e.message||String(e)));break}
     case "report":closeLayer();closeSideOverlay();openOv("report",el.dataset.m||(S.month===curYm()&&hasData(shiftMonth(S.month,-1))?shiftMonth(S.month,-1):S.month));break;
     case "rpmonth":S.ov.arg=el.dataset.m;$("#ov .ov")&&($("#ov .ov").scrollTop=0);drawOv();break;
@@ -1698,7 +1714,7 @@ document.addEventListener("keydown",e=>{
 })();
 let rsz=null,lastW=document.documentElement.clientWidth;window.addEventListener("resize",()=>{clearTimeout(rsz);rsz=setTimeout(()=>{const w=document.documentElement.clientWidth;if(!isDesk())closeSideOverlay();if(Math.abs(w-lastW)>40&&S.loaded&&!busyUI()){lastW=w;refresh()}},250)});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.loaded){if(freshDay())refresh();scheduleSync(100);pullAlerts()}});
-setTimeout(()=>{alertStatus();pullAlerts()},1500);setInterval(()=>{if(S.loaded&&!document.hidden)pullAlerts()},120000);
+setTimeout(()=>{alertStatus();loadUnread();pullAlerts()},1500);setInterval(()=>{if(S.loaded&&!document.hidden)pullAlerts()},120000);
 setInterval(()=>{if(S.loaded&&!document.hidden&&freshDay())refresh()},60000);
 window.addEventListener("beforeunload",e=>{if(Q.length||busy){e.preventDefault();e.returnValue=""}});
 

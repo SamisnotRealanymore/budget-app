@@ -3,7 +3,7 @@
 import * as C from '../crypto.js';
 import { supabase } from '../supa.js';
 import * as S from '../session.js';
-import { parseAlert } from './parse.js';
+import { parseAlert, worthKeeping } from './parse.js';
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -39,19 +39,20 @@ export async function pull(backend) {
   try {
     const { data, error } = await supabase.from('alert_inbox').select('id,sealed').order('id').limit(200);
     if (error || !data?.length) return null;
-    const items = [], ids = [];
+    const items = [], ids = [], unread = [];
     let unreadable = 0, skipped = 0;
     for (const row of data) {
       ids.push(row.id);
       let mail;
       try { mail = JSON.parse(C.openDrop(u.keyring, u.dataKey, row.sealed)); } catch { unreadable++; continue; }
       const tx = parseAlert(mail);
-      if (tx) items.push(tx); else skipped++;
+      if (tx) items.push(tx); else { skipped++; if (worthKeeping(mail)) unread.push(mail); }
     }
     const res = items.length ? await backend.addAlerts(items) : { added: 0, known: 0, matched: 0 };
+    if (unread.length) await backend.keepUnread(unread);
     await backend.store.flush?.();
     const { error: e2 } = await supabase.from('alert_inbox').delete().in('id', ids);
     if (e2) throw e2;
-    return { ...res, skipped, unreadable };
+    return { ...res, skipped: unread.length, ignored: skipped - unread.length, unreadable };
   } finally { busy = false; }
 }

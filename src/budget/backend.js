@@ -526,11 +526,29 @@ export class Backend {
     return { added, known, matched };
   }
 
+  // Emails from the person's bank that couldn't be read as a transaction. Kept
+  // (encrypted, like everything else) so they can add it by hand or share it
+  // to get the reader fixed. Only the newest 50 are kept.
+  async keepUnread(list) {
+    const puts = [];
+    for (const m of list || []) {
+      if (!m?.id) continue;
+      const id = derivedId(this.store.dataKey, 'alertskip/' + m.id);
+      if (this.store.get(id)) continue;
+      puts.push({ id, value: { kind: 'alertskip', mid: String(m.id), at: Number(m.at) || Date.now(), from: clean(m.from).slice(0, 200), subject: clean(m.subject).slice(0, 300), body: String(m.body || '').slice(0, 2000) } });
+    }
+    const old = this.store.all('alertskip').sort((a, b) => b.at - a.at).slice(Math.max(0, 50 - puts.length)).map((r) => r.id);
+    if (puts.length || old.length) await this.store.batch(puts, old);
+    return puts.length;
+  }
+  unreadAlerts() { return this.store.all('alertskip').sort((a, b) => b.at - a.at); }
+  async dismissUnread(ids) { await this.store.batch([], (ids || []).filter((id) => this.store.get(id)?.kind === 'alertskip')); }
+
   /** Same calling style the screens used with the Sheet: call(name, args). */
   call(fn, args) {
     const ops = ['getAll', 'applyChanges', 'restoreFromTrash', 'purgeTrash', 'saveBudgetApp', 'setDefaultBudgets', 'saveGoal', 'deleteGoal',
       'addCategory', 'deleteCategory', 'renameCategory', 'setCategoryGroup', 'mergeCategory', 'renameGroup', 'deleteRule', 'reapplyRulesApp',
-      'importTransactions', 'saveSettings', 'renameAccount', 'replaceWithSheet'];
+      'importTransactions', 'saveSettings', 'renameAccount', 'replaceWithSheet', 'unreadAlerts', 'dismissUnread'];
     if (!ops.includes(fn)) return Promise.reject(new Error('Unknown action ' + fn));
     try { return Promise.resolve(this[fn](...(args || []))); } catch (e) { return Promise.reject(e); }
   }

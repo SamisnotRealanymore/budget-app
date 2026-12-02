@@ -71,7 +71,8 @@ function parseScotia(mail) {
   else if (/bill payment/i.test(text)) type = 'Bill payment';
   else if (/\bdeposit/i.test(text)) type = 'Deposit';
   else if (/refund|credited to your/i.test(text)) type = 'Refund';
-  else type = 'Purchase';
+  else if (/purchase|authori[sz]ation|charge|transaction|withdraw|payment/i.test(text)) type = 'Purchase';
+  else return null;   // an amount, but no sign of what it was: leave it for the person
   const incoming = /sent you|you'?ve received|has been deposited|was deposited|deposit of|refund/i.test(text) && !/sent to/i.test(text);
   const received = /received/i.test(text) && !/sent to|was sent|withdraw|purchase|payment to/i.test(text);
   const moneyIn = type === 'Deposit' || type === 'Refund' || incoming || received;
@@ -112,4 +113,14 @@ export function parseAlert(mail) {
   const merchant = merchantOf(body.slice(0, 1500)) || merchantOf(subject);
   const date = localDay(new Date(Number(mail.at) || Date.now()));
   return { mid: String(mail.id), date, amount, moneyIn, bank: merchant || `${bank || 'Bank'} ${moneyIn ? 'deposit' : 'purchase'}`, desc: merchant, account: '', kind: bank === 'Amex' || bank === 'Capital One' ? 'Credit' : undefined, source: bank };
+}
+
+/** An email we couldn't read that still looks like it might be a transaction
+ *  (has an amount, isn't a statement notice, low-balance warning, etc.). */
+export function worthKeeping(mail) {
+  const text = tidy(mail?.subject) + '\n' + String(mail?.body || '').slice(0, 2000);
+  if (!AMOUNT.test(text)) return false;
+  if (SC_SKIP.test(text)) return false;
+  if (NOT_A_TX.test(tidy(mail?.subject)) && !IN_WORDS.test(text) && !OUT_WORDS.test(text)) return false;
+  return true;
 }

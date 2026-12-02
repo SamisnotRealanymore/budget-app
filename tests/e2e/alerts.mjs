@@ -88,9 +88,10 @@ assert.doesNotMatch(copied.script, /service_role/);
 
 // run the user's script against a stand-in Gmail, then deliver its drops to the real (local) server
 const g = fakeGoogle([{ id: 'gm-1', at: Date.now(), from: 'Scotiabank <alerts@scotiabank.com>', subject: 'Purchase alert', body: 'A purchase of $12.34 was made at TIM HORTONS #123 on your card.' },
-  { id: 'gm-2', at: Date.now(), from: 'Scotiabank <alerts@scotiabank.com>', subject: 'Your eStatement is ready', body: 'Log in to see it.' }]);
+  { id: 'gm-2', at: Date.now(), from: 'Scotiabank <alerts@scotiabank.com>', subject: 'Your eStatement is ready', body: 'Log in to see it.' },
+  { id: 'gm-3', at: Date.now(), from: 'Scotiabank <alerts@scotiabank.com>', subject: 'Account activity', body: 'Activity of $45.00 on your account ending 1234.' }]);
 runScript(copied.script, g, 'setup');
-assert.equal(g.drops.length, 2);
+assert.equal(g.drops.length, 3);
 for (const d of g.drops) {
   const url = d.url.replace(/^https?:\/\/[^/]+/, SERVER);
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', apikey: d.opts.headers.apikey, authorization: d.opts.headers.Authorization }, body: d.opts.payload });
@@ -100,7 +101,16 @@ await page.locator('.alertsheet .x[data-a=close]').click();
 
 // the app picks it up
 await page.locator('#main [data-a=alertpull]').click();
-await page.getByText(/Added 1 transaction from bank alerts/).waitFor({ timeout: 15000 });
+await page.getByText(/Added 1 transaction from bank alerts · 1 email not read/).waitFor({ timeout: 15000 });
+// the unreadable one with an amount is kept, so it can be added by hand
+await page.locator('#main [data-a=unreadlist]').click();
+await page.getByText('Account activity').waitFor();
+await shot('alerts-unread');
+await page.locator('[data-a=unreadadd]').click();
+assert.equal(await page.inputValue('#e-amt'), '45.00');
+await page.fill('#e-desc', 'Mystery fee');
+await page.locator('[data-a=esave]').click();
+await settled();
 await settled();
 await tab('Activity');
 await page.locator('[data-a=row]', { hasText: 'TIM HORTONS' }).first().waitFor();

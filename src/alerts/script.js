@@ -22,8 +22,14 @@ export const BANKS = [
   ['interac', 'Interac e-Transfer', ['payments.interac.ca', 'interac.ca']],
 ];
 
-export function searchFor(keys) {
-  const domains = BANKS.filter(([k]) => keys.includes(k)).flatMap(([, , d]) => d);
+/** "alerts@mybank.ca, otherbank.com" → ['mybank.ca', 'otherbank.com'] (anything odd is dropped) */
+export function cleanDomains(text) {
+  return [...new Set(String(text || '').toLowerCase().split(/[\s,;]+/).map((x) => x.replace(/^.*@/, '').replace(/^www\./, ''))
+    .filter((d) => /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(d) && d.length <= 80))].slice(0, 10);
+}
+
+export function searchFor(keys, extra = []) {
+  const domains = [...BANKS.filter(([k]) => keys.includes(k)).flatMap(([, , d]) => d), ...extra];
   return domains.length ? `from:(${domains.join(' OR ')})` : '';
 }
 

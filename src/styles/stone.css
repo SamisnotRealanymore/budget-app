@@ -151,3 +151,8 @@ nav.tabs button.addtab span.plus{width:42px;height:42px;margin-top:0;border-radi
 .bankpick{display:flex;flex-wrap:wrap;gap:8px}
 .bankpick .qchip.on{background:var(--accent);color:var(--accent-ink)}
 .setlink.danger{color:var(--danger,#B4452F)}
+.unreadl{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.unread{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.ur-h{display:flex;flex-direction:column;gap:2px}
+.ur-b{margin:0;font-size:.85rem;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
+.ur-a{display:flex;flex-wrap:wrap;gap:6px}

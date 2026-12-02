@@ -137,3 +137,22 @@ describe('Scotiabank InfoAlerts (same rules as BankAlerts.gs v3)', () => {
     expect(alertAccount(undefined, 'Scotiabank', accts)).toBe('');
   });
 });
+
+describe('other banks', () => {
+  it('a typed-in sender joins the Gmail search; junk is dropped', async () => {
+    const { cleanDomains } = await import('../src/alerts/script.js');
+    expect(cleanDomains('Alerts@MyBank.ca, www.otherbank.com; not a domain, x@@')).toEqual(['mybank.ca', 'otherbank.com']);
+    expect(searchFor(['td'], ['mybank.ca'])).toBe('from:(td.com OR tdbank.com OR notifications.td.com OR mybank.ca)');
+  });
+  it('unknown-bank alerts are read by the general reader', () => {
+    const p = (subject, body) => parseAlert({ id: 'o', at: Date.now(), from: 'alerts@mybank.ca', subject, body });
+    expect(p('Transaction alert', 'Your card was charged $45.20 at SHOPPERS DRUG MART on Dec 2.')).toMatchObject({ amount: 45.2, moneyIn: false, desc: 'SHOPPERS DRUG MART' });
+    expect(p('Direct deposit', 'A direct deposit of $2,100.00 was received in your account.')).toMatchObject({ amount: 2100, moneyIn: true });
+  });
+  it('keeps unreadable emails that have an amount, not newsletters', async () => {
+    const { worthKeeping } = await import('../src/alerts/parse.js');
+    expect(worthKeeping({ subject: 'Account activity', body: 'Activity of $45.00 on your account ending 1234.' })).toBe(true);
+    expect(worthKeeping({ subject: 'Your eStatement is ready', body: 'Balance $1,234.56' })).toBe(false);
+    expect(worthKeeping({ subject: 'Hello', body: 'No money here' })).toBe(false);
+  });
+});
