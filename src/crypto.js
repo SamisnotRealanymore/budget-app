@@ -191,6 +191,25 @@ export function derivedId(dataKey, label) {
   return toB64(s().crypto_generichash(16, utf8('budget-app/v1/id/' + label), dataKey));
 }
 
+// ---- device unlock (Face ID / fingerprint): a passkey's PRF output becomes a
+// key that wraps the data key. The wrapped copy stays on that one device and is
+// useless without the passkey, which only opens after the biometric check.
+function passkeyWrapKey(prfOutput) {
+  return s().crypto_generichash(32, new Uint8Array(prfOutput), utf8('budget-app/v1/passkey-wrap'));
+}
+export function wrapForPasskey(dataKey, prfOutput) {
+  const k = passkeyWrapKey(prfOutput);
+  try { return seal(k, dataKey, 'keyring/passkey'); } finally { s().memzero(k); }
+}
+export function unwrapWithPasskey(wrapped, prfOutput) {
+  const k = passkeyWrapKey(prfOutput);
+  try { return open(k, wrapped, 'keyring/passkey'); } finally { s().memzero(k); }
+}
+/** True when this data key is the account's (checked against the stored keyring). */
+export function keyMatchesKeyring(dataKey, stored) {
+  try { s().memzero(open(dataKey, stored.alert_secret_enc, 'keyring/alert-secret')); return true; } catch { return false; }
+}
+
 export function wipe(bytes) { if (bytes && sodium) s().memzero(bytes); }
 
 /** Basic strength rule; the password is the only thing protecting the data. */

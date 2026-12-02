@@ -48,3 +48,4 @@ header.bar .wrap.shell-h{display:flex;align-items:center;justify-content:space-b
 .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.78rem}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .acctlist{display:grid;gap:8px;margin:14px 0 18px}
+.btn[data-a=faceid],.btn[data-a=pkon]{display:flex;align-items:center;justify-content:center;gap:8px}

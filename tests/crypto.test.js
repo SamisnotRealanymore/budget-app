@@ -115,3 +115,15 @@ describe('password rules', () => {
     expect(C.passwordProblem(PW, EMAIL)).toBeNull();
   });
 });
+
+describe('Face ID unlock (passkey PRF)', () => {
+  it('only the same passkey secret unwraps the data key, and it is checked against the keyring', () => {
+    const { stored, dataKey } = C.keyringFromWrapKey(new Uint8Array(32).fill(3));
+    const prf = new Uint8Array(32).fill(9);
+    const wrapped = C.wrapForPasskey(dataKey, prf);
+    expect(C.unwrapWithPasskey(wrapped, prf)).toEqual(dataKey);
+    expect(() => C.unwrapWithPasskey(wrapped, new Uint8Array(32).fill(8))).toThrow();
+    expect(C.keyMatchesKeyring(dataKey, stored)).toBe(true);
+    expect(C.keyMatchesKeyring(new Uint8Array(32), stored)).toBe(false);
+  });
+});

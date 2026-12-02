@@ -126,6 +126,16 @@ export async function signInAndUnlock(email, password) {
   } finally { C.wipe(wrapKey); }
 }
 
+/** Unlock with a data key that came from this device's passkey (Face ID / fingerprint). */
+export async function unlockWithDataKey(dataKey) {
+  await C.ready();
+  const user = await getUser();
+  if (!user) throw new Error('Your sign-in expired. Sign in again.');
+  const keyring = await fetchKeyring(user.id);
+  if (!keyring || !C.keyMatchesKeyring(dataKey, keyring)) { C.wipe(dataKey); throw new Error('Face ID unlock no longer matches this account. Use your password, then set it up again.'); }
+  unlocked = { userId: user.id, email: C.normalizeEmail(user.email), dataKey, keyring };
+}
+
 /** After a password-reset email: unlock with the recovery key and set a new password. */
 export async function resetWithRecoveryKey(recoveryKeyText, newPassword) {
   await C.ready();

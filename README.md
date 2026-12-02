@@ -28,6 +28,7 @@ DATABASE_URL=postgres://postgres@localhost:5432/postgres npm test   # + database
 npx supabase start            # then see .github/workflows/ci.yml for the API security tests
 node tests/e2e/flow.mjs       # full browser walk-through against a local Supabase
 node tests/e2e/screens.mjs    # every budget screen: add, budget, goals, trash, import, second device
+node tests/e2e/faceid.mjs     # Face ID / fingerprint unlock with a virtual passkey
 ```
 
 ## Deploying

@@ -7,6 +7,7 @@ import { supabase, configured } from './supa.js';
 import * as S from './session.js';
 import { Store, clearDeviceCache } from './store.js';
 import { Backend } from './budget/backend.js';
+import * as P from './passkey.js';
 import { mountBudget } from './budget/screens.js';
 
 const SHELL = `<div id="shell">
@@ -31,6 +32,7 @@ const remembered = () => { try { return localStorage.getItem(LAST_EMAIL) || ''; 
 const remember = (e) => { try { localStorage.setItem(LAST_EMAIL, C.normalizeEmail(e)); } catch {} };
 
 const LOCK_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const FACE_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10v1M15 10v1M12 10v3h-1M9.5 15.5a3.5 3.5 0 0 0 5 0"/></svg>';
 const lockNote = `<div class="lock-note">${LOCK_SVG}<span>Your data is encrypted on this device with your password before it's saved. Nobody else can read it, including whoever runs this app. That also means nobody can reset it for you: keep your recovery key safe. <a href="/privacy.html">Privacy</a></span></div>`;
 
 let store = null;
@@ -63,9 +65,10 @@ const screens = {
     ${busyBtn('Sign in', 'Unlocking…')}
     <div class="alt"><button class="link" type="button" data-a="go" data-to="signup">Create an account</button><button class="link" type="button" data-a="go" data-to="forgot">Forgot password?</button></div>${lockNote}`),
 
-  unlock: () => panel(`${brand}<h1>Unlock</h1><p>Signed in as <b>${esc(view.email)}</b>. Enter your password to unlock your data on this device.</p>${errBox()}
+  unlock: () => panel(`${brand}<h1>Unlock</h1><p>Signed in as <b>${esc(view.email)}</b>. ${P.isOn(view.email) ? 'Unlock with Face ID or your fingerprint, or with your password.' : 'Enter your password to unlock your data on this device.'}</p>${errBox()}
+    ${P.isOn(view.email) ? `<button class="btn primary wide" type="button" data-a="faceid" ${view.busy ? 'disabled' : ''}>${FACE_SVG}Unlock with Face ID or fingerprint</button><div class="or"><span>or use your password</span></div>` : ''}
     <input type="email" name="email" autocomplete="username" value="${esc(view.email)}" hidden>
-    ${field('password', 'Password', 'password', 'autocomplete="current-password" required autofocus')}
+    ${field('password', 'Password', 'password', `autocomplete="current-password" required ${P.isOn(view.email) ? '' : 'autofocus'}`)}
     ${busyBtn('Unlock', 'Unlocking…')}
     <div class="alt"><button class="link" type="button" data-a="signout">Use another account</button><button class="link" type="button" data-a="go" data-to="reset">Forgot password?</button></div>`),
 
@@ -112,9 +115,12 @@ const screens = {
 };
 
 function modal() {
+  if (view.modal === 'pkoffer') return `<div class="modal"><div class="panel"><h3 class="mh">Unlock with Face ID next time?</h3>
+    <p>Skip typing your password on this device: unlock with Face ID or your fingerprint instead. Your password and recovery key keep working as backups.</p>${errBox()}
+    <div class="row2"><button class="btn" data-a="pklater">Not now</button><button class="btn primary" data-a="pkon">${FACE_SVG}Set it up</button></div></div></div>`;
   if (view.modal === 'acct') return `<div class="modal"><div class="panel"><h3 class="mh">Account &amp; security</h3>
-    <p>Signed in as <b>${esc(S.current()?.email)}</b>. Your data is encrypted on this device; nobody else can read it.</p>
-    <div class="acctlist"><button class="btn wide" data-a="lock">Lock now</button><button class="btn wide" data-a="chpw">Change password</button><button class="btn wide" data-a="newkey">New recovery key</button><button class="btn wide" data-a="signout">Sign out of this device</button></div>
+    <p>Signed in as <b>${esc(S.current()?.email)}</b>. Your data is encrypted on this device; nobody else can read it.</p>${errBox()}${okBox()}
+    <div class="acctlist">${pkAvail ? (P.isOn(S.current()?.email) ? '<button class="btn wide" data-a="pkoff">Turn off Face ID unlock on this device</button>' : `<button class="btn wide" data-a="pkon">${FACE_SVG}Set up Face ID or fingerprint unlock</button>`) : ''}<button class="btn wide" data-a="lock">Lock now</button><button class="btn wide" data-a="chpw">Change password</button><button class="btn wide" data-a="newkey">New recovery key</button><button class="btn wide" data-a="signout">Sign out of this device</button></div>
     <div class="row2"><button class="btn primary" data-a="closemodal">Done</button></div></div></div>`;
   if (view.modal === 'chpw') return `<div class="modal"><form class="panel" id="chpwf" novalidate><h3 class="mh">Change password</h3>${errBox()}${okBox()}
     <input type="email" name="email" autocomplete="username" value="${esc(S.current()?.email)}" hidden>
@@ -145,7 +151,8 @@ function render() {
   renderedName = view.name + (view.modal || '');
   Object.entries(kept).forEach(([id, v]) => { const el = document.getElementById(id); if (el && el.type !== 'hidden') el.value = v; });
   const el = (focus && document.getElementById(focus)) || root.querySelector('input:not([hidden]):not([value]), input[autofocus], textarea');
-  if (el && view.name !== 'app') el.focus();
+  // with Face ID on, don't pop up the keyboard on a phone
+  if (el && view.name !== 'app' && !(view.name === 'unlock' && P.isOn(view.email))) el.focus();
 }
 
 // ---------------------------------------------------------------------------
@@ -158,7 +165,8 @@ async function run(fn) {
   if (view.name !== 'app' || view.modal) render();
 }
 
-let budgetUI = null;
+let budgetUI = null, pkAvail = false;
+const askedKey = (email) => 'budget.passkey.asked.' + C.normalizeEmail(email);
 async function openApp() {
   const u = S.current();
   remember(u.email);
@@ -175,6 +183,9 @@ async function openApp() {
     openAccount: () => { view.modal = 'acct'; view.error = ''; view.ok = ''; render(); },
   });
   armAutoLock();
+  pkAvail = await P.available();
+  let asked = true; try { asked = !!localStorage.getItem(askedKey(u.email)); } catch {}
+  if (pkAvail && !P.isOn(u.email) && !asked && !view.modal) { view.modal = 'pkoffer'; view.error = ''; render(); }
 }
 
 const submit = {
@@ -269,10 +280,28 @@ root.addEventListener('click', async (e) => {
   else if (a === 'printkey') window.print();
   else if (a === 'menu') { view.menu = !view.menu; render(); }
   else if (a === 'lock') lockNow();
+  else if (a === 'faceid') {
+    await run(async () => {
+      const key = await P.unlock(view.email);
+      await S.unlockWithDataKey(key);
+      await openApp();
+    });
+  }
+  else if (a === 'pkon') {
+    const u = S.current(); if (!u) return;
+    try { localStorage.setItem(askedKey(u.email), '1'); } catch {}
+    view.error = ''; view.ok = '';
+    try { await P.setUp(u.email, u.dataKey); view.modal = 'acct'; view.ok = 'Face ID unlock is on for this device. Next time, tap "Unlock with Face ID".'; }
+    catch (err) { view.error = err.message; }
+    render();
+  }
+  else if (a === 'pkoff') { P.forget(S.current()?.email); view.error = ''; view.ok = 'Face ID unlock is off on this device. Use your password to unlock.'; render(); }
+  else if (a === 'pklater') { try { localStorage.setItem(askedKey(S.current()?.email), '1'); } catch {} view.modal = null; view.error = ''; render(); }
   else if (a === 'signout') {
     const u = S.current() || (await S.getUser());
     if (store) { try { await store.flush(); } catch {} store.close(); } store = null;
     await S.signOut(); if (u) await clearDeviceCache(u.userId || u.id);
+    if (u?.email) P.forget(u.email);
     // a fresh page load wipes everything that was unlocked from memory
     if (budgetUI) { location.replace('/?signedout=1'); return; }
     show('signin', { ok: 'Signed out. This device no longer holds your data.' });

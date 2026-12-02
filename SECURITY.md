@@ -21,6 +21,10 @@ Every item (each transaction, category, rule, goal, month budget and the setting
 
 Google (via Supabase Auth) only proves who the user is. A Google-only account has no login password, so the app asks for a separate **unlock password** the first time; it is turned into the wrap key on the device exactly like a normal password and is never sent to Google or Supabase. The recovery key works the same way. Consequence: Google, or anyone who takes over the Google account, can sign in to the server as the user and could delete or overwrite their ciphertext, but cannot read it without the unlock password or recovery key.
 
+## Face ID / fingerprint unlock (`src/passkey.js`)
+
+Optional, per device. Setting it up creates a passkey for this site on the device and asks it for a secret through the WebAuthn **PRF** extension (only released after Face ID, a fingerprint or the device PIN). That secret, hashed, wraps a copy of the data key that is kept **only on that device** (localStorage). Nothing new is sent to the server. Unlocking checks the unwrapped key against the account's keyring before using it. Signing out or turning it off deletes the device copy. Someone who copies the device's storage gets only ciphertext; they would also need the passkey and the owner's biometric. Devices whose passkeys don't support PRF just keep using the password.
+
 ## Server (`supabase/migrations/`)
 
 - `keyrings` and `records` have row level security enabled **and forced**; policies only match `user_id = auth.uid()`.
@@ -42,6 +46,7 @@ Google (via Supabase Auth) only proves who the user is. A Google-only account ha
 - `tests/api/api-security.test.js`: the same through the real Supabase API, plus "the server never receives the password or plaintext".
 - `tests/backend.test.js`: the budget logic that runs on the device (budgets, rules, categories, goals, trash, statement import that never counts a purchase twice).
 - `tests/e2e/screens.mjs`: every budget screen in a real browser, then the same data on a second device.
+- `tests/e2e/faceid.mjs`: Face ID set-up, unlock, a failed check, and turning it off, using Chrome's virtual passkey device.
 - `tests/e2e/flow.mjs`: full browser flow (sign-up, email confirm, recovery key, sync across two devices, lock, password reset with recovery key, password change) under the production CSP.
 
 ## Known limits
