@@ -32,4 +32,4 @@ node tests/e2e/flow.mjs       # full browser walk-through against a local Supaba
 ## Deploying
 
 - **Database:** a Supabase project in the Canada (Central) region. Run the files in `supabase/migrations/` in order (SQL editor). In Authentication settings: confirm email on, minimum password length 64 (the app always sends a 64-character derived token, so this blocks anything else), Site URL = your Netlify address.
-- **Website:** Netlify, building from this repo (`netlify.toml`). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Netlify's environment variables. Never put the `service_role` key anywhere in this project.
+- **Website:** Cloudflare Pages (free, no badge), connected to this GitHub repo. Build command `npm run build`, output folder `dist`, environment variables `NODE_VERSION=22`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the publishable key). Security headers come from `dist/_headers`, generated at build time. Never put the `service_role`/secret key anywhere in this project. (Netlify also works via `netlify.toml`, but its free plan adds a "Powered by Netlify" badge.)

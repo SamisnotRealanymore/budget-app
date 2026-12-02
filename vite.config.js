@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
     preview: { headers },
     test: { testTimeout: 30000, hookTimeout: 60000 },
     plugins: [{
-      name: 'netlify-headers',
+      name: 'static-host-headers',
       apply: 'build',
       closeBundle() {
         const body = '/*\n' + Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`).join('\n') +

@@ -1,5 +1,5 @@
 // One source of truth for the site's security headers. Used by the dev/preview
-// server and written to dist/_headers for Netlify at build time.
+// server and written to dist/_headers at build time (read by Cloudflare Pages and Netlify).
 //
 // The Content Security Policy only allows code from this site itself, plus
 // connections to our own Supabase project. That blocks the usual ways an
