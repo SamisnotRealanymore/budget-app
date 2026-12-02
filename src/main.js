@@ -14,7 +14,7 @@ const remembered = () => { try { return localStorage.getItem(LAST_EMAIL) || ''; 
 const remember = (e) => { try { localStorage.setItem(LAST_EMAIL, C.normalizeEmail(e)); } catch {} };
 
 const LOCK_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-const lockNote = `<div class="lock-note">${LOCK_SVG}<span>Your data is encrypted on this device with your password before it's saved. Nobody else can read it, including whoever runs this app. That also means nobody can reset it for you: keep your recovery key safe.</span></div>`;
+const lockNote = `<div class="lock-note">${LOCK_SVG}<span>Your data is encrypted on this device with your password before it's saved. Nobody else can read it, including whoever runs this app. That also means nobody can reset it for you: keep your recovery key safe. <a href="/privacy.html">Privacy</a></span></div>`;
 
 let store = null;
 let view = { name: 'boot' };
