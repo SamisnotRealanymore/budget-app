@@ -1,5 +1,5 @@
 /**
- * Budget app: bank alerts from your own Gmail.
+ * Budget app: bank alerts from your own Gmail.   (script version 2)
  *
  * What this does, every 5 minutes:
  *  1. Looks (read-only) for new emails from your bank in YOUR Gmail.
