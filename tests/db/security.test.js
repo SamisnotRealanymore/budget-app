@@ -65,6 +65,8 @@ run('database security', () => {
   }, 60000);
 
   afterAll(async () => {
+    // the forced drop below can still reach this connection while it closes; that's expected
+    db?.on('error', () => {});
     await db?.end();
     if (admin) { await admin.query(`drop database if exists ${DB} with (force)`); await admin.end(); }
   });
