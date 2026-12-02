@@ -2,6 +2,10 @@ import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './styles/app.css';
 import './styles/auth.css';
+import './styles/themes.css';
+import * as T from './theme.js';
+
+T.apply(T.load());
 import * as C from './crypto.js';
 import { supabase, configured } from './supa.js';
 import * as S from './session.js';
@@ -180,6 +184,10 @@ async function openApp() {
     backend,
     syncState: () => store?.status || 'idle',
     onStoreChange: (fn) => store.onChange(fn),
+    prefs: () => T.load(),
+    applyPrefs: (p) => T.apply(p),
+    THEMES: T.THEMES,
+    MODES: T.MODES,
     openAccount: () => { view.modal = 'acct'; view.error = ''; view.ok = ''; render(); },
   });
   armAutoLock();

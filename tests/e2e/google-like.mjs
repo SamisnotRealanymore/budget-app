@@ -81,7 +81,8 @@ await page.getByText('Groceries test').first().waitFor({ timeout: 15000 });
 
 // forgot the unlock password: recovery key sets a new one, no email needed
 await page.getByRole('button', { name: 'Menu and months' }).first().click();
-await page.locator('#layer [data-a=acct]').click();
+await page.locator('#layer [data-t=settings]').click();
+await page.locator('#main [data-a=acct]').click();
 await page.getByRole('button', { name: 'Lock now' }).click();
 await page.getByRole('heading', { name: 'Unlock' }).waitFor();
 await page.getByRole('button', { name: 'Forgot password?' }).click();

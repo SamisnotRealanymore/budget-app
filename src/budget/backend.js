@@ -122,7 +122,7 @@ export class Backend {
       .map((r) => [r.tid, r.at, r.date, clean(r.cat), String(r.desc || ''), Number(r.amount) || 0, clean(r.account), String(r.notes || ''), String(r.source || ''), String(r.bank || '')]);
     const used = (k) => all.filter((c) => c.type === k).length;
     const slots = Object.fromEntries(TYPES.map((k) => [k, { total: 500, used: used(k) }]));
-    return { today: t, accounts: st.accounts || [], cats, defaults, budgets, window, rules, tx, goals, trash, slots };
+    return { today: t, accounts: st.accounts || [], budgetStart: st.budgetStart || '', prefs: st.prefs || null, cats, defaults, budgets, window, rules, tx, goals, trash, slots };
   }
 
   // ------------------------------------------------------------ transactions
@@ -339,10 +339,29 @@ export class Backend {
 
   // ------------------------------------------------------------ accounts and settings
   async saveSettings(patch) {
+    const allowed = {};
+    if (Array.isArray(patch.accounts)) allowed.accounts = patch.accounts.map(clean).filter(Boolean).slice(0, 100);
+    if (/^\d{4}-\d{2}$/.test(patch.budgetStart || '')) allowed.budgetStart = patch.budgetStart;
+    if (patch.prefs && typeof patch.prefs === 'object') allowed.prefs = { theme: String(patch.prefs.theme || 'classic').slice(0, 20), mode: String(patch.prefs.mode || 'auto').slice(0, 10) };
+    patch = allowed;
     const cur = this.settings() || { kind: 'settings', accounts: [], budgetStart: ymOf(today()) };
     const { id, ...v } = cur;
     await this.store.batch([{ id: this.id('settings'), value: { ...v, kind: 'settings', ...patch } }]);
     return true;
+  }
+
+  async renameAccount(from, to) {
+    from = clean(from); to = clean(to);
+    if (!to) fail('An account needs a name.');
+    const st = this.settings() || { accounts: [] };
+    if (to !== from && (st.accounts || []).includes(to)) fail(to + ' is already there.');
+    const accounts = (st.accounts || []).map((a) => (a === from ? to : a));
+    const puts = [];
+    [...this.txs(), ...this.store.all('trash')].forEach(({ id, ...v }) => { if (clean(v.account) === from) puts.push({ id, value: { ...v, account: to } }); });
+    const { id, ...sv } = st;
+    puts.push({ id: this.id('settings'), value: { ...sv, kind: 'settings', accounts } });
+    await this.store.batch(puts);
+    return puts.length - 1;
   }
 
   // ------------------------------------------------------------ statement import
@@ -429,7 +448,7 @@ export class Backend {
   call(fn, args) {
     const ops = ['getAll', 'applyChanges', 'restoreFromTrash', 'purgeTrash', 'saveBudgetApp', 'setDefaultBudgets', 'saveGoal', 'deleteGoal',
       'addCategory', 'deleteCategory', 'renameCategory', 'setCategoryGroup', 'mergeCategory', 'renameGroup', 'deleteRule', 'reapplyRulesApp',
-      'importTransactions', 'saveSettings'];
+      'importTransactions', 'saveSettings', 'renameAccount'];
     if (!ops.includes(fn)) return Promise.reject(new Error('Unknown action ' + fn));
     try { return Promise.resolve(this[fn](...(args || []))); } catch (e) { return Promise.reject(e); }
   }

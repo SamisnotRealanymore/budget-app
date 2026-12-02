@@ -20,12 +20,13 @@ page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 let n = 0;
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++n).padStart(2, '0')}-${name}.png` }); };
 
-// The Account & security window: from the sidebar on a wide screen, or the menu on a phone.
+// The Account & security window, from Settings (the sidebar on a wide screen, the menu on a phone).
 async function account(p) {
-  const direct = p.locator('#side [data-a=acct]');
+  const direct = p.locator('#side [data-t=settings]');
   if (await direct.isVisible()) await direct.click();
-  else { await p.getByRole('button', { name: 'Menu and months' }).first().click(); await p.locator('#layer [data-a=acct]').click(); }
-  await p.getByRole('heading', { name: 'Account & security' }).waitFor();
+  else { await p.getByRole('button', { name: 'Menu and months' }).first().click(); await p.locator('#layer [data-t=settings]').click(); }
+  await p.locator('#main [data-a=acct]').click();
+  await p.locator('#acctmodal').getByRole('heading', { name: 'Account & security' }).waitFor();
 }
 
 async function latestMail(to, subjectRe) {

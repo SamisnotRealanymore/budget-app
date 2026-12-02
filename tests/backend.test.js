@@ -197,6 +197,24 @@ describe('statement import (never counted twice)', () => {
   });
 });
 
+describe('settings', () => {
+  it('saves theme, accounts and budget start; renaming an account updates its transactions', async () => {
+    const b = await fresh();
+    await add(b, { date: '2026-12-01', cat: 'Groceries', desc: 'Food', amount: 10, account: 'Chequing' });
+    await b.saveSettings({ prefs: { theme: 'taupe', mode: 'dark' }, budgetStart: '2026-01', accounts: ['Chequing', ' Visa ', ''], junk: 1 });
+    let d = b.getAll();
+    expect(d.prefs).toEqual({ theme: 'taupe', mode: 'dark' });
+    expect(d.budgetStart).toBe('2026-01');
+    expect(d.accounts).toEqual(['Chequing', 'Visa']);
+    expect(b.settings().junk).toBeUndefined();
+    await b.renameAccount('Chequing', 'Main chequing');
+    d = b.getAll();
+    expect(d.accounts).toEqual(['Main chequing', 'Visa']);
+    expect(txOf(b, 'Food')[5]).toBe('Main chequing');
+    await expect(b.renameAccount('Visa', 'Main chequing')).rejects.toThrow(/already/);
+  });
+});
+
 describe('call()', () => {
   it('only runs known actions', async () => {
     const b = await fresh();

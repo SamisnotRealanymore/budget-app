@@ -4,10 +4,10 @@
 /* eslint-disable */
 export function mountBudget(ctx){
 /* ================= data (filled from the sheet by getAll) ================= */
-let TODAY="",ACCOUNTS=[],WINDOW=[],GROUPS=[],cats=[],txns=[],budgets={},defaults={},rules=[],goals=[],idN=1,trash=[],SLOTS={};
+let PREFS={},BUDGET_START="",TODAY="",ACCOUNTS=[],WINDOW=[],GROUPS=[],cats=[],txns=[],budgets={},defaults={},rules=[],goals=[],idN=1,trash=[],SLOTS={};
 const GPAL=["var(--c1)","var(--c2)","var(--c4)","var(--c5)","var(--c3)","var(--c6)"];
 function ingest(d){
-  TODAY=d.today;ACCOUNTS=d.accounts||[];WINDOW=d.window||[];defaults=d.defaults||{};budgets=d.budgets||{};rules=d.rules||[];
+  TODAY=d.today;ACCOUNTS=d.accounts||[];BUDGET_START=d.budgetStart||"";if(d.prefs&&d.prefs.theme&&JSON.stringify(d.prefs)!==JSON.stringify(PREFS)){PREFS=d.prefs;ctx.applyPrefs(d.prefs)}WINDOW=d.window||[];defaults=d.defaults||{};budgets=d.budgets||{};rules=d.rules||[];
   const isSide=c=>c.kind==="expense"&&/tuition/i.test(c.name);   /* tuition: recorded, but kept out of spending */
   const eg=[];d.cats.forEach(c=>{if(c.kind==="expense"&&!isSide(c)&&!eg.includes(c.group))eg.push(c.group)});
   GROUPS=eg.map((g,i)=>({g,k:"expense",color:GPAL[i%GPAL.length]})).concat([{g:"Tuition",k:"side"},{g:"Savings goals",k:"savings"},{g:"Income",k:"income"},{g:"Transfers",k:"transfer"}]);
@@ -442,7 +442,7 @@ function paceText(){const st=stats(S.month);if(!st.isCurrent)return `${mName(S.m
   const proj=projectMonth(S.month).proj;return `On pace for ${money(proj,false)} by the ${st.dim}${st.dim===31?"st":"th"}${st.budget?` · budget ${money(st.budget,false)}`:""}`}
 
 /* ================= shell ================= */
-const ICONS={acct:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+const ICONS={settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',acct:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
  categories:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4z"/><circle cx="16.5" cy="17" r="3"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>',
  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
@@ -467,7 +467,7 @@ function renderSide(){
    <button class="side-find" data-a="find"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><span>Search</span><kbd>${KEYMOD}K</kbd></button>
    <button class="side-add" data-a="add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add transaction</button>
    <nav class="side-nav" aria-label="Sections">${[["overview","Overview"],["activity","Activity"],["budget","Budget"],["insights","Insights"],["goals","Goals"]].map(([k,l])=>`<button data-a="tab" data-t="${k}" ${S.tab===k?'aria-current="page"':""}>${ICONS[k]}${l}</button>`).join("")}</nav>
-   <nav class="side-nav side-tools" aria-label="Manage">${[["trash","Trash"]].map(([k,l])=>`<button data-a="tab" data-t="${k}" ${S.tab===k?'aria-current="page"':""}>${ICONS[k]}${l}${k==="trash"&&trash.length?`<span class="cnt">${trash.length}</span>`:""}</button>`).join("")}<button data-a="acct">${ICONS.acct}Account &amp; security</button></nav>
+   <nav class="side-nav side-tools" aria-label="Manage">${[["trash","Trash"]].map(([k,l])=>`<button data-a="tab" data-t="${k}" ${S.tab===k?'aria-current="page"':""}>${ICONS[k]}${l}${k==="trash"&&trash.length?`<span class="cnt">${trash.length}</span>`:""}</button>`).join("")}<button data-a="tab" data-t="settings" ${S.tab==="settings"?'aria-current="page"':""}>${ICONS.settings}Settings</button></nav>
    <div class="side-sec"><span class="side-h">Month</span>${years}<span class="side-note">Amber dot = needs a category</span></div>`;
 }
 function closeSideOverlay(){document.body.classList.remove("sideopen","peek")}
@@ -476,7 +476,7 @@ function refresh(){
   $("#mlabel").innerHTML=`<b>${mName(S.month)}</b><small></small>`;setStatus();renderNav();
   {const tb=$("#todaybtn");if(tb){const cm=curYm();tb.hidden=S.month===cm;tb.dataset.m=cm;tb.textContent=isDesk()?"Back to "+mName(cm):"Today";tb.setAttribute("aria-label","Back to "+mName(cm))}}
   if(S.tab==="categories"){S.tab="budget";S.bview="cats"}
-  const f={overview:renderOverview,activity:renderActivity,budget:renderBudget,insights:renderInsights,goals:renderGoals,trash:renderTrash}[S.tab]||renderOverview;
+  const f={overview:renderOverview,activity:renderActivity,budget:renderBudget,insights:renderInsights,goals:renderGoals,trash:renderTrash,settings:renderSettings}[S.tab]||renderOverview;
   $("#main").innerHTML=f();
   if(S.tab==="activity")drawActList();
   renderBulk();renderSaveBar();renderSide();updHist();
@@ -1076,6 +1076,25 @@ function addCatLocal(name,kind,group,budget){
 }
 
 /* ================= trash page ================= */
+/* ================= settings ================= */
+function renderSettings(){
+  const p=ctx.prefs();
+  let h=`<div class="pagehead"><div><h2>Settings</h2><p class="sub">Saved encrypted, and they follow you to your other devices.</p></div></div>`;
+  h+=`<section class="setsec"><h3>Appearance</h3><div class="card setcard">
+    <div class="setrow"><span>Light or dark</span><div class="seg mini" role="radiogroup" aria-label="Light or dark">${ctx.MODES.map(([m,l])=>`<button role="radio" aria-selected="${p.mode===m}" aria-checked="${p.mode===m}" data-a="pmode" data-v="${m}">${l}</button>`).join("")}</div></div>
+    <div class="themes" role="radiogroup" aria-label="Colour theme">${ctx.THEMES.map(t=>`<button class="themeb" role="radio" aria-checked="${p.theme===t.id}" data-a="ptheme" data-v="${t.id}"><span class="sw"><i style="background:${t.sw[1]}"></i><i style="background:${t.sw[0]}"></i></span>${esc(t.name)}</button>`).join("")}</div></div></section>`;
+  h+=`<section class="setsec"><h3>Accounts</h3><p class="sub">The bank accounts and cards you pick from when adding a transaction or importing a statement. Renaming one updates its transactions.</p><div class="card setcard">
+    ${ACCOUNTS.map((a,i)=>`<div class="setrow"><input class="in" id="acct-${i}" data-a="acctren" data-old="${esc(a)}" value="${esc(a)}" aria-label="Account name"><button class="minibtn" data-a="acctdel" data-v="${esc(a)}">Remove</button></div>`).join("")||`<p class="sub">No accounts yet.</p>`}
+    <form class="setrow" data-a="acctadd"><input class="in" id="acct-new" placeholder="New account, e.g. Visa" autocomplete="off" aria-label="New account name"><button class="btn sm" type="submit">Add</button></form></div></section>`;
+  h+=`<section class="setsec"><h3>Budget</h3><div class="card setcard">
+    <div class="setrow"><label for="set-start">Budgets start in<small>Months before this only count budgets you set for them.</small></label><input class="in" id="set-start" type="month" value="${esc(BUDGET_START)}"></div>
+    <button class="setlink" data-a="manage">Categories &amp; rules<span>›</span></button></div></section>`;
+  h+=`<section class="setsec"><h3>Account &amp; security</h3><div class="card setcard">
+    <button class="setlink" data-a="acct">Face ID, password, recovery key, sign out<span>›</span></button></div></section>`;
+  h+=`<section class="setsec"><h3>About</h3><div class="card setcard"><a class="setlink" href="/privacy.html">Privacy<span>›</span></a><a class="setlink" href="https://github.com/SamisnotRealanymore/budget-app" target="_blank" rel="noopener noreferrer">The app's open code<span>›</span></a></div></section>`;
+  return h;
+}
+
 function renderTrash(){
   let h=`<div class="pagehead"><div><h2>Trash</h2><p class="sub">Deleted transactions wait here. Restore puts them back exactly as they were.</p></div>${trash.length?`<div class="btnrow" style="margin:0"><button class="btn" data-a="restoreall">Restore all</button><button class="btn danger" data-a="emptytrash">Empty trash</button></div>`:""}</div>`;
   if(!trash.length)return h+`<div class="empty card">${ICONS.trash}<b>Trash is empty</b><span class="sub">When you delete a transaction it shows up here, so nothing is ever lost by accident.</span></div>`;
@@ -1237,7 +1256,7 @@ function openDrawer(){
   const keys=Object.keys(agg());const minY=Math.min(...keys.map(k=>+k.slice(0,4)),+TODAY.slice(0,4));
   const maxY=Math.max(+TODAY.slice(0,4),+S.month.slice(0,4),...WINDOW.map(k=>+k.slice(0,4)));
   const years=[];for(let y=maxY;y>=minY;y--)years.push(String(y));
-  $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><nav class="drawer" aria-label="Choose a month"><div class="sheethead"><h2>Menu</h2><button class="x" data-a="close" aria-label="Close">×</button></div><div class="dlinks">${[["trash","Trash"]].map(([k,l])=>`<button data-a="tab" data-t="${k}">${ICONS[k]}<span>${l}</span>${k==="trash"&&trash.length?`<span class="cnt">${trash.length}</span>`:""}</button>`).join("")}<button data-a="find">${ICONS.search}<span>Search</span></button><button data-a="acct">${ICONS.acct}<span>Account &amp; security</span></button></div><div class="side-h" style="padding:0">Choose a month</div>`+
+  $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><nav class="drawer" aria-label="Choose a month"><div class="sheethead"><h2>Menu</h2><button class="x" data-a="close" aria-label="Close">×</button></div><div class="dlinks">${[["trash","Trash"]].map(([k,l])=>`<button data-a="tab" data-t="${k}">${ICONS[k]}<span>${l}</span>${k==="trash"&&trash.length?`<span class="cnt">${trash.length}</span>`:""}</button>`).join("")}<button data-a="find">${ICONS.search}<span>Search</span></button><button data-a="tab" data-t="settings">${ICONS.settings}<span>Settings</span></button></div><div class="side-h" style="padding:0">Choose a month</div>`+
    years.map(y=>{const yt=MON.reduce((s,_,i)=>s+stats(y+"-"+String(i+1).padStart(2,"0")).spent,0);
     return `<div class="yr"><div class="yh">${y}<small>${yt?money(yt,false)+" spent":""}</small></div><div class="mchips">`+MON.map((m,i)=>{const ym=y+"-"+String(i+1).padStart(2,"0");const has=hasData(ym);const need=needIn(ym)>0;
       return `<button class="${ym===S.month?"on":has?"":"empty"}" data-a="gomonth" data-m="${ym}" aria-label="${mName(ym)}${need?", needs categories":""}">${m}${need?'<i class="flag"></i>':""}</button>`}).join("")+`</div></div>`}).join("")+
@@ -1253,6 +1272,8 @@ document.addEventListener("click",e=>{
   if(!S.loaded&&a!=="retry")return;
   switch(a){
     case "acct":closeLayer();closeSideOverlay();ctx.openAccount();break;
+    case "pmode":case "ptheme":{const p=Object.assign({},ctx.prefs(),a==="pmode"?{mode:el.dataset.v}:{theme:el.dataset.v});PREFS=ctx.applyPrefs(p);enqueue("saveSettings",[{prefs:PREFS}]);refresh();break}
+    case "acctdel":{if(!armOnce(el,"Tap again to remove"))return;const v=el.dataset.v;ACCOUNTS=ACCOUNTS.filter(x=>x!==v);enqueue("saveSettings",[{accounts:ACCOUNTS}]);refresh();toast(`Removed ${v}. Its transactions keep their account name.`);break}
     case "retry":$("#main").innerHTML=`<div class="empty">Loading…</div>`;resync(true);break;
     case "drawer":if(isDesk()){const b=document.body;if(b.classList.contains("peek"))b.classList.remove("peek");else b.classList.toggle("sideopen")}else openDrawer();break;
     case "sideclose":closeSideOverlay();break;
@@ -1337,6 +1358,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("submit",e=>{
   const f=e.target;const a=f.dataset.a;e.preventDefault();
+  if(a==="acctadd"){const v=$("#acct-new").value.trim();if(!v)return;if(ACCOUNTS.includes(v)){toast(`${v} is already there`);return}ACCOUNTS=ACCOUNTS.concat(v);enqueue("saveSettings",[{accounts:ACCOUNTS}]);refresh();toast(`Added ${v}`);setTimeout(()=>$("#acct-new")?.focus(),30);return}
   if(a==="addcat"){const name=$("#newcat").value.trim();if(!name)return;if(catBy(name)){toast(`${name} already exists`);return}
     const [kind,group]=$("#newgroup").value.split("|");
     catOp("addCategory",[name,kind,group],()=>{cats.push({name,group:kind==="expense"?group:"Income",color:"var(--c"+(cats.length%10+1)+")"})},`Added ${name}`);
@@ -1361,6 +1383,8 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;const a=el.dataset.a;
+  if(a==="acctren"){const old=el.dataset.old,v=el.value.trim();if(!v||v===old){el.value=old;return}if(ACCOUNTS.includes(v)){toast(`${v} is already there`);el.value=old;return}ACCOUNTS=ACCOUNTS.map(x=>x===old?v:x);enqueue("renameAccount",[old,v],()=>scheduleSync(200));refresh();toast(`Renamed to ${v}`);return}
+  if(el.id==="set-start"){if(!/^\d{4}-\d{2}$/.test(el.value)){el.value=BUDGET_START;return}BUDGET_START=el.value;enqueue("saveSettings",[{budgetStart:el.value}],()=>scheduleSync(200));toast("Saved");return}
   if(el.id==="e-cat"&&draft){readDraft();draft.cat=el.value;drawEdit();return}
   if(el.id==="fcat"){S.act.cat=el.value;actShown=LIMIT;drawActList()}
   if(el.id==="fsort"){S.act.sort=el.value;drawActList()}
