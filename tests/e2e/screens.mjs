@@ -20,7 +20,7 @@ const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 let n = 0;
-const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/s${String(++n).padStart(2, '0')}-${name}.png` }); };
+const shot = async (name) => { if (SHOTS) await page.waitForTimeout(450); if (SHOTS) await page.screenshot({ path: `${SHOTS}/s${String(++n).padStart(2, '0')}-${name}.png` }); };
 const settled = () => page.waitForFunction(() => !/Saving|Updating/.test(document.querySelector('#mlabel small')?.textContent || ''), null, { timeout: 15000 });
 const tab = (name) => page.locator('#nav').getByRole('button', { name, exact: true }).click();
 const ym = new Date().toLocaleDateString('en-CA').slice(0, 7);
@@ -36,7 +36,7 @@ async function latestMail(to) {
   throw new Error('no email');
 }
 async function addTx(amount, desc, cat, date) {
-  await page.locator('#nav').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).first().click(); await page.locator('#layer [data-a=add]').click();
   await page.fill('#e-amt', amount);
   await page.fill('#e-desc', desc);
   if (cat) await page.selectOption('#e-cat', cat);
@@ -90,6 +90,59 @@ await shot('budget');
 await tab('Activity');
 await page.getByText('Mystery charge').first().waitFor();
 await shot('activity');
+
+// 3b. money in / money out can always be flipped
+await page.locator('[data-a=row]', { hasText: 'Loblaws' }).first().click();
+await page.locator('[data-a=edir][data-v=in]').click({ timeout: 8000 }).catch(async (e) => { console.log(problems, await page.locator('#layer').innerHTML()); throw e; });
+await page.getByText('Money back: takes it off Groceries').waitFor();
+await shot('edit-money-in');
+await page.locator('[data-a=esave]').click();
+await settled();
+await page.locator('[data-a=row]', { hasText: 'Loblaws' }).first().getByText('back').waitFor();
+await page.locator('[data-a=row]', { hasText: 'Loblaws' }).first().click();
+await page.locator('[data-a=edir][data-v=out]').click();
+await page.locator('[data-a=esave]').click();
+await settled();
+assert.match(await page.locator('[data-a=row]', { hasText: 'Loblaws' }).first().innerText(), /−\$52\.30/);
+// an uncategorized row can be flipped too
+await page.locator('[data-a=row]', { hasText: 'Mystery charge' }).first().click();
+await page.locator('[data-a=edir][data-v=in]').click({ timeout: 8000 }).catch(async (e) => { console.log(problems, await page.locator('#layer').innerHTML()); throw e; });
+await page.locator('[data-a=esave]').click();
+await settled();
+assert.match(await page.locator('[data-a=row]', { hasText: 'Mystery charge' }).first().innerText(), /\+\$18/);
+
+// 3c. a category on Overview shows only this month's transactions in it
+await tab('Overview');
+await page.locator('#main [data-a=catdetail][data-c=Groceries]').first().click();
+await page.locator('#ov h3', { hasText: new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }) }).waitFor();
+assert.equal(await page.locator('#ov [data-a=row]').count(), 1);
+await shot('category-month');
+await page.locator('#ov [data-a=closeov]').first().click();
+
+// 3d. month arrows and picker
+const label = async () => (await page.locator('#mlabel b').innerText()).trim();
+const now = await label();
+await page.locator('header [data-a=mstep][data-d="-1"]').click();
+assert.notEqual(await label(), now);
+await page.locator('#mlabel').click();
+await page.locator('#layer .mpgrid').waitFor();
+await shot('month-picker');
+await page.locator(`#layer [data-a=gomonth][data-m="${ym}"]`).first().click();
+assert.equal(await label(), now);
+
+// 3e. monthly report and help
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
+await page.locator('#layer [data-a=report]').click();
+await page.getByText('Budget vs actual').first().waitFor();
+await page.getByRole('button', { name: 'Download report' }).waitFor();
+await shot('report');
+await page.locator('#ov [data-a=closeov]').first().click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
+await page.locator('#layer [data-t=help]').click();
+await page.getByRole('heading', { name: 'Help' }).waitFor();
+await page.getByText('Your privacy: who can see your budget').click();
+await page.getByText('Signing in with Google').first().waitFor();
+await shot('help');
 await tab('Insights');
 await shot('insights');
 await tab('Goals');
@@ -111,7 +164,7 @@ await page.locator('[data-a=edel]').click();
 await page.locator('[data-a=edel]').click();   // tap again to confirm
 await settled();
 assert.equal(await page.locator('#main').getByText('Mystery charge').count(), 0);
-await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
 await page.locator('#layer [data-a=tab][data-t=trash]').click();
 await page.getByText('Mystery charge').first().waitFor();
 await shot('trash');
@@ -122,7 +175,9 @@ await settled();
 const dir = mkdtempSync(join(tmpdir(), 'stmt-'));
 const csv = join(dir, 'statement.csv');
 writeFileSync(csv, `Date,Description,Amount\n${day(2)},LOBLAWS #1234,-52.30\n${day(3)},NETFLIX.COM,-16.99\n${day(4)},PAYMENT - THANK YOU,300.00\n`);
-await page.locator('header [data-a=import]').click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
+await page.locator('#layer [data-t=settings]').click();
+await page.locator('#main [data-a=import]').click();
 await page.selectOption('#iacct', 'Chequing');
 await page.setInputFiles('#ifile', csv);
 await page.getByText('NETFLIX.COM').first().waitFor();
@@ -141,7 +196,7 @@ await tab('Goals');
 await page.getByText('Trip to Montreal').first().waitFor();
 
 // 8. Settings: theme, dark mode, accounts
-await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
 await page.locator('#layer [data-t=settings]').click();
 await page.getByRole('heading', { name: 'Settings' }).waitFor();
 await page.locator('[data-a=ptheme][data-v=forest]').click();
@@ -157,7 +212,7 @@ await settled();
 await page.waitForTimeout(800);
 await tab('Activity');
 await page.getByText('Main chequing').first().waitFor();
-await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
 await page.locator('#layer [data-t=settings]').click();
 await page.locator('[data-a=pmode][data-v=light]').click();
 await tab('Overview');
@@ -175,7 +230,7 @@ await p2.waitForFunction(() => document.documentElement.dataset.palette === 'for
 if (SHOTS) await p2.screenshot({ path: `${SHOTS}/s${String(++n).padStart(2, '0')}-desktop.png` });
 
 // 10. bring over a Google Sheet (.xlsx), replacing the test data
-await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
 await page.locator('#layer [data-t=settings]').click();
 await page.locator('[data-a=sheetimp]').click();
 await page.setInputFiles('#sheetfile', new URL('../fixtures/budget-sheet.xlsx', import.meta.url).pathname);
@@ -186,13 +241,13 @@ await page.locator('[data-a=sheetgo]').click();
 await page.locator('[data-a=sheetgo]').click();   // tap again to confirm
 await page.getByText('Your sheet is in').waitFor({ timeout: 20000 });
 await settled();
-await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.locator('#mlabel').click();
 await page.locator('#layer [data-a=gomonth][data-m="2026-01"]').click();
 await tab('Activity');
 await page.getByText('Pay <day> & "bonus"').first().waitFor();
 assert.equal(await page.getByText('Netflix.com').count(), 0);
 await unlockAfterReload();
-await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.locator('#mlabel').click();
 await page.locator('#layer [data-a=gomonth][data-m="2026-01"]').click();
 await tab('Goals');
 await page.getByText('Trip & fun').first().waitFor();

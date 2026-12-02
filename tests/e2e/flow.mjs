@@ -24,7 +24,7 @@ const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS
 async function account(p) {
   const direct = p.locator('#side [data-t=settings]');
   if (await direct.isVisible()) await direct.click();
-  else { await p.getByRole('button', { name: 'Menu and months' }).first().click(); await p.locator('#layer [data-t=settings]').click(); }
+  else { await p.getByRole('button', { name: 'Menu', exact: true }).first().click(); await p.locator('#layer [data-t=settings]').click(); }
   await p.locator('#main [data-a=acct]').click();
   await p.locator('#acctmodal').getByRole('heading', { name: 'Account & security' }).waitFor();
 }
@@ -77,7 +77,7 @@ await page.getByRole('button', { name: 'I saved it, continue' }).click();
 await page.getByRole('button', { name: 'Overview' }).waitFor({ timeout: 15000 });
 
 // 3. add a transaction with the real Add screen; it syncs encrypted
-await page.getByRole('button', { name: 'Add', exact: true }).click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click(); await page.locator('#layer [data-a=add]').click();
 await page.fill('#e-amt', '4.25');
 await page.fill('#e-desc', 'Coffee at Tims');
 await page.selectOption('#e-cat', 'Eating out');

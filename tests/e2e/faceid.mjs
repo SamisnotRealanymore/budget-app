@@ -55,12 +55,12 @@ assert.ok(saved && !saved.includes(PW), 'only a wrapped key is kept on the devic
 await page.getByRole('button', { name: 'Done' }).click();
 
 // add something, lock, and unlock with "Face ID"
-await page.locator('#nav').getByRole('button', { name: 'Add', exact: true }).click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click(); await page.locator('#layer [data-a=add]').click();
 await page.fill('#e-amt', '7'); await page.fill('#e-desc', 'Bagel'); await page.selectOption('#e-cat', 'Eating out');
 await page.locator('[data-a=esave]').click();
 await page.getByText('Bagel').first().waitFor();
 await page.waitForTimeout(1500);
-await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
 await page.locator('#layer [data-t=settings]').click();
 await page.locator('#main [data-a=acct]').click();
 await page.getByRole('button', { name: 'Lock now' }).click();
@@ -80,7 +80,7 @@ await page.getByText('Bagel').first().waitFor({ timeout: 15000 });
 
 // turn it off
 await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: true });
-await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
 await page.locator('#layer [data-t=settings]').click();
 await page.locator('#main [data-a=acct]').click();
 await page.getByRole('button', { name: 'Turn off Face ID unlock on this device' }).click();

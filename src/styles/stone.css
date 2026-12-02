@@ -65,3 +65,82 @@ nav.tabs button.addtab span.plus{width:42px;height:42px;margin-top:0;border-radi
 .toast,.bulkbar{border-radius:18px}
 .modal .panel,.auth .panel{border:0;border-radius:28px}
 @media (min-width:1000px){nav.tabs{display:none}}
+.dirseg{margin-bottom:10px}
+/* categories as separate bubbles (design C) */
+.cll{gap:8px}
+.cl{background:var(--surface);border:0;border-radius:18px;padding:12px 14px;box-shadow:0 1px 2px rgba(40,30,20,.04)}
+.cl:last-child{border-bottom:0}
+.cl:active{transform:scale(.99)}
+/* month switcher in the header: ‹ Month ▾ › */
+.mpicker{display:flex;align-items:center;gap:2px;min-width:0;justify-self:center}
+.mstep{border:0;background:none;width:32px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--muted);font-size:1.3rem;cursor:pointer}
+.mstep:hover:not(:disabled){background:var(--surface-2);color:var(--fg)}
+.mstep:disabled{opacity:.3;cursor:default}
+.mlabel b{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mlabel .caret{width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);display:inline-block}
+.mpsheet{gap:14px}
+.mphead{display:flex;align-items:center;justify-content:space-between}
+.mphead>div{display:flex;flex-direction:column;align-items:center}
+.mphead b{font-size:1.25rem;font-weight:800}
+.mphead small{color:var(--muted);font-size:.78rem}
+.mpgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mpgrid button{position:relative;border:0;background:var(--surface-2);border-radius:16px;padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--fg);cursor:pointer;font:inherit}
+.mpgrid button b{font-weight:700}
+.mpgrid button small{font-size:.72rem;color:var(--muted)}
+.mpgrid button.empty{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.mpgrid button.empty b{color:var(--muted);font-weight:600}
+.mpgrid button.now{box-shadow:inset 0 0 0 2px var(--accent)}
+.mpgrid button.on{background:var(--accent);color:var(--accent-ink)}
+.mpgrid button.on small{color:inherit;opacity:.8}
+.mpgrid .flag{position:absolute;top:7px;right:9px;width:7px;height:7px;border-radius:50%;background:#D99A2B}
+@media (max-width:420px){.mstep{width:28px}.mlabel b{font-size:1.02rem}}
+/* help */
+.help{display:flex;flex-direction:column;gap:10px}
+.helpq{padding:0;overflow:hidden}
+.helpq summary{list-style:none;cursor:pointer;padding:16px 18px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.helpq summary::-webkit-details-marker{display:none}
+.helpq summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
+.helpq[open] summary::after{transform:rotate(-135deg)}
+.helpa{padding:0 18px 16px;color:var(--fg);line-height:1.55}
+.helpa p{margin:0 0 10px}.helpa ul,.helpa ol{margin:0 0 10px;padding-left:20px}.helpa li{margin:4px 0}
+/* monthly report */
+.report{display:flex;flex-direction:column;gap:10px}
+.rverdict{font-size:1.08rem;font-weight:650;margin:4px 0}
+.rsec{background:var(--surface);border-radius:20px;padding:16px 18px}
+.rsec h3{margin:0 0 8px;font-size:1rem}.rsec h3 span{color:var(--muted);margin-right:8px}
+.rsec h4{margin:10px 0 4px;font-size:.88rem}
+.rsec ul{margin:4px 0;padding-left:18px}.rsec li{margin:3px 0}
+.rtab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.86rem}
+.rtab th,.rtab td{text-align:right;padding:7px 4px;border-bottom:1px solid var(--line)}
+.rtab tr:last-child th,.rtab tr:last-child td{border-bottom:0}
+.rtab th:first-child{text-align:left;font-weight:600}.rtab thead th{color:var(--muted);font-weight:600}
+.rtab td.over{color:var(--bad,#B4452F)}
+.rst{font-size:.72rem;padding:2px 8px;border-radius:99px;background:var(--surface-2);white-space:nowrap}
+.rst.over{background:color-mix(in srgb,#C2553A 20%,var(--surface))}.rst.close{background:color-mix(in srgb,#D99A2B 22%,var(--surface))}
+.rdow{display:flex;gap:6px;height:110px;align-items:flex-end;margin-top:10px}
+.rdow div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:.72rem;color:var(--muted)}
+.rdow i{display:block;width:100%;background:var(--accent);border-radius:6px 6px 2px 2px;min-height:2px}
+.rdl{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.rlink{margin-top:14px}
+/* sign-in screens: minimal, no box, same look as the app */
+.auth{align-items:start;padding-top:max(9vh,40px)}
+.auth .panel{background:none;box-shadow:none;border:0;padding:0 6px;gap:14px;max-width:380px}
+.auth .brand{flex-direction:column;gap:12px;font-size:1.05rem;font-weight:800;letter-spacing:-.02em;margin-bottom:10px;align-self:center}
+.auth .brand i{width:64px;height:64px;border-radius:20px;box-shadow:0 10px 30px -12px rgba(60,45,30,.45)}
+.auth .brand i svg{width:34px;height:34px}
+.auth h1{text-align:center;font-size:1.55rem;font-weight:800;margin-bottom:2px}
+.auth h1+p{text-align:center}
+.auth .field label{font-size:.82rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--muted)}
+.auth .field input,.auth .field textarea{background:var(--surface);border:0;border-radius:16px;padding:15px 16px;box-shadow:0 1px 2px rgba(40,30,20,.05)}
+.auth .field input:focus,.auth .field textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+.auth .btn{min-height:52px;border-radius:16px;font-weight:700}
+.auth .gbtn{background:var(--surface);border:0;box-shadow:0 1px 2px rgba(40,30,20,.06)}
+.auth .or{margin:2px 0}
+.auth .alt{justify-content:center;gap:22px}
+.auth .alt .link{color:var(--muted);font-weight:600;font-size:.88rem}
+.auth .lock-note{border:0;justify-content:center;align-items:center;text-align:center;padding-top:6px;font-size:.78rem}
+.auth .lock-note svg{margin:0}
+.auth .lock-note a{color:inherit}
+@media (min-width:700px){.auth{place-items:center;padding-top:24px}}
+/* phone header: menu · ‹ Month › · search (going back is a swipe from the left edge) */
+@media (max-width:700px){#hback,#hfwd,.todaybtn{display:none!important}}

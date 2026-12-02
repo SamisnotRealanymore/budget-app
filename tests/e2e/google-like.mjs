@@ -62,7 +62,7 @@ await page.getByText('Save your recovery key').waitFor({ timeout: 15000 });
 const recoveryKey = (await page.locator('#rkey').innerText()).trim();
 await page.fill('#last4', recoveryKey.slice(-4));
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
-await page.locator('#nav').getByRole('button', { name: 'Add', exact: true }).click({ timeout: 15000 });
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click({ timeout: 15000 }); await page.locator('#layer [data-a=add]').click();
 await page.fill('#e-amt', '12.5'); await page.fill('#e-desc', 'Groceries test'); await page.selectOption('#e-cat', 'Groceries');
 await page.locator('[data-a=esave]').click();
 await page.getByText('Groceries test').first().waitFor();
@@ -80,7 +80,7 @@ await page.getByRole('button', { name: 'Unlock' }).click();
 await page.getByText('Groceries test').first().waitFor({ timeout: 15000 });
 
 // forgot the unlock password: recovery key sets a new one, no email needed
-await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
 await page.locator('#layer [data-t=settings]').click();
 await page.locator('#main [data-a=acct]').click();
 await page.getByRole('button', { name: 'Lock now' }).click();
