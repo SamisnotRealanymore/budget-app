@@ -45,6 +45,7 @@ Optional, per device. Setting it up creates a passkey for this site on the devic
 - `tests/db/security.test.js`: RLS on every table, anon has no access, user A can't read, change, insert into, or delete from user B's data, server-assigned revisions, cascade delete.
 - `tests/api/api-security.test.js`: the same through the real Supabase API, plus "the server never receives the password or plaintext".
 - `tests/backend.test.js`: the budget logic that runs on the device (budgets, rules, categories, goals, trash, statement import that never counts a purchase twice).
+- `tests/sheetImport.test.js`: reading the Google Sheet export (.xlsx, parsed on the device; the file is never uploaded) and replacing the app's data with it.
 - `tests/e2e/screens.mjs`: every budget screen in a real browser, then the same data on a second device.
 - `tests/e2e/faceid.mjs`: Face ID set-up, unlock, a failed check, and turning it off, using Chrome's virtual passkey device.
 - `tests/e2e/flow.mjs`: full browser flow (sign-up, email confirm, recovery key, sync across two devices, lock, password reset with recovery key, password change) under the production CSP.

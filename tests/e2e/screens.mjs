@@ -174,6 +174,29 @@ await p2.locator('#main').getByText('Netflix.com').first().waitFor({ timeout: 20
 await p2.waitForFunction(() => document.documentElement.dataset.palette === 'taupe', null, { timeout: 10000 });
 if (SHOTS) await p2.screenshot({ path: `${SHOTS}/s${String(++n).padStart(2, '0')}-desktop.png` });
 
+// 10. bring over a Google Sheet (.xlsx), replacing the test data
+await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.locator('#layer [data-t=settings]').click();
+await page.locator('[data-a=sheetimp]').click();
+await page.setInputFiles('#sheetfile', new URL('../fixtures/budget-sheet.xlsx', import.meta.url).pathname);
+await page.getByText('Found in your sheet').waitFor();
+assert.match(await page.locator('#layer').innerText(), /6 transactions \(2025-12-03 to 2026-01-07\)/);
+await shot('sheet-preview');
+await page.locator('[data-a=sheetgo]').click();
+await page.locator('[data-a=sheetgo]').click();   // tap again to confirm
+await page.getByText('Your sheet is in').waitFor({ timeout: 20000 });
+await settled();
+await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.locator('#layer [data-a=gomonth][data-m="2026-01"]').click();
+await tab('Activity');
+await page.getByText('Pay <day> & "bonus"').first().waitFor();
+assert.equal(await page.getByText('Netflix.com').count(), 0);
+await unlockAfterReload();
+await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.locator('#layer [data-a=gomonth][data-m="2026-01"]').click();
+await tab('Goals');
+await page.getByText('Trip & fun').first().waitFor();
+
 await browser.close();
 if (problems.length) { console.error('Problems:\n' + problems.join('\n')); process.exit(1); }
 console.log('Screens OK for', email);

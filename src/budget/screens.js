@@ -2,6 +2,7 @@
 // Ported from the Google Apps Script version (App.html). The only real change:
 // `call()` now goes to the on-device backend (backend.js) instead of the Sheet.
 /* eslint-disable */
+import { readBudgetSheet } from './sheetImport.js';
 export function mountBudget(ctx){
 /* ================= data (filled from the sheet by getAll) ================= */
 let PREFS={},BUDGET_START="",TODAY="",ACCOUNTS=[],WINDOW=[],GROUPS=[],cats=[],txns=[],budgets={},defaults={},rules=[],goals=[],idN=1,trash=[],SLOTS={};
@@ -1076,6 +1077,26 @@ function addCatLocal(name,kind,group,budget){
 }
 
 /* ================= trash page ================= */
+/* ================= bring over the Google Sheet ================= */
+let SHEET=null;
+function openSheetImport(){SHEET=null;draft=null;drawSheetImport()}
+function drawSheetImport(err){
+  const p=SHEET&&SHEET.summary;const fmt=n=>n.toLocaleString();
+  $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><div class="sheetwrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="Import from Google Sheet">
+   <div class="sheethead"><h2>Import from Google Sheet</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+   ${!SHEET?`<p class="sub" style="margin:0">In your Budget_System sheet choose <b>File → Download → Microsoft Excel (.xlsx)</b>, then pick that file here. It's read on this device only, then encrypted before it's saved.</p>
+   <label class="filebtn" for="sheetfile">Choose the .xlsx file<input type="file" id="sheetfile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>`:
+   `<div class="notebox"><b>Found in your sheet</b><br>${fmt(p.tx)} transactions${p.from?` (${esc(p.from)} to ${esc(p.to)})`:""}<br>${p.cats} categories · ${p.months} months of budgets · ${p.rules} rules · ${p.goals} goals${p.trash?` · ${p.trash} in trash`:""}<br>Accounts: ${SHEET.accounts.map(esc).join(", ")||"none"}</div>
+   ${SHEET.warnings.length?`<p class="sub" style="margin:0">${SHEET.warnings.map(esc).join("<br>")}</p>`:""}
+   <p style="margin:0">This <b>replaces</b> what's in the app now${txns.length?` (${fmt(txns.length)} transaction${txns.length===1?"":"s"})`:""} with your sheet. Your theme and sign-in stay as they are.</p>
+   <div class="actions"><button class="btn" data-a="sheetimp">Pick another file</button><div class="grow"><button class="btn primary" data-a="sheetgo">Replace with my sheet</button></div></div>`}
+   ${err?`<p class="over" role="alert" style="margin:0">${esc(err)}</p>`:""}
+  </div></div>`;
+  const f=$("#sheetfile");
+  if(f)f.addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;
+    try{SHEET=readBudgetSheet(await file.arrayBuffer());drawSheetImport()}catch(x){SHEET=null;drawSheetImport(x.message||String(x))}});
+}
+
 /* ================= settings ================= */
 function renderSettings(){
   const p=ctx.prefs();
@@ -1089,6 +1110,9 @@ function renderSettings(){
   h+=`<section class="setsec"><h3>Budget</h3><div class="card setcard">
     <div class="setrow"><label for="set-start">Budgets start in<small>Months before this only count budgets you set for them.</small></label><input class="in" id="set-start" type="month" value="${esc(BUDGET_START)}"></div>
     <button class="setlink" data-a="manage">Categories &amp; rules<span>›</span></button></div></section>`;
+  h+=`<section class="setsec"><h3>Your data</h3><div class="card setcard">
+    <button class="setlink" data-a="sheetimp">Import from Google Sheet<span>›</span></button>
+    <button class="setlink" data-a="import">Import a bank statement (CSV)<span>›</span></button></div></section>`;
   h+=`<section class="setsec"><h3>Account &amp; security</h3><div class="card setcard">
     <button class="setlink" data-a="acct">Face ID, password, recovery key, sign out<span>›</span></button></div></section>`;
   h+=`<section class="setsec"><h3>About</h3><div class="card setcard"><a class="setlink" href="/privacy.html">Privacy<span>›</span></a><a class="setlink" href="https://github.com/SamisnotRealanymore/budget-app" target="_blank" rel="noopener noreferrer">The app's open code<span>›</span></a></div></section>`;
@@ -1272,6 +1296,9 @@ document.addEventListener("click",e=>{
   if(!S.loaded&&a!=="retry")return;
   switch(a){
     case "acct":closeLayer();closeSideOverlay();ctx.openAccount();break;
+    case "sheetimp":closeSideOverlay();openSheetImport();break;
+    case "sheetgo":{if(!SHEET)return;if(!armOnce(el,"Tap again to replace"))return;const plan=SHEET;SHEET=null;closeLayer();toast(`Importing ${plan.tx.length.toLocaleString()} transactions…`);
+      enqueue("replaceWithSheet",[plan],()=>{S.tab="overview";S.month=curYm();toast(`Done. Your sheet is in, encrypted.`);scheduleSync(50)});break}
     case "pmode":case "ptheme":{const p=Object.assign({},ctx.prefs(),a==="pmode"?{mode:el.dataset.v}:{theme:el.dataset.v});PREFS=ctx.applyPrefs(p);enqueue("saveSettings",[{prefs:PREFS}]);refresh();break}
     case "acctdel":{if(!armOnce(el,"Tap again to remove"))return;const v=el.dataset.v;ACCOUNTS=ACCOUNTS.filter(x=>x!==v);enqueue("saveSettings",[{accounts:ACCOUNTS}]);refresh();toast(`Removed ${v}. Its transactions keep their account name.`);break}
     case "retry":$("#main").innerHTML=`<div class="empty">Loading…</div>`;resync(true);break;

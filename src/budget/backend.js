@@ -364,6 +364,30 @@ export class Backend {
     return puts.length - 1;
   }
 
+  // ------------------------------------------------------------ bring over the Google Sheet
+  /** Replace everything with what was read from the Sheet (see sheetImport.js). Keeps theme settings. */
+  async replaceWithSheet(plan) {
+    if (!plan || !Array.isArray(plan.tx) || !Array.isArray(plan.cats)) fail('Nothing to import.');
+    const keep = this.settings();
+    const removes = [...this.store.items.keys()];
+    const puts = [];
+    const now = Date.now();
+    puts.push({ id: this.id('settings'), value: { kind: 'settings', accounts: (plan.accounts || []).map(clean).filter(Boolean),
+      budgetStart: /^\d{4}-\d{2}$/.test(plan.budgetStart || '') ? plan.budgetStart : ymOf(today()), ...(keep?.prefs ? { prefs: keep.prefs } : {}) } });
+    plan.cats.forEach((c, i) => puts.push({ id: newId(), value: { kind: 'cat', name: clean(c.name), type: TYPES.includes(c.type) ? c.type : 'expense', group: c.type === 'expense' ? (clean(c.group) || 'Other') : '', def: money(c.def), order: i + 1 } }));
+    Object.entries(plan.budgets || {}).forEach(([month, values]) => {
+      if (/^\d{4}-\d{2}$/.test(month)) puts.push({ id: this.id('budget/' + month), value: { kind: 'budget', month, values } });
+    });
+    plan.tx.forEach((t, i) => puts.push({ id: newId(), value: { kind: 'tx', date: t.date, cat: clean(t.cat), desc: String(t.desc || ''), amount: money(t.amount),
+      account: clean(t.account), notes: String(t.notes || ''), source: String(t.source || ''), bank: String(t.bank || ''), at: now + i } }));
+    (plan.rules || []).forEach((r, i) => puts.push({ id: newId(), value: { kind: 'rule', kw: clean(r.kw).toUpperCase(), cat: clean(r.cat), rename: clean(r.rename), order: i + 1 } }));
+    (plan.goals || []).forEach((g) => puts.push({ id: newId(), value: { kind: 'goal', name: clean(g.name), target: money(g.target), monthly: money(g.monthly), due: g.due || '', start: money(g.start) } }));
+    (plan.trash || []).forEach((t) => puts.push({ id: newId(), value: { ...t, kind: 'trash', amount: money(t.amount) } }));
+    const newIds = new Set(puts.map((p) => p.id));
+    await this.store.batch(puts, removes.filter((id) => !newIds.has(id)));
+    return { tx: plan.tx.length };
+  }
+
   // ------------------------------------------------------------ statement import
   // Statement rows are matched to bank-alert rows (Source "Alert") so a purchase
   // is never counted twice: same amount, same direction, dates within 3 days,
@@ -448,7 +472,7 @@ export class Backend {
   call(fn, args) {
     const ops = ['getAll', 'applyChanges', 'restoreFromTrash', 'purgeTrash', 'saveBudgetApp', 'setDefaultBudgets', 'saveGoal', 'deleteGoal',
       'addCategory', 'deleteCategory', 'renameCategory', 'setCategoryGroup', 'mergeCategory', 'renameGroup', 'deleteRule', 'reapplyRulesApp',
-      'importTransactions', 'saveSettings', 'renameAccount'];
+      'importTransactions', 'saveSettings', 'renameAccount', 'replaceWithSheet'];
     if (!ops.includes(fn)) return Promise.reject(new Error('Unknown action ' + fn));
     try { return Promise.resolve(this[fn](...(args || []))); } catch (e) { return Promise.reject(e); }
   }
