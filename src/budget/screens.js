@@ -541,8 +541,7 @@ function storyMonth(seg){
     att.push(`<button class="att" data-a="catdetail" data-c="${esc(c.name)}"><span class="att-i warn">→</span><span><b>${esc(c.name)} is heading for ${money(p,false)}</b><span>Budget ${money(c.budget,false)}. Keep it to ${money((c.budget-c.spent)/Math.max(1,st.daysLeft),false)} a day to stay on track.</span></span><span class="go">See →</span></button>`)});
   if(att.length)h+=stSec("Needs your attention",`<div class="attl">${att.slice(0,3).join("")}</div>`);
   // 3 — what's changed (patterns), or for a past month what made it different
-  if(cur){const chg=changes();const top=chg.flags.slice(0,3);
-    if(top.length)h+=stSec("What's changed",`<p class="st-note">Non-essential spending that grew or shifted lately. Tap one to see the transactions.</p><div class="ideas">${top.map(flagHTML).join("")}</div>`,chg.flags.length>3?stLink(`All ${chg.flags.length}`,'data-a="go" data-t="insights" data-i="save"'):stLink("Details",'data-a="go" data-t="insights" data-i="save"'))}
+  // (the "What's changed" list lives on the Insights tab only)
   if(!cur&&past.length){const diffs=cs.map(c=>{const typ=median(past.map(ym=>catSpent(ym,c.name)));return {c,typ,d:c.spent-typ}}).filter(x=>Math.abs(x.d)>=15);
     const up=diffs.filter(x=>x.d>0).sort((a,b)=>b.d-a.d).slice(0,3),down=diffs.filter(x=>x.d<0).sort((a,b)=>a.d-b.d).slice(0,1);
     if(up.length||down.length)h+=stSec("What made it different",`<p class="st-note">Each category against your typical month (the ${past.length} months before).</p><div class="ideas">${up.concat(down).map(x=>`<button class="idea" data-a="catdetail" data-c="${esc(x.c.name)}"><i class="dot" style="background:${x.c.color}"></i><span><b>${esc(x.c.name)}</b><span>${money(x.c.spent,false)} vs a typical ${money(x.typ,false)}</span></span><span class="amt num ${x.d>0?"over":"good"}">${x.d>0?"+":"−"}${money(Math.abs(x.d),false)}</span></button>`).join("")}</div>`)}

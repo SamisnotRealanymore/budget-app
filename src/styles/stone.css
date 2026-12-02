@@ -157,3 +157,6 @@ nav.tabs button.addtab span.plus{width:42px;height:42px;margin-top:0;border-radi
 .ur-b{margin:0;font-size:.85rem;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
 .ur-a{display:flex;flex-wrap:wrap;gap:6px}
 .welcome{margin:0 0 16px}
+/* "the rest of the picture": separate bubbles */
+.facts{gap:10px;background:none;border:0;border-radius:0;overflow:visible}
+.fact{border-radius:20px;box-shadow:0 1px 2px rgba(40,30,20,.04)}
