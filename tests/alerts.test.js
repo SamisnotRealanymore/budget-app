@@ -38,6 +38,12 @@ describe('the Gmail script', () => {
     expect(() => C.openDrop(other.stored, other.dataKey, g.drops[0].body.sealed)).toThrow();
   });
 
+  it('skips emails that fail Gmail\'s sender check (spoofed)', () => {
+    const g = fakeGoogle([...msgs, { id: 'm3', at: Date.now(), from: 'alerts@scotiabank.com', subject: 'Purchase alert', body: 'A purchase of $999.00 at FAKE', spoofed: true }]);
+    runScript(script, g, 'checkAlerts');
+    expect(g.drops).toHaveLength(2);
+  });
+
   it('never sends the same email twice', () => {
     const g = fakeGoogle(msgs);
     const ctx = sandboxFor(g);
@@ -97,5 +103,37 @@ describe('adding alerts to the budget', () => {
     expect(tx.find((t) => t.desc === 'Tims')).toMatchObject({ cat: 'Eating out', amount: 12.34 });
     expect(tx.find((t) => t.desc === 'Alex')).toMatchObject({ cat: '', notes: 'Money in', amount: 40 });
     expect(await b.addAlerts(items)).toEqual({ added: 0, known: 2, matched: 1 });
+  });
+});
+
+describe('Scotiabank InfoAlerts (same rules as BankAlerts.gs v3)', () => {
+  const at = new Date(2026, 11, 2, 9, 15).getTime();
+  const sc = (subject, body) => parseAlert({ id: 's', at, from: 'Scotiabank InfoAlerts <infoalerts@scotiabank.com>', subject, body: body + '\n\nPlease do not reply to this email. Scotiabank credit cards and Visa offers… unsubscribe' });
+  it('credit card purchase: store between "at" and "on account"', () => {
+    expect(sc('Scotiabank InfoAlerts', 'There was an authorization for $9.67 at UBER CANADA/UBERTRIP on account 4537*****1234.')).toMatchObject({ amount: 9.67, moneyIn: false, desc: 'UBER CANADA/UBERTRIP', kind: 'Credit' });
+  });
+  it('Interac debit has no store name and goes to the bank account, not the Visa in the footer', () => {
+    expect(sc('Scotiabank InfoAlerts', 'A purchase of $23.10 was made with your ScotiaCard debit card. From InfoAlerts.')).toMatchObject({ amount: 23.1, moneyIn: false, desc: '', bank: 'Interac debit', kind: 'Debit' });
+  });
+  it('e-Transfers in and out', () => {
+    expect(sc('Scotiabank InfoAlerts', 'An Interac e-Transfer of $40.00 from ALEX SMITH has been deposited to your chequing account.')).toMatchObject({ amount: 40, moneyIn: true, kind: 'Debit' });
+    expect(sc('Scotiabank InfoAlerts', 'An Interac e-Transfer of $60.00 was sent to JORDAN from your chequing account.')).toMatchObject({ amount: 60, moneyIn: false });
+  });
+  it('deposits and refunds are money in', () => {
+    expect(sc('Scotiabank InfoAlerts', 'A deposit of $1,250.00 was made to your chequing account.')).toMatchObject({ amount: 1250, moneyIn: true, bank: 'Deposit' });
+    expect(sc('Scotiabank InfoAlerts', 'A refund of $15.00 from AMAZON.CA was credited to your account 4537*****1234.')).toMatchObject({ amount: 15, moneyIn: true });
+  });
+  it('skips low-balance warnings and never uses InfoAlerts as a store', () => {
+    expect(sc('Scotiabank InfoAlerts', 'Your balance has fallen below $100.00. Add funds to prevent incurring applicable fees.')).toBeNull();
+    expect(sc('Scotiabank InfoAlerts', 'Your statement is ready. Sign in to view.')).toBeNull();
+    expect(sc('Scotiabank InfoAlerts', 'A withdrawal of $80.00 was made from your chequing account at ABM. Sent from InfoAlerts.').desc).not.toMatch(/info/i);
+  });
+  it('picks the matching account', async () => {
+    const { alertAccount } = await import('../src/budget/backend.js');
+    const accts = ['Scotia Chequing', 'Scotia Visa', 'Amex', 'Savings'];
+    expect(alertAccount('Credit', 'Scotiabank', accts)).toBe('Scotia Visa');
+    expect(alertAccount('Debit', 'Scotiabank', accts)).toBe('Scotia Chequing');
+    expect(alertAccount('Credit', 'Amex', ['Chequing', 'Amex', 'Visa'])).toBe('Amex');
+    expect(alertAccount(undefined, 'Scotiabank', accts)).toBe('');
   });
 });

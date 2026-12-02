@@ -47,6 +47,47 @@ function merchantOf(text) {
   return '';
 }
 
+// ---- Scotiabank InfoAlerts (same rules as the old BankAlerts.gs v3) ----
+const SC_JUNK = /info\s*alerts?|scotia\s*bank|scotiabank|prevent incurring|applicable fees|unsubscribe|this (e-?mail|message)/i;
+const SC_SKIP = /prevent incurring|low balance|minimum balance|balance (is|has)( fallen| dropped| gone)? below/i;
+const SC_NOISE = /\b(balance|payment due|statement (is )?ready|sign(ed)?[ -]?in|password|security code)\b/i;
+const SC_TXWORD = /purchase|withdraw|e-?transfer|deposit|transaction/i;
+function parseScotia(mail) {
+  const subject = tidy(mail.subject);
+  // only the alert's own words, not the footer (which mentions credit cards and Visa)
+  const body = String(mail.body || '').replace(/\r/g, '').split(/\n\s*(?:please do not reply|this (?:e-?mail|message) was sent|unsubscribe|to stop receiving|©|scotiabank is a registered)/i)[0];
+  const text = tidy(subject + ' ' + body);
+  if (SC_SKIP.test(text)) return null;
+  if (SC_NOISE.test(text) && !SC_TXWORD.test(text)) return null;
+  const am = /\$\s?([\d,]+\.\d{2})/.exec(text);
+  if (!am) return null;
+  const amount = Math.round(num(am[1]) * 100) / 100;
+  if (!(amount > 0)) return null;
+  const isDebit = /interac|scotiacard|debit card|chequing|\bdebit\b/i.test(text);
+  let type = '';
+  if (/interac debit/i.test(text) || (isDebit && /purchase/i.test(text))) type = 'Interac debit';
+  else if (/e-?transfer/i.test(text)) type = 'e-Transfer';
+  else if (/\b(abm|atm)\b|cash withdrawal/i.test(text)) type = 'ABM withdrawal';
+  else if (/bill payment/i.test(text)) type = 'Bill payment';
+  else if (/\bdeposit/i.test(text)) type = 'Deposit';
+  else if (/refund|credited to your/i.test(text)) type = 'Refund';
+  else type = 'Purchase';
+  const incoming = /sent you|you'?ve received|has been deposited|was deposited|deposit of|refund/i.test(text) && !/sent to/i.test(text);
+  const received = /received/i.test(text) && !/sent to|was sent|withdraw|purchase|payment to/i.test(text);
+  const moneyIn = type === 'Deposit' || type === 'Refund' || incoming || received;
+  let merchant = '';
+  const credit = /for \$\s?[\d,]+\.\d{2} at (.+?) on account/i.exec(text);
+  if (credit) merchant = credit[1];
+  else if (type !== 'Interac debit') {
+    const m = /\b(?:at|to|from)\s+([A-Za-z0-9][A-Za-z0-9&'*#\/.\- ]{1,40}?)(?=\s+(?:on|for|was|has|in|from|using|with)\b|[.,;]|$)/.exec(text.replace(/\$\s?[\d,]+\.\d{2}/g, ' '));
+    if (m) merchant = m[1];
+  }
+  merchant = tidy(merchant);
+  if (merchant && (SC_JUNK.test(merchant) || /^(your|the|a|an)\b/i.test(merchant) || /^\d{1,2}(:\d{2})?\s*(am|pm)?$/i.test(merchant))) merchant = '';
+  const kind = credit || (!isDebit && /visa|mastercard|credit card|account \d{4}\*/i.test(text)) ? 'Credit' : 'Debit';
+  return { mid: String(mail.id), date: localDay(new Date(Number(mail.at) || Date.now())), amount, moneyIn, bank: merchant || type, desc: merchant, account: '', kind, source: 'Scotiabank' };
+}
+
 /**
  * @param {{id:string, at:number, from:string, subject:string, body:string}} mail
  * @returns {{mid,date,amount,moneyIn,bank,desc,account,source}|null}
@@ -57,6 +98,7 @@ export function parseAlert(mail) {
   const body = String(mail.body || '').replace(/\r/g, '');
   const text = subject + '\n' + body;
   const bank = bankOf(mail.from);
+  if (bank === 'Scotiabank') return parseScotia(mail);
   if (NOT_A_TX.test(subject) && !IN_WORDS.test(subject) && !OUT_WORDS.test(subject)) return null;
   const m = AMOUNT.exec(subject) || AMOUNT.exec(body);
   if (!m) return null;
@@ -69,5 +111,5 @@ export function parseAlert(mail) {
   const moneyIn = inn && !(out && OUT_WORDS.exec(head).index < IN_WORDS.exec(head).index);
   const merchant = merchantOf(body.slice(0, 1500)) || merchantOf(subject);
   const date = localDay(new Date(Number(mail.at) || Date.now()));
-  return { mid: String(mail.id), date, amount, moneyIn, bank: merchant || `${bank || 'Bank'} ${moneyIn ? 'deposit' : 'purchase'}`, desc: merchant, account: '', source: bank };
+  return { mid: String(mail.id), date, amount, moneyIn, bank: merchant || `${bank || 'Bank'} ${moneyIn ? 'deposit' : 'purchase'}`, desc: merchant, account: '', kind: bank === 'Amex' || bank === 'Capital One' ? 'Credit' : undefined, source: bank };
 }

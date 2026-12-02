@@ -30,7 +30,7 @@ export function fakeGoogle(messages) {
           const path = url.split('/users/me/')[1];
           if (path.startsWith('messages?')) return res(200, { messages: messages.slice().reverse().map((m) => ({ id: m.id })) });   // newest first, like Gmail
           const m = messages.find((x) => path.startsWith('messages/' + x.id));
-          return res(200, { internalDate: String(m.at), payload: { headers: [{ name: 'From', value: m.from }, { name: 'Subject', value: m.subject }], mimeType: 'multipart/alternative',
+          return res(200, { internalDate: String(m.at), payload: { headers: [{ name: 'From', value: m.from }, { name: 'Subject', value: m.subject }, { name: 'Authentication-Results', value: m.spoofed ? 'mx.google.com; dmarc=fail' : 'mx.google.com; spf=pass; dmarc=pass (p=REJECT)' }], mimeType: 'multipart/alternative',
             parts: [{ mimeType: m.html ? 'text/html' : 'text/plain', body: { data: enc(m.body) } }] } });
         }
         if (url.endsWith('/rest/v1/rpc/drop_alert')) { drops.push({ url, opts, body: JSON.parse(opts.payload) }); return res(204, ''); }

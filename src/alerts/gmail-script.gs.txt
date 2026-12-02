@@ -42,13 +42,16 @@ function checkAlerts() {
     var id = ids[i];
     if (sent[id]) continue;
     var m = gmail_('messages/' + id + '?format=full');
+    sent[id] = Date.now();
+    // only emails that really came from the bank: Gmail's DMARC check must pass
+    var auth = header_(m, 'Authentication-Results');
+    if (!/dmarc=pass/i.test(auth)) { Logger.log('Skipped an email that failed the sender check: ' + header_(m, 'Subject')); continue; }
     var payload = JSON.stringify({
       v: 1, id: id, at: Number(m.internalDate),
       from: header_(m, 'From'), subject: header_(m, 'Subject'),
       body: bodyText_(m.payload).slice(0, 8000),
     });
     drop_(lock_(payload));
-    sent[id] = Date.now();
     done++;
   }
   // forget ids older than 10 days (Gmail search only looks back 3)

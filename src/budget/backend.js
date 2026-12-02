@@ -59,6 +59,20 @@ function sameAccount(a, b, accts) {
 }
 
 // A new account starts with a simple, editable set of categories.
+/** Which of the person's accounts an alert belongs to: a credit card or a
+ *  bank (debit) account, preferring one named after the bank. Blank if unsure. */
+export function alertAccount(kind, bank, accts) {
+  if (!kind || !accts?.length) return '';
+  const want = kind === 'Credit' ? /visa|master ?card|amex|american express|credit|card/i : /chequing|checking|debit|bank account|savings?/i;
+  const avoid = kind === 'Credit' ? /chequing|checking|savings?/i : /visa|master ?card|amex|credit/i;
+  const fits = accts.filter((a) => want.test(a) && !avoid.test(a));
+  const b = String(bank || '').toLowerCase().replace(/bank$/, '').trim();
+  const named = b ? fits.filter((a) => a.toLowerCase().includes(b)) : [];
+  if (named.length === 1) return named[0];
+  if (fits.length === 1) return fits[0];
+  return named[0] || '';
+}
+
 const STARTER = {
   accounts: ['Chequing', 'Credit card', 'Savings'],
   expense: [['Rent', 'Essentials'], ['Groceries', 'Essentials'], ['Utilities', 'Essentials'], ['Phone & internet', 'Essentials'], ['Transportation', 'Essentials'],
@@ -488,7 +502,7 @@ export class Backend {
       const id = derivedId(this.store.dataKey, 'alert/' + a.mid);
       if (this.store.get(id) || trashed.has(id)) { known++; continue; }
       const moneyIn = !!a.moneyIn;
-      const acct = clean(a.account);
+      const acct = clean(a.account) || alertAccount(a.kind, a.source, accts);
       const d0 = dayNum(a.date);
       const dup = existing.find((r) => r.source !== 'Manual' && String(r.source).indexOf('Alert') !== 0 && amtKey(r.amount) === amtKey(amt)
         && Math.abs(dayNum(r.date) - d0) <= 3 && sameAccount(clean(r.account), acct, accts)
