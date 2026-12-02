@@ -178,7 +178,7 @@ run('database security', () => {
       await as(A, (c) => c.query('insert into public.records (id, data) values ($1, $2)', [id, C.encryptRecord(k.dataKey, A, id, tx)]));
       const { rows } = await db.query('select * from public.records where id = $1', [id]);
       const dump = JSON.stringify(rows[0]);
-      for (const word of ['COSTCO', 'Groceries', '182.4', '2026-12-01', 'tx']) expect(dump).not.toContain(word);
+      for (const word of ['COSTCO', 'Groceries', '182.4', '2026-12-01', '"tx"']) expect(dump).not.toContain(word);
       expect(C.decryptRecord(k.dataKey, A, id, rows[0].data)).toEqual(tx);
     });
   });

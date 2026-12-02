@@ -35,13 +35,13 @@ function stop() {
 function checkAlerts() {
   var props = PropertiesService.getUserProperties();
   var sent = JSON.parse(props.getProperty('sent') || '{}');
-  var list = gmail_('messages?maxResults=50&q=' + encodeURIComponent(CONFIG.search + ' newer_than:3d'));
+  var list = Gmail.Users.Messages.list('me', { q: CONFIG.search + ' newer_than:3d', maxResults: 50 });
   var ids = (list.messages || []).map(function (m) { return m.id; });
   var done = 0;
   for (var i = ids.length - 1; i >= 0; i--) {            // oldest first
     var id = ids[i];
     if (sent[id]) continue;
-    var m = gmail_('messages/' + id + '?format=full');
+    var m = Gmail.Users.Messages.get('me', id, { format: 'full' });
     sent[id] = Date.now();
     // only emails that really came from the bank: Gmail's DMARC check must pass
     var auth = header_(m, 'Authentication-Results');
@@ -61,19 +61,15 @@ function checkAlerts() {
   if (done) Logger.log('Sent ' + done + ' new alert(s) to your budget.');
 }
 
-// ---- Gmail (read-only) ----
-function gmail_(path) {
-  var r = UrlFetchApp.fetch('https://gmail.googleapis.com/gmail/v1/users/me/' + path,
-    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) throw new Error('Gmail said ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 300));
-  return JSON.parse(r.getContentText());
-}
+// ---- Gmail (read-only, through Google's built-in Gmail service) ----
 function header_(m, name) {
   var h = (m.payload.headers || []).filter(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })[0];
   return h ? h.value : '';
 }
 function decode_(data) {
-  return Utilities.newBlob(Utilities.base64DecodeWebSafe(data)).getDataAsString('UTF-8');
+  // the built-in Gmail service gives bytes; the web API gives base64url text
+  var bytes = typeof data === 'string' ? Utilities.base64DecodeWebSafe(data) : data;
+  return Utilities.newBlob(bytes).getDataAsString('UTF-8');
 }
 function bodyText_(part) {
   var plain = [], html = [];

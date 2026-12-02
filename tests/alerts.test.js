@@ -27,7 +27,7 @@ describe('the Gmail script', () => {
     expect(g.drops).toHaveLength(2);
     expect(g.drops[0].body.token).toBe(cfg.token);
     expect(g.drops[0].opts.headers.apikey).toBe('anon-key');
-    expect(g.gmailCalls[0]).toContain(encodeURIComponent('from:(scotiabank.com OR'));
+    expect(g.gmailCalls[0]).toContain('from:(scotiabank.com OR');
     const opened = g.drops.map((d) => JSON.parse(C.openDrop(k.stored, k.dataKey, d.body.sealed)));
     expect(opened[0]).toMatchObject({ v: 1, id: 'm1', subject: 'Purchase alert' });
     expect(opened[1].body).toContain('$250.00 at APPLE.COM/BILL');   // html turned into text
@@ -57,6 +57,7 @@ describe('the Gmail script', () => {
     expect(m.oauthScopes).toContain('https://www.googleapis.com/auth/gmail.readonly');
     expect(m.oauthScopes.some((s) => /mail\.google\.com|gmail\.modify|gmail\.send/.test(s))).toBe(false);
     expect(m.timeZone).toBe('America/Edmonton');
+    expect(m.dependencies.enabledAdvancedServices).toEqual([{ userSymbol: 'Gmail', serviceId: 'gmail', version: 'v1' }]);
   });
 });
 

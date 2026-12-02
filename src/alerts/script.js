@@ -43,6 +43,8 @@ export function buildManifest(timeZone) {
     timeZone: timeZone || 'America/Toronto',
     runtimeVersion: 'V8',
     exceptionLogging: 'STACKDRIVER',
+    // Google's built-in Gmail service: turned on by this file, no Cloud Console step
+    dependencies: { enabledAdvancedServices: [{ userSymbol: 'Gmail', serviceId: 'gmail', version: 'v1' }] },
     oauthScopes: [
       'https://www.googleapis.com/auth/gmail.readonly',
       'https://www.googleapis.com/auth/script.external_request',

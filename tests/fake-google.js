@@ -14,7 +14,7 @@ export function fakeGoogle(messages) {
     Utilities: {
       newBlob: (x) => ({
         getBytes: () => signed(Buffer.from(String(x), 'utf8')),
-        getDataAsString: () => Buffer.from(x.map((b) => b & 255)).toString('utf8'),
+        getDataAsString: () => Buffer.from(Array.from(x, (b) => b & 255)).toString('utf8'),
       }),
       base64EncodeWebSafe: (bytes) => b64url(Buffer.from(bytes.map((b) => b & 255))),
       base64DecodeWebSafe: (s) => signed(Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64')),
@@ -22,17 +22,20 @@ export function fakeGoogle(messages) {
       computeDigest: (alg, s) => signed(createHash('sha256').update(String(s)).digest()),
       DigestAlgorithm: { SHA_256: 'SHA_256' },
     },
+    // Google's built-in Gmail service (Advanced Gmail service), read-only calls
+    Gmail: { Users: { Messages: {
+      list(user, opts) { gmailCalls.push(opts.q); return { messages: messages.slice().reverse().map((m) => ({ id: m.id })) }; },   // newest first, like Gmail
+      get(user, id) {
+        const m = messages.find((x) => x.id === id);
+        // the built-in service hands back bytes (signed, like Java); test the text form too
+        const data = m.html ? enc(m.body) : signed(Buffer.from(m.body, 'utf8'));
+        return { internalDate: String(m.at), payload: { headers: [{ name: 'From', value: m.from }, { name: 'Subject', value: m.subject }, { name: 'Authentication-Results', value: m.spoofed ? 'mx.google.com; dmarc=fail' : 'mx.google.com; spf=pass; dmarc=pass (p=REJECT)' }], mimeType: 'multipart/alternative',
+          parts: [{ mimeType: m.html ? 'text/html' : 'text/plain', body: { data } }] } };
+      },
+    } } },
     UrlFetchApp: {
       fetch(url, opts = {}) {
         const res = (code, body) => ({ getResponseCode: () => code, getContentText: () => (typeof body === 'string' ? body : JSON.stringify(body)) });
-        if (url.startsWith('https://gmail.googleapis.com/')) {
-          gmailCalls.push(url);
-          const path = url.split('/users/me/')[1];
-          if (path.startsWith('messages?')) return res(200, { messages: messages.slice().reverse().map((m) => ({ id: m.id })) });   // newest first, like Gmail
-          const m = messages.find((x) => path.startsWith('messages/' + x.id));
-          return res(200, { internalDate: String(m.at), payload: { headers: [{ name: 'From', value: m.from }, { name: 'Subject', value: m.subject }, { name: 'Authentication-Results', value: m.spoofed ? 'mx.google.com; dmarc=fail' : 'mx.google.com; spf=pass; dmarc=pass (p=REJECT)' }], mimeType: 'multipart/alternative',
-            parts: [{ mimeType: m.html ? 'text/html' : 'text/plain', body: { data: enc(m.body) } }] } });
-        }
         if (url.endsWith('/rest/v1/rpc/drop_alert')) { drops.push({ url, opts, body: JSON.parse(opts.payload) }); return res(204, ''); }
         throw new Error('unexpected fetch ' + url);
       },
