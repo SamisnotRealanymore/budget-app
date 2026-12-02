@@ -82,7 +82,8 @@ export class Backend {
   /** First open on a brand-new account: create settings and starter categories. */
   async ensureSetup() {
     if (this.settings()) return false;
-    if (this.store.all('cat').length || this.store.all('tx').length) {
+    // accounts from before the screens existed may hold test transactions but no categories yet
+    if (this.store.all('cat').length) {
       await this.store.batch([{ id: this.id('settings'), value: { kind: 'settings', accounts: STARTER.accounts, budgetStart: ymOf(today()) } }]);
       return false;
     }

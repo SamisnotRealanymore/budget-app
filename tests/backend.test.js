@@ -40,6 +40,15 @@ describe('setup', () => {
     await b.ensureSetup();
     expect(b.getAll().cats.map((c) => c.name)).toEqual(['Mine', 'Transfer']);
   });
+  it('still adds starter categories to an older account with only transactions', async () => {
+    const s = new MemStore();
+    await s.batch([{ id: 'y'.repeat(22), value: { kind: 'tx', date: '2026-12-01', desc: 'Coffee', amount: 4.25 } }]);
+    const b = new Backend(s);
+    await b.ensureSetup();
+    const d = b.getAll();
+    expect(d.cats.length).toBeGreaterThan(5);
+    expect(d.tx[0].slice(1, 5)).toEqual(['2026-12-01', '', 'Coffee', 4.25]);
+  });
   it('settings and budget ids are derived from the key, not readable', async () => {
     const b = await fresh();
     const ids = [...b.store.items.keys()];
