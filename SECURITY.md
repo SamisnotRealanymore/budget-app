@@ -25,6 +25,15 @@ Google (via Supabase Auth) only proves who the user is. A Google-only account ha
 
 Optional, per device. Setting it up creates a passkey for this site on the device and asks it for a secret through the WebAuthn **PRF** extension (only released after Face ID, a fingerprint or the device PIN). That secret, hashed, wraps a copy of the data key that is kept **only on that device** (localStorage). Nothing new is sent to the server. Unlocking checks the unwrapped key against the account's keyring before using it. Signing out or turning it off deletes the device copy. Someone who copies the device's storage gets only ciphertext; they would also need the passkey and the owner's biometric. Devices whose passkeys don't support PRF just keep using the password.
 
+## Bank alerts from Gmail (`src/alerts/`)
+
+Each person runs their own copy of a small Apps Script in their own Google account. Nobody else's inbox is involved, and the app never gets Gmail access.
+
+- The script asks Google only for **read-only** mail access (`gmail.readonly`, set in its manifest), plus permission to make web requests and run on a timer. It reads only emails matching the bank senders the person picked.
+- Each email is locked **inside the script** with the person's alert public key: a fresh one-time X25519 key pair and TweetNaCl `box` (X25519 + XSalsa20-Poly1305, the same construction as libsodium's `crypto_box`). Only the alert secret key opens it, and that key is stored encrypted under the data key, so only the person's unlocked devices can read alerts. Random bytes come from SHA-256 over several fresh `Utilities.getUuid()` values (Java's SecureRandom) because Apps Script has no `crypto.getRandomValues`.
+- The script sends the locked alert to `drop_alert(token, sealed)`. The **drop-off token** (32 random bytes) is in the script only; the server keeps just its SHA-256. The token can only add sealed alerts for that one person: anonymous callers have no access to `alert_inbox` or `alert_tokens`, and an inbox holds at most 1000 waiting alerts. Making a new script replaces the token, which switches the old script off.
+- The app opens waiting alerts on the device, reads them (`src/alerts/parse.js`), adds each transaction under an id derived from its Gmail message id (so the same alert can never be added twice), and deletes the sealed copies from the server.
+
 ## Server (`supabase/migrations/`)
 
 - `keyrings` and `records` have row level security enabled **and forced**; policies only match `user_id = auth.uid()`.
@@ -42,7 +51,8 @@ Optional, per device. Setting it up creates a passkey for this site on the devic
 ## Tests
 
 - `tests/crypto.test.js`: key derivation, wrong password/recovery key rejection, tamper detection, cross-record and cross-user binding, no secrets in what's stored.
-- `tests/db/security.test.js`: RLS on every table, anon has no access, user A can't read, change, insert into, or delete from user B's data, server-assigned revisions, cascade delete.
+- `tests/alerts.test.js`: runs the real Gmail script with a stand-in Google; checks only the owner can open what it sends, it never resends, it asks only for read-only Gmail; the email reader; adding alerts once.
+- `tests/db/security.test.js`: RLS on every table, the alert drop-off (token only adds, can't read, wrong or replaced tokens refused), anon has no access, user A can't read, change, insert into, or delete from user B's data, server-assigned revisions, cascade delete.
 - `tests/api/api-security.test.js`: the same through the real Supabase API, plus "the server never receives the password or plaintext".
 - `tests/backend.test.js`: the budget logic that runs on the device (budgets, rules, categories, goals, trash, statement import that never counts a purchase twice).
 - `tests/sheetImport.test.js`: reading the Google Sheet export (.xlsx, parsed on the device; the file is never uploaded) and replacing the app's data with it.

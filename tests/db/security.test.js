@@ -183,6 +183,51 @@ run('database security', () => {
     });
   });
 
+  describe('bank alert drop-off', () => {
+    const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
+    const TOKEN_A = crypto.randomBytes(32).toString('base64url');
+    const sealed = 'S'.repeat(80);
+    beforeAll(async () => {
+      await as(A, (c) => c.query('insert into public.alert_tokens (token_hash) values ($1)', [sha(TOKEN_A)]));
+    });
+
+    it('anyone with the token can drop off a sealed alert, and only for that person', async () => {
+      await as(null, (c) => c.query('select public.drop_alert($1, $2)', [TOKEN_A, sealed]));
+      const { rows } = await db.query('select user_id from public.alert_inbox');
+      expect(rows.map((r) => r.user_id)).toEqual([A]);
+    });
+
+    it('a wrong token, or a bad payload, is refused', async () => {
+      await expect(as(null, (c) => c.query('select public.drop_alert($1, $2)', [crypto.randomBytes(32).toString('base64url'), sealed]))).rejects.toThrow(/unknown token/);
+      await expect(as(null, (c) => c.query('select public.drop_alert($1, $2)', [TOKEN_A, 'tiny']))).rejects.toThrow(/bad request/);
+    });
+
+    it('the token cannot read anything: anon sees no inbox, no tokens', async () => {
+      await expect(as(null, (c) => c.query('select * from public.alert_inbox'))).rejects.toThrow(/permission denied/);
+      await expect(as(null, (c) => c.query('select * from public.alert_tokens'))).rejects.toThrow(/permission denied/);
+      await expect(as(null, (c) => c.query('insert into public.alert_inbox (user_id, sealed) values ($1, $2)', [A, sealed]))).rejects.toThrow(/permission denied/);
+    });
+
+    it('only the owner reads and clears their inbox; nobody inserts directly', async () => {
+      expect((await as(B, (c) => c.query('select * from public.alert_inbox'))).rows).toHaveLength(0);
+      expect((await as(B, (c) => c.query('select * from public.alert_tokens'))).rows).toHaveLength(0);
+      await expect(as(B, (c) => c.query('insert into public.alert_inbox (user_id, sealed) values ($1, $2)', [B, sealed]))).rejects.toThrow(/permission denied/);
+      expect((await as(B, (c) => c.query('delete from public.alert_inbox'))).rowCount).toBe(0);
+      expect((await as(A, (c) => c.query('select sealed from public.alert_inbox'))).rows).toEqual([{ sealed }]);
+      expect((await as(A, (c) => c.query('delete from public.alert_inbox'))).rowCount).toBe(1);
+    });
+
+    it('stores only a hash of the token, and a new token replaces the old one', async () => {
+      const { rows } = await db.query('select token_hash from public.alert_tokens where user_id = $1', [A]);
+      expect(rows[0].token_hash).toBe(sha(TOKEN_A));
+      const T2 = crypto.randomBytes(32).toString('base64url');
+      await as(A, (c) => c.query('insert into public.alert_tokens (token_hash) values ($1) on conflict (user_id) do update set token_hash = excluded.token_hash', [sha(T2)]));
+      await expect(as(null, (c) => c.query('select public.drop_alert($1, $2)', [TOKEN_A, sealed]))).rejects.toThrow(/unknown token/);
+      await as(null, (c) => c.query('select public.drop_alert($1, $2)', [T2, sealed]));
+      await as(A, (c) => c.query('delete from public.alert_inbox'));
+    });
+  });
+
   it('deleting a user removes all their data', async () => {
     const Z = crypto.randomUUID();
     await db.query('insert into auth.users (id) values ($1)', [Z]);

@@ -151,7 +151,7 @@ export class Backend {
       if (c.tx && !/^\d{4}-\d{2}-\d{2}$/.test(String(c.tx.date))) fail('A transaction needs a date.');
       if (c.ref) {
         const r = find(c.ref);
-        if (c.tx) puts.push({ id: r.id, value: { ...toTx(c.tx), at: r.at || 0 } });
+        if (c.tx) puts.push({ id: r.id, value: { ...toTx(c.tx), at: r.at || 0, ...(r.aid ? { aid: r.aid } : {}) } });
         else {
           removes.push(r.id);
           const { id, kind, ...fields } = r;
@@ -469,6 +469,47 @@ export class Backend {
     });
     await this.store.batch(puts);
     return { added, dupes, uncat };
+  }
+
+  // Bank alerts that the person's own Gmail script dropped off, already opened
+  // and read on this device. Each email gets an id derived from its Gmail id, so
+  // the same alert can never be added twice, even if it's delivered again.
+  // A statement row already in the budget for the same purchase wins (no copy).
+  async addAlerts(items) {
+    const rules = this.rules();
+    const accts = this.settings()?.accounts || [];
+    const existing = this.txs();
+    const trashed = new Set(this.store.all('trash').map((r) => r.aid).filter(Boolean));
+    const puts = [];
+    let added = 0, known = 0, matched = 0;
+    for (const a of items || []) {
+      const amt = Math.abs(Number(a.amount));
+      if (!a.mid || !(amt > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.date))) continue;
+      const id = derivedId(this.store.dataKey, 'alert/' + a.mid);
+      if (this.store.get(id) || trashed.has(id)) { known++; continue; }
+      const moneyIn = !!a.moneyIn;
+      const acct = clean(a.account);
+      const d0 = dayNum(a.date);
+      const dup = existing.find((r) => r.source !== 'Manual' && String(r.source).indexOf('Alert') !== 0 && amtKey(r.amount) === amtKey(amt)
+        && Math.abs(dayNum(r.date) - d0) <= 3 && sameAccount(clean(r.account), acct, accts)
+        && ((r.notes === 'Money in' || r.notes === 'Refund' || this.typeOf(clean(r.cat)) === 'income' || Number(r.amount) < 0) === moneyIn));
+      if (dup) { matched++; continue; }
+      const bank = clean(a.bank) || clean(a.desc);
+      const rule = matchRule(bank, rules);
+      const card = !rule && isCardPayment(bank);
+      let cat = '', notes = '', value = amt;
+      if (rule) {
+        cat = rule.cat;
+        const t = this.typeOf(cat) || 'expense';
+        value = signedAmount(amt, t, moneyIn);
+        if (moneyIn && t !== 'income' && t !== 'transfer') notes = 'Refund';
+      } else if (card) { cat = 'Transfer'; notes = 'Card payment'; }
+      else if (moneyIn) notes = 'Money in';
+      puts.push({ id, value: { kind: 'tx', date: a.date, cat, desc: (rule && rule.rename) || clean(a.desc) || cleanName(bank), amount: money(value), account: acct, notes, source: 'Alert', bank, aid: id, at: Date.now() } });
+      added++;
+    }
+    if (puts.length) await this.store.batch(puts);
+    return { added, known, matched };
   }
 
   /** Same calling style the screens used with the Sheet: call(name, args). */

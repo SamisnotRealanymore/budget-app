@@ -183,6 +183,19 @@ export function openAlert(stored, dataKey, sealedB64) {
   finally { s().memzero(secret); }
 }
 
+// The Gmail script can't run libsodium, so it uses TweetNaCl's box (the same
+// X25519 + XSalsa20-Poly1305 construction) with a fresh one-time key pair per
+// alert: drop = ephemeral public key (32) | nonce (24) | box. Only the owner's
+// alert secret key opens it; the drop-off token can't read anything.
+export function openDrop(stored, dataKey, dropB64) {
+  const bytes = fromB64(dropB64);
+  if (bytes.length < 32 + 24 + 16) throw new Error('bad drop');
+  const secret = open(dataKey, stored.alert_secret_enc, 'keyring/alert-secret');
+  try {
+    return s().to_string(s().crypto_box_open_easy(bytes.subarray(56), bytes.subarray(32, 56), bytes.subarray(0, 32), secret));
+  } finally { s().memzero(secret); }
+}
+
 /**
  * A stable record id for a singleton (e.g. one month's budget), derived from
  * the data key so the server can't tell what the record is from its id.

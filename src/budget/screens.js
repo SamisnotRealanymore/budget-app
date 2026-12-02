@@ -1121,6 +1121,10 @@ function renderSettings(){
   h+=`<section class="setsec"><h3>Budget</h3><div class="card setcard">
     <div class="setrow"><label for="set-start">Budgets start in<small>Months before this only count budgets you set for them.</small></label><input class="in" id="set-start" type="month" value="${esc(BUDGET_START)}"></div>
     <button class="setlink" data-a="manage">Categories &amp; rules<span>›</span></button></div></section>`;
+  h+=`<section class="setsec"><h3>Bank alerts from Gmail</h3><p class="sub">Purchases show up by themselves a few minutes after your bank emails you. A small script in your own Gmail locks each alert so only you can read it.</p><div class="card setcard">
+    <div class="setrow"><span>Status</span><span class="sub" id="alertstat">${ALERTS.off?"Not available yet":ALERTS.connected==null?"Checking…":ALERTS.connected?"On"+(ALERTS.last?" · last alert "+esc(ALERTS.last):""):"Not set up"}</span></div>
+    <button class="setlink" data-a="alertsetup">${ALERTS.connected?"Set up again or change banks":"Set up bank alerts"}<span>›</span></button>
+    ${ALERTS.connected?`<button class="setlink" data-a="alertpull">Check for new alerts now<span>›</span></button><button class="setlink danger" data-a="alertoff">Turn off<span>›</span></button>`:""}</div></section>`;
   h+=`<section class="setsec"><h3>Your data</h3><div class="card setcard">
     <button class="setlink" data-a="sheetimp">Import from Google Sheet<span>›</span></button>
     <button class="setlink" data-a="import">Import a bank statement (CSV)<span>›</span></button>
@@ -1328,11 +1332,48 @@ function armOnce(el,label){if(el.classList.contains("armed"))return true;el.clas
 
 
 
+/* ================= bank alerts ================= */
+const ALERTS={connected:null,last:"",keys:new Set(),made:null};
+function alertStatus(){ctx.alerts?.status().then(st=>{ALERTS.connected=st.connected;ALERTS.off=false;if(S.tab==="settings")refresh()}).catch(()=>{ALERTS.connected=false;ALERTS.off=true;if(S.tab==="settings")refresh()})}
+function pullAlerts(manual){
+  if(!ctx.alerts)return;ctx.alerts.pull().then(r=>{
+    if(!r){if(manual)toast("No new alerts");return}
+    ALERTS.last=new Date().toLocaleTimeString(LOC,{hour:"numeric",minute:"2-digit"});
+    if(r.added)toast(`Added ${r.added} transaction${r.added===1?"":"s"} from bank alerts`);else if(manual)toast(r.matched?"Those alerts were already in your budget":"No new transactions in those emails");
+  }).catch(e=>{if(manual)toast("Couldn't check alerts: "+(e.message||e))});
+}
+let BANKLIST=null;
+async function openAlertSetup(){
+  draft=null;const mod=await ctx.alerts.script();BANKLIST=mod;ALERTS.made=null;drawAlertSetup();
+}
+function drawAlertSetup(err){
+  const mod=BANKLIST;if(!mod)return;const made=ALERTS.made;
+  $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><div class="sheetwrap"><div class="sheet alertsheet" role="dialog" aria-modal="true" aria-label="Set up bank alerts">
+   <div class="sheethead"><h2>Bank alerts from Gmail</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+   ${made?`<ol class="steps">
+     <li>On a computer, open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener noreferrer">script.google.com</a> while signed in to the Gmail your bank emails. A new project opens.</li>
+     <li>Click the gear (Project Settings) on the left and tick <b>Show "appsscript.json" manifest file in editor</b>.</li>
+     <li>Back in the editor (the <b>&lt;&gt;</b> icon), open <b>appsscript.json</b>, select everything in it, and replace it with this:<button class="btn wide" data-a="copyman">Copy settings file</button></li>
+     <li>Open <b>Code.gs</b>, select everything, and replace it with your script:<button class="btn wide primary" data-a="copyscript">Copy my script</button></li>
+     <li>Press Save (the disk icon). In the menu next to Run pick <b>setup</b>, then press <b>Run</b>.</li>
+     <li>Google asks for permission. Because this is your own script, it says Google hasn't checked it: choose <b>Advanced</b>, then <b>Go to … (unsafe)</b>, then <b>Allow</b>. It can only <b>read</b> your email and only looks at your bank's emails.</li>
+     <li>That's it. New alerts show up here within about 5 minutes.</li></ol>
+     <p class="sub">Your script has a private drop-off key in it. It can only add locked alerts to your budget, nothing else. Don't share it. Making a new script switches off the old one.</p>
+     <button class="btn wide" data-a="close">Done</button>`
+   :`<p class="sub">Which banks or cards email you about purchases? The script will only look at emails from these.</p>
+     <div class="bankpick">${mod.BANKS.map(([k,n])=>`<button type="button" class="qchip ${ALERTS.keys.has(k)?"on":""}" data-a="bankpick" data-k="${k}" aria-pressed="${ALERTS.keys.has(k)}">${esc(n)}</button>`).join("")}</div>
+     <p class="hint">Turn on purchase alerts in your bank's app first (for example "every purchase over $0"), sent by email.</p>
+     ${err?`<p class="over">${esc(err)}</p>`:""}
+     <button class="btn wide primary" data-a="alertmake" ${ALERTS.keys.size?"":"disabled"}>Make my script</button>`}
+  </div></div>`;
+}
+async function copyText(text,what){try{await navigator.clipboard.writeText(text);toast(what+" copied")}catch(e){saveFile(what.toLowerCase().includes("settings")?"appsscript.json":"Code.gs",text,"text/plain");toast(what+" downloaded (copying isn't allowed here)")}}
+
 /* ================= help ================= */
 const HELP=[
  ["Getting started",`<ol><li><b>Add your accounts</b> in Settings → Accounts (for example Chequing, Visa).</li><li><b>Bring in what you already have.</b> Settings → Your data → Import from Google Sheet, or import a bank statement (see below).</li><li><b>Set a budget</b> on the Budget tab. Type an amount next to each category. Next months copy it until you change it.</li><li><b>Give everything a category.</b> Anything without one shows up under “Needs your attention” on Overview.</li><li><b>Add the app to your home screen</b> so it opens like a normal app (see “Install on your phone”).</li></ol>`],
  ["Your privacy: who can see your budget",`<p>Your budget is encrypted on your own phone or computer, with a key made from your password, before it's saved anywhere. The server only ever stores scrambled data. Nobody else can read it: not the person who runs the app, not the hosting companies.</p><p>That's also why nobody can reset your password for you. If you forget it, your <b>recovery key</b> is the only way back in. Keep it somewhere safe, like a password manager or printed at home.</p><p><b>Signing in with Google</b> only tells the app your name and email address. It does <b>not</b> give the app access to your Gmail, contacts, or anything else in your Google account.</p>`],
- ["Getting transactions in",`<p>There are three ways today:</p><ul><li><b>Type one in.</b> Menu → Add a transaction, or the Add button on the Activity tab.</li><li><b>Import a bank statement.</b> Download a CSV file from your bank's website, then Settings → Your data → Import a bank statement. Pick the account, check the preview, and import. Rows you already have are skipped, so importing the same statement twice is safe.</li><li><b>Import your Google Sheet.</b> In Google Sheets choose File → Download → Microsoft Excel (.xlsx), then Settings → Your data → Import from Google Sheet. This replaces what's in the app with what's in the sheet.</li></ul><p><b>Coming soon: bank alerts from your email.</b> You'll add a small script to your own Gmail. It reads only your bank's alert emails, encrypts each purchase, and adds it to your budget within minutes. It runs in your own Google account, so nobody else's inbox is involved.</p>`],
+ ["Getting transactions in",`<p>There are four ways:</p><ul><li><b>Type one in.</b> Menu → Add a transaction, or the Add button on the Activity tab.</li><li><b>Import a bank statement.</b> Download a CSV file from your bank's website, then Settings → Your data → Import a bank statement. Pick the account, check the preview, and import. Rows you already have are skipped, so importing the same statement twice is safe.</li><li><b>Import your Google Sheet.</b> In Google Sheets choose File → Download → Microsoft Excel (.xlsx), then Settings → Your data → Import from Google Sheet. This replaces what's in the app with what's in the sheet.</li></ul><p><b>Bank alerts from your email (automatic).</b> Settings → Bank alerts from Gmail walks you through it once, on a computer. You pick your banks, copy two things into a new script in your own Google account, and press Run. From then on, every few minutes the script reads (read-only) only your bank's alert emails, locks each one so only you can open it, and your budget adds the purchase. Turn on email alerts for every purchase in your bank's app so nothing is missed. Statement imports later won't count the same purchase twice.</p>`],
  ["Money in or money out",`<p>When you add or edit a transaction, pick <b>Money out</b> or <b>Money in</b> at the top.</p><ul><li>Money in on a spending category (like Groceries) is a refund. It takes the amount off that category.</li><li>Money in with an income category (like Paycheque) counts as income.</li><li>For a goal, Money in means you took money out of that goal.</li></ul><p>If something came in the wrong way round, open it and flip the switch.</p>`],
  ["Categories and auto-filing",`<p>Tap a transaction to give it a category. If it came from a bank, you can tick “Always file … as …” and every future one from that store gets filed for you.</p><p>Rename, merge, or remove categories in Settings → Budget → Categories &amp; rules. Renaming updates every transaction that used the old name.</p><p>Paying off a credit card is a <b>Transfer</b>, not spending, so it isn't counted twice.</p>`],
  ["Budgets and goals",`<p>The Budget tab shows each category's budget for the month. Change a number and it's saved for that month and the months after.</p><p><b>Need to earn</b> is your budget for the month (debt payments are already inside it). <b>Stretch goal</b> adds your savings targets on top. Savings only get money when there's extra.</p><p>Goals have a target and a monthly plan. Put money toward one from the Goals tab.</p>`],
@@ -1431,6 +1472,13 @@ document.addEventListener("click",e=>{
     case "sideclose":closeSideOverlay();break;
     case "back":if(PUSHED>0)history.back();else goHist(-1);break;
     case "mpick":openMonthPicker();break;
+    case "alertsetup":closeSideOverlay();openAlertSetup();break;
+    case "bankpick":{const k=el.dataset.k;ALERTS.keys.has(k)?ALERTS.keys.delete(k):ALERTS.keys.add(k);drawAlertSetup();break}
+    case "alertmake":{el.disabled=true;ctx.alerts.newToken().then(({token,publicKey})=>{const mod=BANKLIST;ALERTS.made={script:mod.buildScript({...ctx.alerts.config,token,publicKey,search:mod.searchFor([...ALERTS.keys])}),manifest:mod.buildManifest(ctx.alerts.timeZone())};ALERTS.connected=true;drawAlertSetup()}).catch(e=>drawAlertSetup(e.message||String(e)));break}
+    case "copyscript":if(ALERTS.made)copyText(ALERTS.made.script,"Script");break;
+    case "copyman":if(ALERTS.made)copyText(ALERTS.made.manifest,"Settings file");break;
+    case "alertpull":pullAlerts(true);break;
+    case "alertoff":{if(!armOnce(el,"Tap again to turn off"))return;ctx.alerts.disconnect().then(()=>{ALERTS.connected=false;toast("Bank alerts turned off. You can delete the script in Google too.");refresh()}).catch(e=>toast(e.message||String(e)));break}
     case "report":closeLayer();closeSideOverlay();openOv("report",el.dataset.m||(S.month===curYm()&&hasData(shiftMonth(S.month,-1))?shiftMonth(S.month,-1):S.month));break;
     case "rpmonth":S.ov.arg=el.dataset.m;$("#ov .ov")&&($("#ov .ov").scrollTop=0);drawOv();break;
     case "rpdl":saveFile(`budget-report-${el.dataset.m}.html`,reportFile(el.dataset.m),"text/html");toast("Report downloaded");break;
@@ -1443,7 +1491,7 @@ document.addEventListener("click",e=>{
     case "pin":S.pinned=!S.pinned;try{localStorage.setItem("budget-side",S.pinned?"pinned":"hidden")}catch(e){}closeSideOverlay();applySide();renderSide();setTimeout(()=>{for(const k in CH)delete CH[k];refresh()},30);break;
     case "sideyear":{const y=el.dataset.y;S.sideYears.has(y)?S.sideYears.delete(y):S.sideYears.add(y);renderSide()}break;
     case "gomonth":S.month=el.dataset.m;if(el.dataset.ovr)S.ovr=el.dataset.ovr;if(S.tab==="activity")S.act.when="month";S.sel.clear();actShown=LIMIT;closeLayer();if(!S.pinned)closeSideOverlay();refresh();window.scrollTo(0,0);break;
-    case "tab":if(el.dataset.t==="budget"&&S.tab!=="budget")S.bview="budget";closeLayer();if(!S.pinned)closeSideOverlay();if(S.tab==="budget"&&el.dataset.t!=="budget"&&bdirty(S.month))toast("Budget changes aren't saved yet. They'll wait for you on the Budget tab.");S.tab=el.dataset.t;S.selecting=false;S.sel.clear();actShown=LIMIT;closeOv();refresh();window.scrollTo(0,0);break;
+    case "tab":if(el.dataset.t==="settings")alertStatus();if(el.dataset.t==="budget"&&S.tab!=="budget")S.bview="budget";closeLayer();if(!S.pinned)closeSideOverlay();if(S.tab==="budget"&&el.dataset.t!=="budget"&&bdirty(S.month))toast("Budget changes aren't saved yet. They'll wait for you on the Budget tab.");S.tab=el.dataset.t;S.selecting=false;S.sel.clear();actShown=LIMIT;closeOv();refresh();window.scrollTo(0,0);break;
     case "add":if(!S.pinned)closeSideOverlay();openEdit(null);break;
     case "import":openOv("import");break;
     case "needs":S.tab="activity";Object.assign(S.act,{when:"month",kind:"all",uncat:true,cat:"",q:""});actShown=LIMIT;refresh();window.scrollTo(0,0);break;
@@ -1649,7 +1697,8 @@ document.addEventListener("keydown",e=>{
   hot.addEventListener("mouseenter",open);hot.addEventListener("mouseleave",close);side.addEventListener("mouseenter",()=>{if(document.body.classList.contains("peek"))clearTimeout(t)});side.addEventListener("mouseleave",close);
 })();
 let rsz=null,lastW=document.documentElement.clientWidth;window.addEventListener("resize",()=>{clearTimeout(rsz);rsz=setTimeout(()=>{const w=document.documentElement.clientWidth;if(!isDesk())closeSideOverlay();if(Math.abs(w-lastW)>40&&S.loaded&&!busyUI()){lastW=w;refresh()}},250)});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.loaded){if(freshDay())refresh();scheduleSync(100)}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.loaded){if(freshDay())refresh();scheduleSync(100);pullAlerts()}});
+setTimeout(()=>{alertStatus();pullAlerts()},1500);setInterval(()=>{if(S.loaded&&!document.hidden)pullAlerts()},120000);
 setInterval(()=>{if(S.loaded&&!document.hidden&&freshDay())refresh()},60000);
 window.addEventListener("beforeunload",e=>{if(Q.length||busy){e.preventDefault();e.returnValue=""}});
 

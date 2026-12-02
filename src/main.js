@@ -13,6 +13,8 @@ import { Store, clearDeviceCache } from './store.js';
 import { Backend } from './budget/backend.js';
 import * as P from './passkey.js';
 import { mountBudget } from './budget/screens.js';
+import * as A from './alerts/inbox.js';
+import { publicConfig } from './supa.js';
 
 const SHELL = `<div id="shell">
 <header class="bar gut"><div class="wrap">
@@ -196,6 +198,15 @@ async function openApp() {
     email: () => S.current()?.email || '',
     MODES: T.MODES,
     openAccount: () => { view.modal = 'acct'; view.error = ''; view.ok = ''; render(); },
+    alerts: {
+      status: () => A.status(),
+      newToken: () => A.newToken(),
+      disconnect: () => A.disconnect(),
+      pull: () => A.pull(backend),
+      script: () => import('./alerts/script.js'),
+      config: publicConfig,
+      timeZone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
   });
   armAutoLock();
   pkAvail = await P.available();

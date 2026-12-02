@@ -144,3 +144,10 @@ nav.tabs button.addtab span.plus{width:42px;height:42px;margin-top:0;border-radi
 @media (min-width:700px){.auth{place-items:center;padding-top:24px}}
 /* phone header: menu · ‹ Month › · search (going back is a swipe from the left edge) */
 @media (max-width:700px){#hback,#hfwd,.todaybtn{display:none!important}}
+/* bank alert setup */
+.alertsheet .steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:12px;line-height:1.5}
+.alertsheet .steps .btn{margin-top:8px}
+.alertsheet a{color:var(--accent);font-weight:600}
+.bankpick{display:flex;flex-wrap:wrap;gap:8px}
+.bankpick .qchip.on{background:var(--accent);color:var(--accent-ink)}
+.setlink.danger{color:var(--danger,#B4452F)}

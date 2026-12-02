@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=high
       - name: Encryption, budget logic and database security tests
-        run: npx vitest run tests/crypto.test.js tests/backend.test.js tests/sheetImport.test.js tests/db
+        run: npx vitest run tests/crypto.test.js tests/backend.test.js tests/sheetImport.test.js tests/alerts.test.js tests/db
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       - name: Build
