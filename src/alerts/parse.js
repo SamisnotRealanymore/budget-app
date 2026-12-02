@@ -51,19 +51,22 @@ function merchantOf(text) {
 const SC_JUNK = /info\s*alerts?|scotia\s*bank|scotiabank|prevent incurring|applicable fees|unsubscribe|this (e-?mail|message)/i;
 const SC_SKIP = /prevent incurring|low balance|minimum balance|balance (is|has)( fallen| dropped| gone)? below/i;
 const SC_NOISE = /\b(balance|payment due|statement (is )?ready|sign(ed)?[ -]?in|password|security code)\b/i;
-const SC_TXWORD = /purchase|withdraw|e-?transfer|deposit|transaction/i;
+const SC_TXWORD = /purchase|withdraw|e-?transfer|deposit|transaction|authori[sz]ation|charge|debit|refund|payment/i;
 function parseScotia(mail) {
   const subject = tidy(mail.subject);
   // only the alert's own words, not the footer (which mentions credit cards and Visa)
   const body = String(mail.body || '').replace(/\r/g, '').split(/\n\s*(?:please do not reply|this (?:e-?mail|message) was sent|unsubscribe|to stop receiving|©|scotiabank is a registered)/i)[0];
   const text = tidy(subject + ' ' + body);
-  if (SC_SKIP.test(text)) return null;
-  if (SC_NOISE.test(text) && !SC_TXWORD.test(text)) return null;
+  // decide what kind of email it is from its first lines only: footers mention
+  // balances, signing in, Visa cards and so on
+  const head = tidy(subject + ' ' + body.slice(0, 500));
+  if (SC_SKIP.test(head)) return null;
+  if (SC_NOISE.test(head) && !SC_TXWORD.test(head)) return null;
   const am = /\$\s?([\d,]+\.\d{2})/.exec(text);
   if (!am) return null;
   const amount = Math.round(num(am[1]) * 100) / 100;
   if (!(amount > 0)) return null;
-  const isDebit = /interac|scotiacard|debit card|chequing|\bdebit\b/i.test(text);
+  const isDebit = /interac|scotiacard|debit card|chequing|\bdebit\b/i.test(head);
   let type = '';
   if (/interac debit/i.test(text) || (isDebit && /purchase/i.test(text))) type = 'Interac debit';
   else if (/e-?transfer/i.test(text)) type = 'e-Transfer';
@@ -119,8 +122,5 @@ export function parseAlert(mail) {
  *  (has an amount, isn't a statement notice, low-balance warning, etc.). */
 export function worthKeeping(mail) {
   const text = tidy(mail?.subject) + '\n' + String(mail?.body || '').slice(0, 2000);
-  if (!AMOUNT.test(text)) return false;
-  if (SC_SKIP.test(text)) return false;
-  if (NOT_A_TX.test(tidy(mail?.subject)) && !IN_WORDS.test(text) && !OUT_WORDS.test(text)) return false;
-  return true;
+  return AMOUNT.test(text);   // any bank email with an amount is shown, so nothing disappears silently
 }

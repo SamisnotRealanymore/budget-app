@@ -1123,7 +1123,7 @@ function renderSettings(){
     <div class="setrow"><label for="set-start">Budgets start in<small>Months before this only count budgets you set for them.</small></label><input class="in" id="set-start" type="month" value="${esc(BUDGET_START)}"></div>
     <button class="setlink" data-a="manage">Categories &amp; rules<span>›</span></button></div></section>`;
   h+=`<section class="setsec"><h3>Bank alerts from Gmail</h3><p class="sub">Purchases show up by themselves a few minutes after your bank emails you. A small script in your own Gmail locks each alert so only you can read it.</p><div class="card setcard">
-    <div class="setrow"><span>Status</span><span class="sub" id="alertstat">${ALERTS.off?"Not available yet":ALERTS.connected==null?"Checking…":ALERTS.connected?"On"+(ALERTS.last?" · last alert "+esc(ALERTS.last):""):"Not set up"}</span></div>
+    <div class="setrow"><span>Status</span><span class="sub" id="alertstat">${ALERTS.off?"Not available yet":ALERTS.connected==null?"Checking…":ALERTS.connected?"On"+(ALERTS.last?" · last delivery "+esc(ALERTS.last):""):"Not set up"}</span></div>
     <button class="setlink" data-a="alertsetup">${ALERTS.connected?"Set up again or change banks":"Set up bank alerts"}<span>›</span></button>
     ${UNREAD.length?`<button class="setlink" data-a="unreadlist">Emails we couldn't read <span class="cnt">${UNREAD.length}</span><span>›</span></button>`:""}
     ${ALERTS.connected?`<button class="setlink" data-a="alertpull">Check for new alerts now<span>›</span></button><button class="setlink danger" data-a="alertoff">Turn off<span>›</span></button>`:""}</div></section>`;
@@ -1347,7 +1347,9 @@ function alertStatus(){ctx.alerts?.status().then(st=>{ALERTS.connected=st.connec
 function pullAlerts(manual){
   if(!ctx.alerts)return;ctx.alerts.pull().then(r=>{
     if(!r){if(manual)toast("No new alerts");return}
-    ALERTS.last=new Date().toLocaleTimeString(LOC,{hour:"numeric",minute:"2-digit"});
+    const n=r.added+r.known+r.matched+r.skipped+(r.ignored||0)+(r.unreadable||0);
+    ALERTS.last=new Date().toLocaleTimeString(LOC,{hour:"numeric",minute:"2-digit"})+` (${n} email${n===1?"":"s"}: ${[r.added&&r.added+" added",r.matched&&r.matched+" already in",r.skipped&&r.skipped+" not read",r.ignored&&r.ignored+" not a purchase",r.unreadable&&r.unreadable+" couldn't be opened"].filter(Boolean).join(", ")||"nothing new"})`;
+    if(S.tab==="settings")refresh();
     if(r.skipped)loadUnread();
     if(r.added)toast(`Added ${r.added} transaction${r.added===1?"":"s"} from bank alerts`+(r.skipped?` · ${r.skipped} email${r.skipped===1?"":"s"} not read (see Settings)`:""));else if(manual)toast(r.matched?"Those alerts were already in your budget":"No new transactions in those emails");
   }).catch(e=>{if(manual)toast("Couldn't check alerts: "+(e.message||e))});

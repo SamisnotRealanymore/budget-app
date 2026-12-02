@@ -153,7 +153,7 @@ describe('other banks', () => {
   it('keeps unreadable emails that have an amount, not newsletters', async () => {
     const { worthKeeping } = await import('../src/alerts/parse.js');
     expect(worthKeeping({ subject: 'Account activity', body: 'Activity of $45.00 on your account ending 1234.' })).toBe(true);
-    expect(worthKeeping({ subject: 'Your eStatement is ready', body: 'Balance $1,234.56' })).toBe(false);
+    expect(worthKeeping({ subject: 'Your eStatement is ready', body: 'Balance $1,234.56' })).toBe(true);
     expect(worthKeeping({ subject: 'Hello', body: 'No money here' })).toBe(false);
   });
 });
