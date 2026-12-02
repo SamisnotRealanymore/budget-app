@@ -20,6 +20,14 @@ page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 let n = 0;
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++n).padStart(2, '0')}-${name}.png` }); };
 
+// The Account & security window: from the sidebar on a wide screen, or the menu on a phone.
+async function account(p) {
+  const direct = p.locator('#side [data-a=acct]');
+  if (await direct.isVisible()) await direct.click();
+  else { await p.getByRole('button', { name: 'Menu and months' }).first().click(); await p.locator('#layer [data-a=acct]').click(); }
+  await p.getByRole('heading', { name: 'Account & security' }).waitFor();
+}
+
 async function latestMail(to, subjectRe) {
   for (let i = 0; i < 40; i++) {
     const list = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent('to:' + to)}`)).json();
@@ -65,14 +73,16 @@ await page.getByRole('button', { name: 'I saved it, continue' }).click();
 await page.getByRole('alert').waitFor();
 await page.fill('#last4', recoveryKey.slice(-4).toLowerCase());
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
-await page.getByText('Step 1 is live').waitFor();
+await page.getByRole('button', { name: 'Overview' }).waitFor({ timeout: 15000 });
 
-// 3. add a transaction; it syncs encrypted
-await page.fill('#qa', '4.25');
-await page.fill('#qs', 'Coffee at Tims');
-await page.getByRole('button', { name: 'Add test transaction' }).click();
-await page.getByText('Coffee at Tims').waitFor();
-await page.getByText('Saved and encrypted').waitFor({ timeout: 10000 });
+// 3. add a transaction with the real Add screen; it syncs encrypted
+await page.getByRole('button', { name: 'Add', exact: true }).click();
+await page.fill('#e-amt', '4.25');
+await page.fill('#e-desc', 'Coffee at Tims');
+await page.selectOption('#e-cat', 'Eating out');
+await page.locator('[data-a=esave]').click();
+await page.getByText('Coffee at Tims').first().waitFor();
+await page.waitForFunction(() => !/Saving|Updating/.test(document.querySelector('#mlabel small')?.textContent || ''), null, { timeout: 15000 });
 await shot('app');
 
 // 4. a second device: fresh browser, sign in, sees the same data
@@ -86,15 +96,15 @@ await p2.getByRole('button', { name: 'Sign in' }).click();
 await p2.getByRole('alert').waitFor({ timeout: 15000 });
 await p2.fill('#password', PW);
 await p2.getByRole('button', { name: 'Sign in' }).click();
-await p2.getByText('Coffee at Tims').waitFor({ timeout: 15000 });
+await p2.getByText('Coffee at Tims').first().waitFor({ timeout: 15000 });
 
 // 5. lock, then unlock on device 1 after reload
 await page.reload();
 await page.getByRole('heading', { name: 'Unlock' }).waitFor();
 await page.fill('#password', PW);
 await page.getByRole('button', { name: 'Unlock' }).click();
-await page.getByText('Coffee at Tims').waitFor({ timeout: 15000 });
-await page.getByRole('button', { name: 'Menu' }).click();
+await page.getByText('Coffee at Tims').first().waitFor({ timeout: 15000 });
+await account(page);
 await page.getByRole('button', { name: 'Lock now' }).click();
 await page.getByRole('heading', { name: 'Unlock' }).waitFor();
 assert.equal(await page.getByText('Coffee at Tims').count(), 0);
@@ -115,10 +125,10 @@ await page.getByRole('button', { name: 'Unlock and save new password' }).click()
 await page.getByRole('alert').waitFor();
 await page.fill('#rk', recoveryKey);
 await page.getByRole('button', { name: 'Unlock and save new password' }).click();
-await page.getByText('Coffee at Tims').waitFor({ timeout: 15000 });
+await page.getByText('Coffee at Tims').first().waitFor({ timeout: 15000 });
 
 // 7. old password no longer works anywhere; new one does
-await p2.getByRole('button', { name: 'Menu' }).click();
+await account(p2);
 await p2.getByRole('button', { name: 'Sign out of this device' }).click();
 await p2.getByRole('heading', { name: 'Sign in' }).waitFor();
 await p2.fill('#email', email); await p2.fill('#password', PW);
@@ -126,10 +136,10 @@ await p2.getByRole('button', { name: 'Sign in' }).click();
 await p2.getByRole('alert').waitFor({ timeout: 15000 });
 await p2.fill('#password', PW2);
 await p2.getByRole('button', { name: 'Sign in' }).click();
-await p2.getByText('Coffee at Tims').waitFor({ timeout: 15000 });
+await p2.getByText('Coffee at Tims').first().waitFor({ timeout: 15000 });
 
 // 8. change password from the menu
-await p2.getByRole('button', { name: 'Menu' }).click();
+await account(p2);
 await p2.getByRole('button', { name: 'Change password' }).click();
 await p2.fill('#cur', PW2); await p2.fill('#password', PW); await p2.fill('#password2', PW);
 await p2.getByRole('button', { name: 'Change password' }).last().click();
@@ -137,7 +147,7 @@ await p2.locator('.modal').waitFor({ state: 'detached', timeout: 15000 });
 await p2.reload();
 await p2.fill('#password', PW);
 await p2.getByRole('button', { name: 'Unlock' }).click();
-await p2.getByText('Coffee at Tims').waitFor({ timeout: 15000 });
+await p2.getByText('Coffee at Tims').first().waitFor({ timeout: 15000 });
 
 const bad = problems.filter((p) => !/Failed to load resource: the server responded with a status of 400/.test(p));
 await browser.close();

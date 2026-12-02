@@ -183,6 +183,14 @@ export function openAlert(stored, dataKey, sealedB64) {
   finally { s().memzero(secret); }
 }
 
+/**
+ * A stable record id for a singleton (e.g. one month's budget), derived from
+ * the data key so the server can't tell what the record is from its id.
+ */
+export function derivedId(dataKey, label) {
+  return toB64(s().crypto_generichash(16, utf8('budget-app/v1/id/' + label), dataKey));
+}
+
 export function wipe(bytes) { if (bytes && sodium) s().memzero(bytes); }
 
 /** Basic strength rule; the password is the only thing protecting the data. */

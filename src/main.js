@@ -6,6 +6,23 @@ import * as C from './crypto.js';
 import { supabase, configured } from './supa.js';
 import * as S from './session.js';
 import { Store, clearDeviceCache } from './store.js';
+import { Backend } from './budget/backend.js';
+import { mountBudget } from './budget/screens.js';
+
+const SHELL = `<div id="shell">
+<header class="bar gut"><div class="wrap">
+  <div class="hleft"><button class="iconbtn menubtn" data-a="drawer" aria-label="Menu and months"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="navbtn" data-a="back" id="hback" aria-label="Back" title="Back (Ctrl+[)" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="navbtn" data-a="fwd" id="hfwd" aria-label="Forward" title="Forward (Ctrl+])" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <button class="mlabel" data-a="drawer" id="mlabel"><b>Budget</b><small>Loading…</small></button>
+  <div class="hright"><button class="todaybtn" id="todaybtn" data-a="gomonth" data-m="" hidden>Today</button><button class="iconbtn" data-a="find" aria-label="Search (Ctrl+K)" title="Search (Ctrl+K)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg></button><button class="iconbtn" data-a="import" aria-label="Import statement"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 15v4h14v-4"/></svg></button></div>
+</div></header>
+<main class="gut"><div class="wrap" id="main"><div class="boot" aria-label="Loading"><div></div><div></div><div></div></div></div></main>
+<nav class="tabs gut" aria-label="Sections"><div class="wrap" id="nav"></div></nav>
+</div>
+<div class="sidehot" aria-hidden="true"></div>
+<aside class="side" id="side" aria-label="Menu"></aside>
+<div class="sidescrim" data-a="sideclose"></div>
+<div id="ov"></div>
+<div id="layer"></div>`;
 
 const root = document.getElementById('root');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -91,29 +108,14 @@ const screens = {
     ${busyBtn('Unlock and save new password', 'Saving…')}
     <p>Lost your recovery key too? Then the data can't be opened by anyone. You can sign out and start a fresh account.</p>`),
 
-  app: () => {
-    const items = store ? store.all('tx').sort((a, b) => b.date.localeCompare(a.date)) : [];
-    const st = store?.status || 'idle';
-    const stLabel = { idle: 'Saved and encrypted', syncing: 'Syncing…', offline: 'Offline, will sync later', error: 'Sync problem, retrying' }[st];
-    return `<header class="bar"><div class="wrap gut shell-h"><b>Budget</b>
-      <div class="hright"><span class="syncdot ${st}"><i></i>${stLabel}</span>
-      <div class="menu"><button class="iconbtn" data-a="menu" aria-label="Menu" aria-expanded="${!!view.menu}">⋯</button>
-      ${view.menu ? `<div class="pop"><button data-a="lock">Lock now</button><button data-a="chpw">Change password</button><button data-a="newkey">New recovery key</button><button data-a="signout">Sign out of this device</button></div>` : ''}</div></div></div></header>
-      <main class="wrap gut"><div id="main">
-        <section class="hero"><span class="lbl">Step 1 is live</span><span class="big">Encrypted</span><span class="sub">Signed in as ${esc(S.current()?.email)}. Your budget screens arrive in step 2. For now, try adding a test transaction: it's encrypted on this device before it's saved, and it will show up on your other devices too.</span></section>
-        <form class="card qadd" id="qadd" novalidate>
-          <div class="field"><label for="qd">Date</label><input id="qd" name="date" type="date" value="${new Date().toLocaleDateString('en-CA')}" required></div>
-          <div class="field"><label for="qa">Amount</label><input id="qa" name="amount" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" required></div>
-          <div class="field full"><label for="qs">Description</label><input id="qs" name="desc" placeholder="e.g. Coffee at Tims" maxlength="200" required></div>
-          <button class="btn primary full" type="submit">Add test transaction</button>
-        </form>
-        <div class="card">${items.length ? `<ul class="txl">${items.map((t) => `<li><div><div>${esc(t.desc)}</div><div class="d">${esc(t.date)}</div></div><div class="row2 mid"><span class="num">$${Number(t.amount).toFixed(2)}</span><button class="link" data-a="del" data-id="${esc(t.id)}" aria-label="Delete">Delete</button></div></li>`).join('')}</ul>` : '<div class="empty">No transactions yet.</div>'}</div>
-      </div></main>
-      ${view.modal ? modal() : ''}`;
-  },
+  app: () => SHELL + '<div id="acctmodal"></div>',
 };
 
 function modal() {
+  if (view.modal === 'acct') return `<div class="modal"><div class="panel"><h3 class="mh">Account &amp; security</h3>
+    <p>Signed in as <b>${esc(S.current()?.email)}</b>. Your data is encrypted on this device; nobody else can read it.</p>
+    <div class="acctlist"><button class="btn wide" data-a="lock">Lock now</button><button class="btn wide" data-a="chpw">Change password</button><button class="btn wide" data-a="newkey">New recovery key</button><button class="btn wide" data-a="signout">Sign out of this device</button></div>
+    <div class="row2"><button class="btn primary" data-a="closemodal">Done</button></div></div></div>`;
   if (view.modal === 'chpw') return `<div class="modal"><form class="panel" id="chpwf" novalidate><h3 class="mh">Change password</h3>${errBox()}${okBox()}
     <input type="email" name="email" autocomplete="username" value="${esc(S.current()?.email)}" hidden>
     ${field('cur', 'Current password', 'password', 'autocomplete="current-password" required')}
@@ -132,6 +134,13 @@ function render() {
   // keep what the person typed when the same screen re-draws (e.g. to show an error)
   const kept = {};
   if (renderedName === view.name + (view.modal || '')) root.querySelectorAll('input[id]:not([type=hidden]),textarea[id]').forEach((el) => { kept[el.id] = el.value; });
+  if (view.name === 'app' && budgetUI) {
+    // the budget screens draw themselves; only the account window lives here
+    const m = document.getElementById('acctmodal');
+    if (m) m.innerHTML = view.modal ? modal() : '';
+    m?.querySelector('input')?.focus();
+    return;
+  }
   root.innerHTML = (screens[view.name] || screens.boot)();
   renderedName = view.name + (view.modal || '');
   Object.entries(kept).forEach(([id, v]) => { const el = document.getElementById(id); if (el && el.type !== 'hidden') el.value = v; });
@@ -149,16 +158,24 @@ async function run(fn) {
   if (view.name !== 'app' || view.modal) render();
 }
 
+let budgetUI = null;
 async function openApp() {
   const u = S.current();
   remember(u.email);
   store = new Store(u.userId, u.dataKey);
-  store.onChange(() => { if (view.name === 'app' && !view.modal && !isTyping()) render(); });
   show('app');
   await store.load();
+  const backend = new Backend(store);
+  // only set up a brand-new account once we know the server has nothing for it
+  if (store.status === 'idle') await backend.ensureSetup();
+  budgetUI = mountBudget({
+    backend,
+    syncState: () => store?.status || 'idle',
+    onStoreChange: (fn) => store.onChange(fn),
+    openAccount: () => { view.modal = 'acct'; view.error = ''; view.ok = ''; render(); },
+  });
   armAutoLock();
 }
-const isTyping = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
 
 const submit = {
   async signin(v) {
@@ -213,19 +230,10 @@ const submit = {
 };
 
 root.addEventListener('submit', async (e) => {
+  if (view.name === 'app' && !e.target.closest('#acctmodal')) return;
   e.preventDefault();
   const form = e.target;
   if (view.busy) return;
-  if (form.id === 'qadd') {
-    const v = formVals(form);
-    const amount = Math.round(parseFloat(v.amount) * 100) / 100;
-    if (!v.desc.trim() || !(amount > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(v.date)) return;
-    form.reset();
-    root.querySelectorAll('#qadd input').forEach((el) => { el.value = el.defaultValue; });
-    await store.put({ kind: 'tx', date: v.date, desc: v.desc.trim(), amount });
-    render();
-    return;
-  }
   if (form.id === 'chpwf') {
     const v = formVals(form);
     await run(async () => {
@@ -250,6 +258,7 @@ function download(name, text) {
 const keyFile = (k) => `Budget app recovery key\nAccount: ${S.current()?.email || ''}\nCreated: ${new Date().toISOString().slice(0, 10)}\n\n${k}\n\nKeep this private. Anyone with this key and access to your email could open your budget data.\n`;
 
 root.addEventListener('click', async (e) => {
+  if (view.name === 'app' && !e.target.closest('#acctmodal')) return;
   const b = e.target.closest('[data-a]');
   if (!b) { if (view.menu && !e.target.closest('.menu')) { view.menu = false; render(); } return; }
   const a = b.dataset.a;
@@ -260,12 +269,18 @@ root.addEventListener('click', async (e) => {
   else if (a === 'printkey') window.print();
   else if (a === 'menu') { view.menu = !view.menu; render(); }
   else if (a === 'lock') lockNow();
-  else if (a === 'signout') { const u = S.current() || (await S.getUser()); if (store) store.close(); store = null; await S.signOut(); if (u) await clearDeviceCache(u.userId || u.id); show('signin', { ok: 'Signed out. This device no longer holds your data.' }); }
+  else if (a === 'signout') {
+    const u = S.current() || (await S.getUser());
+    if (store) { try { await store.flush(); } catch {} store.close(); } store = null;
+    await S.signOut(); if (u) await clearDeviceCache(u.userId || u.id);
+    // a fresh page load wipes everything that was unlocked from memory
+    if (budgetUI) { location.replace('/?signedout=1'); return; }
+    show('signin', { ok: 'Signed out. This device no longer holds your data.' });
+  }
   else if (a === 'chpw') { view.menu = false; view.modal = 'chpw'; view.error = ''; render(); }
   else if (a === 'newkey') { view.menu = false; view.modal = 'newkey'; view.recoveryKey = null; view.copied = false; view.error = ''; render(); }
   else if (a === 'makekey') { try { view.recoveryKey = await S.newRecoveryKey(); } catch (err) { view.error = err.message; } render(); }
-  else if (a === 'closemodal') { view.modal = null; view.recoveryKey = null; view.error = ''; render(); }
-  else if (a === 'del') { await store.remove(b.dataset.id); render(); }
+  else if (a === 'closemodal') { if (view.modal === 'chpw' || view.modal === 'newkey') { if (budgetUI) { view.modal = 'acct'; view.recoveryKey = null; view.error = ''; render(); return; } } view.modal = null; view.recoveryKey = null; view.error = ''; render(); }
 });
 
 // ---------------------------------------------------------------------------
@@ -290,6 +305,8 @@ function lockNow() {
   store = null;
   S.lock();
   clearTimeout(idleTimer);
+  // reload so nothing that was unlocked stays in memory; it opens on the Unlock screen
+  if (budgetUI) { location.reload(); return; }
   if (email) show('unlock', { email });
 }
 
@@ -310,6 +327,10 @@ async function start() {
   if (oauthError) history.replaceState(null, '', '/');
   const user = await S.getUser();
   if (user) show(await S.lockState(user), { email: user.email });
-  else show('signin', { error: oauthError ? 'Google sign-in didn\'t finish: ' + oauthError : '' });
+  else {
+    const signedOut = params.get('signedout');
+    if (signedOut) history.replaceState(null, '', '/');
+    show('signin', { error: oauthError ? 'Google sign-in didn\'t finish: ' + oauthError : '', ok: signedOut ? 'Signed out. This device no longer holds your data.' : '' });
+  }
 }
 start().catch((e) => { console.error(e); show('signin', { error: 'Something went wrong while starting. Reload the page.' }); });

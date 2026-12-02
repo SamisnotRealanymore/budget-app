@@ -15,7 +15,7 @@ Users should not have to trust the server, the hosting providers, or the app's a
 | Recovery key | 52 random symbols (~257 bits) | Shown once to the user; never stored |
 | Alert key pair | X25519 | Public key on server; secret key encrypted by the data key |
 
-Every record is encrypted with XChaCha20-Poly1305 using the data key, with associated data `rec/<user id>/<record id>`, so the server cannot move a ciphertext to another record or another user without detection. All primitives come from libsodium; there is no custom cryptography.
+Every item (each transaction, category, rule, goal, month budget and the settings) is its own record. Records whose id must be stable, like a month's budget, get an id derived from the data key, so the server can't tell what they are. Every record is encrypted with XChaCha20-Poly1305 using the data key, with associated data `rec/<user id>/<record id>`, so the server cannot move a ciphertext to another record or another user without detection. All primitives come from libsodium; there is no custom cryptography.
 
 ## Google sign-in
 
@@ -31,7 +31,7 @@ Google (via Supabase Auth) only proves who the user is. A Google-only account ha
 
 ## Browser
 
-- Strict Content Security Policy (`security-headers.js`): scripts, styles and fonts only from this site; network only to this site and the Supabase project; no framing.
+- Strict Content Security Policy (`security-headers.js`): scripts, stylesheets and fonts only from this site; network only to this site and the Supabase project; no framing. Inline `style=""` attributes are allowed (`style-src-attr`) because the screens use them for sizes and colours; they can't run code.
 - Fonts are bundled (no third-party requests).
 - The data key is held only in memory while unlocked. The app locks after 15 minutes without use or 5 minutes in the background. The on-device cache (IndexedDB) holds ciphertext only and is cleared on sign-out.
 
@@ -40,6 +40,8 @@ Google (via Supabase Auth) only proves who the user is. A Google-only account ha
 - `tests/crypto.test.js`: key derivation, wrong password/recovery key rejection, tamper detection, cross-record and cross-user binding, no secrets in what's stored.
 - `tests/db/security.test.js`: RLS on every table, anon has no access, user A can't read, change, insert into, or delete from user B's data, server-assigned revisions, cascade delete.
 - `tests/api/api-security.test.js`: the same through the real Supabase API, plus "the server never receives the password or plaintext".
+- `tests/backend.test.js`: the budget logic that runs on the device (budgets, rules, categories, goals, trash, statement import that never counts a purchase twice).
+- `tests/e2e/screens.mjs`: every budget screen in a real browser, then the same data on a second device.
 - `tests/e2e/flow.mjs`: full browser flow (sign-up, email confirm, recovery key, sync across two devices, lock, password reset with recovery key, password change) under the production CSP.
 
 ## Known limits

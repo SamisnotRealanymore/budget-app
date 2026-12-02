@@ -1,0 +1,155 @@
+// Walks through every budget screen against a LOCAL Supabase and the built app,
+// doing the main things a person does. Fails on any page error.
+// Usage: node tests/e2e/screens.mjs [screenshotDir]
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const APP = process.env.APP_URL || 'http://localhost:4173';
+const MAIL = process.env.MAILPIT_URL || 'http://127.0.0.1:54324';
+const SHOTS = process.argv[2];
+const email = `screens-${Date.now()}@example.test`;
+const PW = 'my budget is private 2026';
+
+const problems = [];
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+const page = await ctx.newPage();
+page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+let n = 0;
+const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/s${String(++n).padStart(2, '0')}-${name}.png` }); };
+const settled = () => page.waitForFunction(() => !/Saving|Updating/.test(document.querySelector('#mlabel small')?.textContent || ''), null, { timeout: 15000 });
+const tab = (name) => page.locator('#nav').getByRole('button', { name, exact: true }).click();
+const ym = new Date().toLocaleDateString('en-CA').slice(0, 7);
+const day = (d) => `${ym}-${String(d).padStart(2, '0')}`;
+
+async function latestMail(to) {
+  for (let i = 0; i < 40; i++) {
+    const list = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent('to:' + to)}`)).json();
+    const m = (list.messages || [])[0];
+    if (m) { const f = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json(); return (f.HTML || f.Text).match(/href="([^"]+)"/)[1].replace(/&amp;/g, '&'); }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('no email');
+}
+async function addTx(amount, desc, cat, date) {
+  await page.locator('#nav').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.fill('#e-amt', amount);
+  await page.fill('#e-desc', desc);
+  if (cat) await page.selectOption('#e-cat', cat);
+  if (date) await page.fill('#e-date', date);
+  await page.locator('[data-a=esave]').click();
+  await page.locator('#layer .sheet').waitFor({ state: 'detached' });
+}
+async function unlockAfterReload() {
+  await page.reload();
+  await page.fill('#password', PW);
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await page.locator('#nav').waitFor({ timeout: 15000 });
+  await settled();
+}
+
+// sign up and open the app
+await page.goto(APP);
+await page.getByRole('button', { name: 'Create an account' }).click();
+await page.fill('#email', email); await page.fill('#password', PW); await page.fill('#password2', PW);
+await page.getByRole('button', { name: 'Create account' }).click();
+await page.getByText('Check your email').waitFor();
+await page.goto(await latestMail(email));
+await page.fill('#password', PW);
+await page.getByRole('button', { name: 'Unlock' }).click();
+const rk = (await page.locator('#rkey').innerText({ timeout: 15000 })).trim();
+await page.fill('#last4', rk.slice(-4));
+await page.getByRole('button', { name: 'I saved it, continue' }).click();
+await page.locator('#nav').waitFor({ timeout: 15000 });
+await settled();
+await shot('overview-empty');
+
+// 1. add income, spending, and one without a category
+await addTx('2000', 'Pay day', 'Paycheque', day(1));
+await addTx('52.30', 'Loblaws', 'Groceries', day(1));
+await addTx('18', 'Mystery charge', '', day(1));
+await settled();
+await page.getByText('Loblaws').first().waitFor();
+assert.match(await page.locator('#main').innerText(), /\$52(\.30)? spent/);
+await shot('overview');
+
+// 2. set a budget for this month
+await tab('Budget');
+await page.locator('[data-a=bedit]').first().click();
+await page.fill('[id="b-Groceries"]', '400');
+await page.locator('[id="b-Groceries"]').press('Tab');
+await page.locator('[data-a=bsave]').click();
+await settled();
+await shot('budget');
+
+// 3. Activity, Insights, Goals render
+await tab('Activity');
+await page.getByText('Mystery charge').first().waitFor();
+await shot('activity');
+await tab('Insights');
+await shot('insights');
+await tab('Goals');
+await shot('goals');
+
+// 4. a new goal
+await page.locator('[data-a=newgoal]').first().click();
+await page.fill('#g-name', 'Trip to Montreal');
+await page.fill('#g-target', '600');
+await page.fill('#g-monthly', '50');
+await page.locator('#layer form button[type=submit], #layer form .btn.primary').last().click();
+await page.getByText('Trip to Montreal').first().waitFor();
+await settled();
+
+// 5. delete a transaction, find it in Trash, restore it
+await tab('Activity');
+await page.locator('[data-a=row]', { hasText: 'Mystery charge' }).first().click();
+await page.locator('[data-a=edel]').click();
+await page.locator('[data-a=edel]').click();   // tap again to confirm
+await settled();
+assert.equal(await page.locator('#main').getByText('Mystery charge').count(), 0);
+await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.locator('#layer [data-a=tab][data-t=trash]').click();
+await page.getByText('Mystery charge').first().waitFor();
+await shot('trash');
+await page.locator('[data-a=restore]').first().click();
+await settled();
+
+// 6. import a statement (CSV), skipping what's already logged
+const dir = mkdtempSync(join(tmpdir(), 'stmt-'));
+const csv = join(dir, 'statement.csv');
+writeFileSync(csv, `Date,Description,Amount\n${day(2)},LOBLAWS #1234,-52.30\n${day(3)},NETFLIX.COM,-16.99\n${day(4)},PAYMENT - THANK YOU,300.00\n`);
+await page.locator('header [data-a=import]').click();
+await page.selectOption('#iacct', 'Chequing');
+await page.setInputFiles('#ifile', csv);
+await page.getByText('NETFLIX.COM').first().waitFor();
+await shot('import-preview');
+await page.locator('[data-a=doimport]').click();
+await page.getByText(/Added 2, skipped 1/).waitFor({ timeout: 15000 });
+await settled();
+
+// 7. everything is still there after locking and unlocking (it came back from the encrypted copy)
+await unlockAfterReload();
+await tab('Activity');
+for (const t of ['Pay day', 'Loblaws', 'Mystery charge', 'Netflix.com']) await page.getByText(t, { exact: false }).first().waitFor();
+await tab('Budget');
+assert.match(await page.locator('#main').innerText(), /400/);
+await tab('Goals');
+await page.getByText('Trip to Montreal').first().waitFor();
+
+// 8. a second device sees the same budget
+const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+const p2 = await ctx2.newPage();
+p2.on('pageerror', (e) => problems.push('p2 pageerror: ' + e.message));
+await p2.goto(APP);
+await p2.fill('#email', email); await p2.fill('#password', PW);
+await p2.getByRole('button', { name: 'Sign in' }).click();
+await p2.locator('#main').getByText('Netflix.com').first().waitFor({ timeout: 20000 });
+if (SHOTS) await p2.screenshot({ path: `${SHOTS}/s${String(++n).padStart(2, '0')}-desktop.png` });
+
+await browser.close();
+if (problems.length) { console.error('Problems:\n' + problems.join('\n')); process.exit(1); }
+console.log('Screens OK for', email);

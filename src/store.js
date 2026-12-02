@@ -77,7 +77,16 @@ export class Store {
     await this.sync();
   }
 
-  async sync() {
+  sync() {
+    // one sync at a time; a request made during a sync runs once more afterwards
+    if (this.running) { this.again = true; return this.running; }
+    this.running = (async () => {
+      do { this.again = false; await this.syncOnce(); } while (this.again && this.dataKey);
+    })().finally(() => { this.running = null; });
+    return this.running;
+  }
+
+  async syncOnce() {
     if (!navigator.onLine) { this.setStatus('offline'); return; }
     this.setStatus('syncing');
     try {
@@ -136,6 +145,20 @@ export class Store {
     this.emit();
     this.sync();
   }
+
+  /** Save and delete many records at once: [{ id, value }] and [id]. */
+  async batch(puts = [], removes = []) {
+    if (!puts.length && !removes.length) return;
+    const entries = [];
+    puts.forEach(({ id, value }) => { this.items.set(id, value); entries.push({ id, data: C.encryptRecord(this.dataKey, this.userId, id, value), deleted: false }); });
+    removes.forEach((id) => { this.items.delete(id); entries.push({ id, data: null, deleted: true }); });
+    entries.forEach((e) => this.outbox.set(e.id, e));
+    const db = await openIdb();
+    if (db) await tx(db, ['outbox'], 'readwrite', (t) => entries.forEach((e) => t.objectStore('outbox').put({ user_id: this.userId, ...e })));
+    this.emit();
+    this.sync();
+  }
+  get(id) { const v = this.items.get(id); return v ? { id, ...v } : null; }
 
   /** Save any JSON value. Returns its id. */
   async put(value, id = newId()) {

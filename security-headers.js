@@ -13,6 +13,10 @@ export function securityHeaders(supabaseUrl) {
     "default-src 'none'",
     "script-src 'self' 'wasm-unsafe-eval'", // libsodium runs as WebAssembly
     "style-src 'self'",
+    // The budget screens set sizes and colours with style="" attributes. That
+    // can't run code; <style> blocks and stylesheets still must come from this site.
+    "style-src-elem 'self'",
+    "style-src-attr 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data: blob:",
     `connect-src 'self'${sb}`,

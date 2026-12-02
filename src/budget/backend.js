@@ -1,0 +1,435 @@
+// The budget's "server", running on this device. It does what the Google
+// Sheet's Apps Script used to do (Code.gs), but over encrypted records in the
+// Store. Every function here takes and returns the same shapes the screens
+// were built for, so the screens didn't need to change.
+//
+// Record kinds (all encrypted; the server only sees random ids):
+//   tx       { date, cat, desc, amount, account, notes, source, bank }
+//   trash    { tid, at, ...tx fields }
+//   cat      { name, type: expense|income|savings, group, def, order }
+//   budget   { month: 'YYYY-MM', values: { [cat]: amount } }   (id derived from the month)
+//   rule     { kw, cat, rename, order }
+//   goal     { name, target, monthly, due, start }
+//   settings { accounts: [], budgetStart: 'YYYY-MM' }           (id derived)
+import { derivedId } from '../crypto.js';
+import { newId } from '../store.js';
+
+const TYPES = ['expense', 'income', 'savings'];
+const today = () => new Date().toLocaleDateString('en-CA');
+const ymOf = (d) => String(d).slice(0, 7);
+const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const i = y * 12 + m - 1 + n; return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`; };
+const clean = (s) => String(s ?? '').trim();
+const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const fail = (msg) => { throw new Error(msg); };
+
+// ---- matching helpers (same rules as Code.gs) ----
+const norm = (s) => String(s).toUpperCase().replace(/\*/g, ' ').replace(/\s+/g, ' ');
+export function matchRule(desc, rules) {
+  const d = ' ' + norm(desc).trim() + ' ';
+  for (const r of rules) if (r.kw && d.indexOf(norm(r.kw)) !== -1) return r;
+  return null;
+}
+export function cleanName(s) {
+  const base = String(s).replace(/\s+/g, ' ').replace(/\s#?\d{3,}.*$/, '').trim();
+  const t = base.toLowerCase().replace(/(^|[\s\-/&(])([a-z])/g, (m, p, c) => p + c.toUpperCase());
+  return t || String(s).trim();
+}
+export function signedAmount(absAmt, type, moneyIn) {
+  if (type === 'income' || type === 'transfer') return absAmt;
+  return moneyIn ? -absAmt : absAmt;
+}
+const CARD_PAYMENT_RE = new RegExp([
+  'credit card\\s*/?\\s*loc pay',
+  'mb-?\\s*credit card',
+  'payment\\s*-?\\s*thank you',
+  'payment from\\s*-?\\s*[*\\d]{4,}',
+  '\\b(visa|mastercard|master card|amex|american express|credit card)\\b[^0-9]{0,30}\\b(payment|pmt|pymt)\\b',
+  '\\b(payment|pmt|pymt)\\b[^0-9]{0,30}\\b(visa|mastercard|master card|amex|american express|credit card)\\b',
+].join('|'), 'i');
+export const isCardPayment = (text) => CARD_PAYMENT_RE.test(String(text || ''));
+const dayNum = (iso) => { const [y, m, d] = String(iso).split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+const amtKey = (n) => Math.abs(Number(n) || 0).toFixed(2);
+function sameAccount(a, b, accts) {
+  a = clean(a); b = clean(b);
+  if (!a || !b || a === b) return true;
+  return accts.indexOf(a) < 0 || accts.indexOf(b) < 0;
+}
+
+// A new account starts with a simple, editable set of categories.
+const STARTER = {
+  accounts: ['Chequing', 'Credit card', 'Savings'],
+  expense: [['Rent', 'Essentials'], ['Groceries', 'Essentials'], ['Utilities', 'Essentials'], ['Phone & internet', 'Essentials'], ['Transportation', 'Essentials'],
+    ['Eating out', 'Lifestyle'], ['Shopping', 'Lifestyle'], ['Entertainment', 'Lifestyle'], ['Subscriptions', 'Lifestyle'],
+    ['Health', 'Other'], ['Gifts', 'Other'], ['Miscellaneous', 'Other']],
+  income: ['Paycheque', 'Other income'],
+  savings: ['Emergency fund'],
+};
+
+export class Backend {
+  constructor(store) { this.store = store; }
+
+  id(label) { return derivedId(this.store.dataKey, label); }
+  settings() { return this.store.get(this.id('settings')) || null; }
+  cats() { return this.store.all('cat').sort((a, b) => (a.order ?? 0) - (b.order ?? 0)); }
+  rules() { return this.store.all('rule').sort((a, b) => (a.order ?? 0) - (b.order ?? 0)); }
+  txs() { return this.store.all('tx'); }
+  findCat(name) { return this.cats().find((c) => c.name === name) || null; }
+  /** Names are unique ignoring case ("Food" and "food" would be confusing). */
+  taken(name, except) { const n = clean(name).toLowerCase(); return n === 'transfer' || this.cats().some((c) => c.name.toLowerCase() === n && c.name !== except); }
+  typeOf(name) { if (name === 'Transfer') return 'transfer'; return this.findCat(name)?.type || ''; }
+  nextOrder(list) { return list.reduce((m, x) => Math.max(m, x.order ?? 0), 0) + 1; }
+
+  /** First open on a brand-new account: create settings and starter categories. */
+  async ensureSetup() {
+    if (this.settings()) return false;
+    if (this.store.all('cat').length || this.store.all('tx').length) {
+      await this.store.batch([{ id: this.id('settings'), value: { kind: 'settings', accounts: STARTER.accounts, budgetStart: ymOf(today()) } }]);
+      return false;
+    }
+    const puts = [{ id: this.id('settings'), value: { kind: 'settings', accounts: STARTER.accounts, budgetStart: ymOf(today()) } }];
+    let order = 1;
+    STARTER.expense.forEach(([name, group]) => puts.push({ id: newId(), value: { kind: 'cat', name, type: 'expense', group, def: 0, order: order++ } }));
+    STARTER.income.forEach((name) => puts.push({ id: newId(), value: { kind: 'cat', name, type: 'income', group: '', def: 0, order: order++ } }));
+    STARTER.savings.forEach((name) => puts.push({ id: newId(), value: { kind: 'cat', name, type: 'savings', group: '', def: 0, order: order++ } }));
+    await this.store.batch(puts);
+    return true;
+  }
+
+  // ------------------------------------------------------------ getAll
+  getAll() {
+    const st = this.settings() || { accounts: [], budgetStart: ymOf(today()) };
+    const t = today();
+    const cats = [], defaults = {};
+    const all = this.cats();
+    all.filter((c) => c.type === 'expense').forEach((c) => { cats.push({ name: c.name, kind: 'expense', group: c.group || 'Other' }); defaults[c.name] = Number(c.def) || 0; });
+    all.filter((c) => c.type === 'savings').forEach((c) => cats.push({ name: c.name, kind: 'savings' }));
+    all.filter((c) => c.type === 'income').forEach((c) => cats.push({ name: c.name, kind: 'income' }));
+    cats.push({ name: 'Transfer', kind: 'transfer' });
+
+    const budgets = {};
+    this.store.all('budget').forEach((b) => { budgets[b.month] = { ...(budgets[b.month] || {}), ...(b.values || {}) }; });
+    // months you can plan: from the budget start to a year past this month
+    const window = [];
+    const end = addMonths(ymOf(t), 12);
+    for (let m = st.budgetStart || ymOf(t); m <= end && window.length < 600; m = addMonths(m, 1)) window.push(m);
+
+    const tx = this.txs().sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0))
+      .map((r) => [r.id, r.date, clean(r.cat), String(r.desc || ''), Number(r.amount) || 0, clean(r.account), String(r.notes || ''), String(r.source || ''), String(r.bank || '')]);
+    const rules = this.rules().map((r) => ({ row: r.id, kw: r.kw, cat: r.cat, rename: r.rename || '' }));
+    const goals = this.store.all('goal').map((g) => ({ row: g.id, name: g.name, target: +g.target || 0, monthly: +g.monthly || 0, due: g.due || '', start: +g.start || 0 }));
+    const trash = this.store.all('trash').sort((a, b) => String(b.at).localeCompare(String(a.at)))
+      .map((r) => [r.tid, r.at, r.date, clean(r.cat), String(r.desc || ''), Number(r.amount) || 0, clean(r.account), String(r.notes || ''), String(r.source || ''), String(r.bank || '')]);
+    const used = (k) => all.filter((c) => c.type === k).length;
+    const slots = Object.fromEntries(TYPES.map((k) => [k, { total: 500, used: used(k) }]));
+    return { today: t, accounts: st.accounts || [], cats, defaults, budgets, window, rules, tx, goals, trash, slots };
+  }
+
+  // ------------------------------------------------------------ transactions
+  // list: [{ ref: {row,date,amount,account,bank,desc} | null, tx: {...} | null, tid }]
+  async applyChanges(list, learn) {
+    const txs = this.txs();
+    const used = new Set();
+    const find = (ref) => {
+      if (ref.row && typeof ref.row === 'string') { const r = txs.find((x) => x.id === ref.row); if (r && !used.has(r.id)) { used.add(r.id); return r; } }
+      const k = [ref.date, Number(ref.amount).toFixed(2), clean(ref.account)].join('|');
+      const cands = txs.filter((r) => !used.has(r.id) && [r.date, (Number(r.amount) || 0).toFixed(2), clean(r.account)].join('|') === k);
+      if (!cands.length) fail('NOT_FOUND: a transaction changed on another device. The app has reloaded, please try again.');
+      const pick = cands.find((r) => String(r.bank || '') === String(ref.bank || '') && String(r.desc || '') === String(ref.desc || ''))
+        || cands.find((r) => String(r.bank || '') === String(ref.bank || '')) || cands[0];
+      used.add(pick.id);
+      return pick;
+    };
+    const toTx = (t) => ({ kind: 'tx', date: String(t.date), cat: clean(t.cat), desc: String(t.desc || ''), amount: money(t.amount),
+      account: clean(t.account), notes: String(t.notes || ''), source: String(t.source || 'Manual'), bank: String(t.bank || ''), at: Date.now() });
+    const puts = [], removes = [];
+    const now = new Date().toISOString().slice(0, 16);
+    list.forEach((c) => {
+      if (c.tx && !/^\d{4}-\d{2}-\d{2}$/.test(String(c.tx.date))) fail('A transaction needs a date.');
+      if (c.ref) {
+        const r = find(c.ref);
+        if (c.tx) puts.push({ id: r.id, value: { ...toTx(c.tx), at: r.at || 0 } });
+        else {
+          removes.push(r.id);
+          const { id, kind, ...fields } = r;
+          puts.push({ id: newId(), value: { ...fields, kind: 'trash', tid: c.tid || 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: now } });
+        }
+      } else if (c.tx) puts.push({ id: newId(), value: toTx(c.tx) });
+    });
+    if (learn && learn.kw && learn.cat) { const r = this.ruleFor(learn.kw, learn.cat, learn.rename); if (r) puts.push(r); }
+    await this.store.batch(puts, removes);
+    return true;
+  }
+
+  ruleFor(kw, cat, rename) {
+    kw = clean(kw).toUpperCase();
+    const rules = this.rules();
+    if (!kw || rules.some((r) => clean(r.kw).toUpperCase() === kw)) return null;
+    return { id: newId(), value: { kind: 'rule', kw, cat, rename: rename || '', order: this.nextOrder(rules) } };
+  }
+
+  async restoreFromTrash(ids) {
+    const want = new Set(ids || []);
+    const back = this.store.all('trash').filter((t) => want.has(t.tid));
+    const puts = back.map(({ id, kind, tid, at, ...f }) => ({ id: newId(), value: { ...f, kind: 'tx', at: Date.now() } }));
+    await this.store.batch(puts, back.map((t) => t.id));
+    return back.length;
+  }
+
+  async purgeTrash(ids) {
+    const all = this.store.all('trash');
+    const gone = ids ? all.filter((t) => ids.includes(t.tid)) : all;
+    await this.store.batch([], gone.map((t) => t.id));
+    return gone.length;
+  }
+
+  // ------------------------------------------------------------ rules
+  async deleteRule(row) {
+    if (!this.store.get(row)) fail('NOT_FOUND: that rule was already removed.');
+    await this.store.batch([], [row]);
+    return true;
+  }
+
+  async reapplyRulesApp() {
+    const rules = this.rules();
+    const puts = [];
+    this.txs().forEach((r) => {
+      if (clean(r.cat)) return;
+      const rule = matchRule(r.bank || r.desc, rules);
+      if (!rule) return;
+      const t = this.typeOf(rule.cat) || 'expense';
+      const moneyIn = r.notes === 'Money in';
+      const { id, ...v } = r;
+      v.cat = rule.cat;
+      if (rule.rename) v.desc = rule.rename;
+      v.amount = signedAmount(Math.abs(Number(r.amount)), t, moneyIn);
+      if (moneyIn && t !== 'income' && t !== 'transfer') v.notes = 'Refund';
+      puts.push({ id, value: v });
+    });
+    await this.store.batch(puts);
+    return puts.length;
+  }
+
+  // ------------------------------------------------------------ budgets
+  async saveBudgetApp(month, categories) {
+    if (!/^\d{4}-\d{2}$/.test(month)) fail('Pick a month first.');
+    const id = this.id('budget/' + month);
+    const cur = this.store.get(id);
+    const values = { ...(cur?.values || {}) };
+    Object.entries(categories || {}).forEach(([k, v]) => { const n = Number(v); if (!isNaN(n)) values[k] = money(n); });
+    await this.store.batch([{ id, value: { kind: 'budget', month, values } }]);
+    return true;
+  }
+
+  async setDefaultBudgets(map) {
+    const puts = [];
+    this.cats().forEach((c) => { if (c.type === 'expense' && Object.prototype.hasOwnProperty.call(map, c.name)) { const { id, ...v } = c; puts.push({ id, value: { ...v, def: money(map[c.name]) } }); } });
+    await this.store.batch(puts);
+    return true;
+  }
+
+  // ------------------------------------------------------------ categories
+  /** Changes every place a category name appears (transactions, rules, budgets, goals). */
+  renameEverywhere(from, to, { dropRules = false } = {}) {
+    const puts = [], removes = [];
+    this.txs().forEach(({ id, ...v }) => { if (clean(v.cat) === from) puts.push({ id, value: { ...v, cat: to } }); });
+    this.rules().forEach(({ id, ...v }) => {
+      if (clean(v.cat) !== from) return;
+      if (dropRules || !to) removes.push(id); else puts.push({ id, value: { ...v, cat: to } });
+    });
+    this.store.all('budget').forEach(({ id, ...v }) => {
+      if (!v.values || !(from in v.values)) return;
+      const values = { ...v.values };
+      if (to) values[to] = money((values[to] || 0) + values[from]);
+      delete values[from];
+      puts.push({ id, value: { ...v, values } });
+    });
+    return { puts, removes };
+  }
+
+  addCat(name, kind, group) {
+    name = clean(name);
+    if (!name) fail('A category needs a name.');
+    if (!TYPES.includes(kind)) fail('Unknown kind of category.');
+    if (this.taken(name)) fail(name + ' already exists.');
+    return { id: newId(), value: { kind: 'cat', name, type: kind, group: kind === 'expense' ? (clean(group) || 'Lifestyle') : '', def: 0, order: this.nextOrder(this.cats()) } };
+  }
+
+  async addCategory(name, kind, group) {
+    await this.store.batch([this.addCat(name, kind, group)]);
+    return true;
+  }
+
+  async renameCategory(oldName, newName) {
+    oldName = clean(oldName); newName = clean(newName);
+    if (!newName) fail('A category needs a name.');
+    if (oldName === 'Transfer') fail('Transfer is built in and can\'t be renamed.');
+    if (newName === oldName) return true;
+    if (this.taken(newName, oldName)) fail(newName + ' already exists.');
+    const c = this.findCat(oldName) || fail('Couldn\'t find ' + oldName + '.');
+    const { puts, removes } = this.renameEverywhere(oldName, newName);
+    const { id, ...v } = c;
+    puts.push({ id, value: { ...v, name: newName } });
+    this.store.all('goal').forEach(({ id: gid, ...g }) => { if (g.name === oldName) puts.push({ id: gid, value: { ...g, name: newName } }); });
+    await this.store.batch(puts, removes);
+    return true;
+  }
+
+  async setCategoryGroup(name, group) {
+    const c = this.findCat(name);
+    if (!c || c.type !== 'expense') fail('Only spending categories have a group.');
+    const { id, ...v } = c;
+    await this.store.batch([{ id, value: { ...v, group: clean(group) || 'Other' } }]);
+    return true;
+  }
+
+  async deleteCategory(name) {
+    if (name === 'Transfer') fail('Transfer is built in and can\'t be removed.');
+    const c = this.findCat(name) || fail('Couldn\'t find ' + name + '.');
+    const { puts } = this.renameEverywhere(name, '', { dropRules: true });
+    // keep the month budgets as they were (like the Sheet did); only transactions and rules change
+    const txPuts = puts.filter((p) => p.value.kind === 'tx');
+    const ruleIds = this.rules().filter((r) => clean(r.cat) === name).map((r) => r.id);
+    await this.store.batch(txPuts, [c.id, ...ruleIds]);
+    return true;
+  }
+
+  async mergeCategory(from, to) {
+    from = clean(from); to = clean(to);
+    if (!from || !to || from === to) fail('Pick two different categories.');
+    if (from === 'Transfer') fail('Transfer is built in and can\'t be merged away.');
+    const c = this.findCat(from) || fail('Couldn\'t find ' + from + '.');
+    if (to !== 'Transfer' && !this.findCat(to)) fail('Couldn\'t find ' + to + '.');
+    const { puts, removes } = this.renameEverywhere(from, to);
+    const n = puts.filter((p) => p.value.kind === 'tx').length;
+    const goal = this.store.all('goal').find((g) => g.name === from);
+    await this.store.batch(puts, [...removes, c.id, ...(goal ? [goal.id] : [])]);
+    return n;
+  }
+
+  async renameGroup(oldName, newName) {
+    newName = clean(newName);
+    if (!newName) fail('A group needs a name.');
+    const puts = [];
+    this.cats().forEach(({ id, ...v }) => { if (v.type === 'expense' && clean(v.group) === oldName) puts.push({ id, value: { ...v, group: newName } }); });
+    await this.store.batch(puts);
+    return puts.length;
+  }
+
+  // ------------------------------------------------------------ goals
+  async saveGoal(orig, g) {
+    const name = clean(g.name);
+    if (!name) fail('A goal needs a name.');
+    if (orig && orig !== name) await this.renameCategory(orig, name);
+    const puts = [];
+    if (!orig) puts.push(this.addCat(name, 'savings', ''));
+    const existing = this.store.all('goal').find((x) => x.name === name);
+    const value = { kind: 'goal', name, target: Math.max(0, money(g.target)), monthly: Math.max(0, money(g.monthly)), due: g.due ? String(g.due).slice(0, 7) : '', start: money(g.start) };
+    puts.push({ id: existing ? existing.id : newId(), value });
+    await this.store.batch(puts);
+    return true;
+  }
+
+  async deleteGoal(name) {
+    const goal = this.store.all('goal').find((x) => x.name === name);
+    if (this.findCat(name)) await this.deleteCategory(name);
+    if (goal) await this.store.batch([], [goal.id]);
+    return true;
+  }
+
+  // ------------------------------------------------------------ accounts and settings
+  async saveSettings(patch) {
+    const cur = this.settings() || { kind: 'settings', accounts: [], budgetStart: ymOf(today()) };
+    const { id, ...v } = cur;
+    await this.store.batch([{ id: this.id('settings'), value: { ...v, kind: 'settings', ...patch } }]);
+    return true;
+  }
+
+  // ------------------------------------------------------------ statement import
+  // Statement rows are matched to bank-alert rows (Source "Alert") so a purchase
+  // is never counted twice: same amount, same direction, dates within 3 days,
+  // and the same account (or one side has no real account).
+  async importTransactions(payload) {
+    const accts = this.settings()?.accounts || [];
+    const rules = this.rules();
+    const acct = clean(payload.account);
+    const dirOf = (r) => {
+      if (r.notes === 'Money in' || r.notes === 'Refund') return 'in';
+      if (r.cat && this.typeOf(clean(r.cat)) === 'income') return 'in';
+      return Number(r.amount) < 0 ? 'in' : 'out';
+    };
+    const seen = {}, alerts = [];
+    this.txs().forEach((r) => {
+      // bank alerts, and things typed in by hand, can be the same purchase as a statement row
+      const handTyped = r.source === 'Manual';
+      if (String(r.source).indexOf('Alert') === 0 || handTyped) { alerts.push({ r, day: dayNum(r.date), amt: amtKey(r.amount), dir: dirOf(r), acct: clean(r.account), used: false }); return; }
+      if (!r.bank) return;
+      const k = [r.date, clean(r.bank).toUpperCase(), amtKey(r.amount), clean(r.account)].join('|');
+      seen[k] = (seen[k] || 0) + 1;
+    });
+    const puts = [];
+    let dupes = 0, uncat = 0, added = 0;
+    (payload.rows || []).forEach((row) => {
+      const amt = Number(row.amount);
+      if (!amt || !/^\d{4}-\d{2}-\d{2}$/.test(String(row.date))) return;
+      const bank = clean(row.desc);
+      const key = [row.date, bank.toUpperCase(), amtKey(amt), acct].join('|');
+      if (seen[key]) { seen[key]--; dupes++; return; }
+      const moneyIn = amt < 0;
+      const d0 = dayNum(row.date);
+      let hit = null, best = Infinity;
+      alerts.forEach((a) => {
+        if (a.used || a.amt !== amtKey(amt) || a.dir !== (moneyIn ? 'in' : 'out')) return;
+        const dd = Math.abs(a.day - d0);
+        if (dd > 3 || !sameAccount(a.acct, acct, accts)) return;
+        const score = dd + (a.acct === acct ? 0 : 0.5);
+        if (score < best) { best = score; hit = a; }
+      });
+      if (hit) {
+        hit.used = true; dupes++;
+        if (hit.r.source === 'Manual') {
+          // keep what the person typed; just remember the bank's wording
+          const { id, ...v } = hit.r;
+          puts.push({ id, value: { ...v, bank } });
+          return;
+        }
+        const rule = matchRule(bank, rules);
+        const card = !rule && isCardPayment(bank);
+        const { id, ...v } = hit.r;
+        v.desc = (rule && rule.rename) || cleanName(bank);
+        v.source = 'Alert ✓'; v.bank = bank;
+        if (!clean(v.cat) && (card || rule)) {
+          v.cat = rule ? rule.cat : 'Transfer';
+          const t = this.typeOf(v.cat) || 'expense';
+          v.amount = signedAmount(Number(hit.amt), t, hit.dir === 'in');
+          if (card) v.notes = 'Card payment';
+          else if (hit.dir === 'in') v.notes = t === 'income' || t === 'transfer' ? 'Money in' : 'Refund';
+        }
+        puts.push({ id, value: v });
+        return;
+      }
+      const rule = matchRule(bank, rules);
+      const card = !rule && isCardPayment(bank);
+      let cat = '', notes = '', value = Math.abs(amt);
+      if (rule) {
+        cat = rule.cat;
+        const t = this.typeOf(cat) || 'expense';
+        value = signedAmount(Math.abs(amt), t, moneyIn);
+        if (moneyIn && t !== 'income' && t !== 'transfer') notes = 'Refund';
+      } else if (card) { cat = 'Transfer'; notes = 'Card payment'; }
+      else { uncat++; if (moneyIn) notes = 'Money in'; }
+      puts.push({ id: newId(), value: { kind: 'tx', date: row.date, cat, desc: (rule && rule.rename) || cleanName(bank), amount: money(value), account: acct, notes, source: 'Import', bank, at: Date.now() } });
+      added++;
+    });
+    await this.store.batch(puts);
+    return { added, dupes, uncat };
+  }
+
+  /** Same calling style the screens used with the Sheet: call(name, args). */
+  call(fn, args) {
+    const ops = ['getAll', 'applyChanges', 'restoreFromTrash', 'purgeTrash', 'saveBudgetApp', 'setDefaultBudgets', 'saveGoal', 'deleteGoal',
+      'addCategory', 'deleteCategory', 'renameCategory', 'setCategoryGroup', 'mergeCategory', 'renameGroup', 'deleteRule', 'reapplyRulesApp',
+      'importTransactions', 'saveSettings'];
+    if (!ops.includes(fn)) return Promise.reject(new Error('Unknown action ' + fn));
+    try { return Promise.resolve(this[fn](...(args || []))); } catch (e) { return Promise.reject(e); }
+  }
+}

@@ -62,9 +62,12 @@ await page.getByText('Save your recovery key').waitFor({ timeout: 15000 });
 const recoveryKey = (await page.locator('#rkey').innerText()).trim();
 await page.fill('#last4', recoveryKey.slice(-4));
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
-await page.fill('#qa', '12.5'); await page.fill('#qs', 'Groceries test');
-await page.getByRole('button', { name: 'Add test transaction' }).click();
-await page.getByText('Saved and encrypted').waitFor({ timeout: 10000 });
+await page.locator('#nav').getByRole('button', { name: 'Add', exact: true }).click({ timeout: 15000 });
+await page.fill('#e-amt', '12.5'); await page.fill('#e-desc', 'Groceries test'); await page.selectOption('#e-cat', 'Groceries');
+await page.locator('[data-a=esave]').click();
+await page.getByText('Groceries test').first().waitFor();
+await page.waitForFunction(() => !/Saving|Updating/.test(document.querySelector('#mlabel small')?.textContent || ''), null, { timeout: 15000 });
+await page.waitForTimeout(1500);
 
 // reload: unlock with the unlock password (Google session kept)
 await page.reload();
@@ -74,16 +77,18 @@ await page.getByRole('button', { name: 'Unlock' }).click();
 await page.getByRole('alert').waitFor({ timeout: 15000 });
 await page.fill('#password', UNLOCK);
 await page.getByRole('button', { name: 'Unlock' }).click();
-await page.getByText('Groceries test').waitFor({ timeout: 15000 });
+await page.getByText('Groceries test').first().waitFor({ timeout: 15000 });
 
 // forgot the unlock password: recovery key sets a new one, no email needed
-await page.getByRole('button', { name: 'Menu' }).click();
+await page.getByRole('button', { name: 'Menu and months' }).first().click();
+await page.locator('#layer [data-a=acct]').click();
 await page.getByRole('button', { name: 'Lock now' }).click();
+await page.getByRole('heading', { name: 'Unlock' }).waitFor();
 await page.getByRole('button', { name: 'Forgot password?' }).click();
 await page.fill('#rk', recoveryKey);
 await page.fill('#password', 'a brand new unlock sentence'); await page.fill('#password2', 'a brand new unlock sentence');
 await page.getByRole('button', { name: 'Unlock and save new password' }).click();
-await page.getByText('Groceries test').waitFor({ timeout: 15000 });
+await page.getByText('Groceries test').first().waitFor({ timeout: 15000 });
 
 // a second device signing in with "Google" again goes to Unlock, not set-up
 const p2 = await (await browser.newContext()).newPage();
@@ -91,7 +96,7 @@ await oneTimeLogin(p2);
 await p2.getByRole('heading', { name: 'Unlock' }).waitFor({ timeout: 15000 });
 await p2.fill('#password', 'a brand new unlock sentence');
 await p2.getByRole('button', { name: 'Unlock' }).click();
-await p2.getByText('Groceries test').waitFor({ timeout: 15000 });
+await p2.getByText('Groceries test').first().waitFor({ timeout: 15000 });
 
 // still Google-only: no password login was added along the way
 const { data: after } = await admin.auth.admin.getUserById(created.user.id);
