@@ -5,7 +5,7 @@ body.authmode{padding-bottom:0}
 .auth h1{font-family:var(--f-display);font-weight:600;letter-spacing:-.03em;font-size:1.6rem;margin:0;line-height:1.2}
 .auth p{margin:0;color:var(--muted);font-size:.92rem}
 .auth .brand{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--fg)}
-.auth .brand i{width:30px;height:30px;border-radius:9px;background:var(--fg);color:var(--bg);display:grid;place-items:center;font-style:normal;font-family:var(--f-num)}
+.auth .brand i{width:30px;height:30px;border-radius:9px;background:#8B7E72;color:#F6F1EA;display:grid;place-items:center;font-style:normal;font-family:var(--f-num)}
 .field{display:flex;flex-direction:column;gap:5px}
 .field label{font-size:.8rem;font-weight:600;color:var(--fg)}
 .field input,.field textarea{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:12px 13px;font-size:16px;width:100%}
