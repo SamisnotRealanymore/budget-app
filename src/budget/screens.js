@@ -3,12 +3,13 @@
 // `call()` now goes to the on-device backend (backend.js) instead of the Sheet.
 /* eslint-disable */
 import { readBudgetSheet } from './sheetImport.js';
+import { localDay, localStamp } from './dates.js';
 export function mountBudget(ctx){
 /* ================= data (filled from the sheet by getAll) ================= */
 let PREFS={},BUDGET_START="",TODAY="",ACCOUNTS=[],WINDOW=[],GROUPS=[],cats=[],txns=[],budgets={},defaults={},rules=[],goals=[],idN=1,trash=[],SLOTS={};
 const GPAL=["var(--c1)","var(--c2)","var(--c4)","var(--c5)","var(--c3)","var(--c6)"];
 function ingest(d){
-  TODAY=d.today;ACCOUNTS=d.accounts||[];BUDGET_START=d.budgetStart||"";if(d.prefs&&d.prefs.theme&&JSON.stringify(d.prefs)!==JSON.stringify(PREFS)){PREFS=d.prefs;ctx.applyPrefs(d.prefs)}WINDOW=d.window||[];defaults=d.defaults||{};budgets=d.budgets||{};rules=d.rules||[];
+  TODAY=d.today;ACCOUNTS=d.accounts||[];BUDGET_START=d.budgetStart||"";if(d.prefs&&d.prefs.theme&&JSON.stringify(d.prefs)!==JSON.stringify(PREFS)){PREFS=ctx.applyPrefs(d.prefs)}setFormat(ctx.prefs());WINDOW=d.window||[];defaults=d.defaults||{};budgets=d.budgets||{};rules=d.rules||[];
   const isSide=c=>c.kind==="expense"&&/tuition/i.test(c.name);   /* tuition: recorded, but kept out of spending */
   const eg=[];d.cats.forEach(c=>{if(c.kind==="expense"&&!isSide(c)&&!eg.includes(c.group))eg.push(c.group)});
   GROUPS=eg.map((g,i)=>({g,k:"expense",color:GPAL[i%GPAL.length]})).concat([{g:"Tuition",k:"side"},{g:"Savings goals",k:"savings"},{g:"Income",k:"income"},{g:"Transfers",k:"transfer"}]);
@@ -35,21 +36,25 @@ const HIDE_ICON='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" str
 /* ================= helpers ================= */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const money=(n,dec=true)=>{const neg=n<0;const s=Math.abs(n).toLocaleString("en-CA",{minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0});return (neg?"−":"")+"$"+s};
+let LOC="en-CA",CUR="CAD";const NF={};
+const money=(n,dec=true)=>{const neg=n<0;const k=LOC+CUR+dec;const f=NF[k]||(NF[k]=new Intl.NumberFormat(LOC,{style:"currency",currency:CUR,currencyDisplay:"narrowSymbol",minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0}));return (neg?"−":"")+f.format(Math.abs(n))};
+function setFormat(p){if(!p)return;LOC=p.locale||"en-CA";CUR=p.currency||"CAD"}
 const kfmt=v=>{const a=Math.abs(v);return (v<0?"−":"")+"$"+(a>=1000?(a/1000).toFixed(a>=10000?0:1).replace(/\.0$/,"")+"k":Math.round(a))};
 const pct=v=>Math.round(v)+"%";
 const catBy=n=>cats.find(c=>c.name===n);
 const kindOfCat=n=>{const c=catBy(n);return c?G(c.group).k:""};
 const kindOfTx=t=>t.cat?kindOfCat(t.cat):"";
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const mName=(ym,short)=>{const [y,m]=ym.split("-").map(Number);return short?MON[m-1]:new Date(y,m-1,1).toLocaleDateString("en-CA",{month:"long",year:"numeric"})};
+const mName=(ym,short)=>{const [y,m]=ym.split("-").map(Number);return short?MON[m-1]:new Date(y,m-1,1).toLocaleDateString(LOC,{month:"long",year:"numeric"})};
 const mShort=ym=>MON[+ym.slice(5,7)-1]+" "+ym.slice(0,4);
 const shiftMonth=(ym,d)=>{let [y,m]=ym.split("-").map(Number);m+=d;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+"-"+String(m).padStart(2,"0")};
 const monthsBack=(ym,n)=>Array.from({length:n},(_,i)=>shiftMonth(ym,i-n+1));
 const monthDiff=(a,b)=>{const [y1,m1]=a.split("-").map(Number),[y2,m2]=b.split("-").map(Number);return (y2-y1)*12+(m2-m1)};
-const dName=d=>{const [y,m,dd]=d.split("-").map(Number);return new Date(y,m-1,dd).toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric"})};
+const dName=d=>{const [y,m,dd]=d.split("-").map(Number);return new Date(y,m-1,dd).toLocaleDateString(LOC,{weekday:"short",month:"short",day:"numeric"})};
 const dayNum=s=>Math.round(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5);
 const curYm=()=>TODAY.slice(0,7);
+/* the app can stay open past midnight: keep "today" on the device's own clock */
+function freshDay(){const t=localDay();if(t===TODAY)return false;TODAY=t;return true}
 const shown=t=>t.desc||t.bank||"(no description)";
 const budgetFor=(ym,c)=>{const b=budgets[ym];if(b&&c in b)return b[c];if(WINDOW.length&&ym<WINDOW[0])return 0;return defaults[c]??0};  /* past months: only budgets you actually set */
 const expCats=()=>cats.filter(c=>G(c.group).k==="expense");
@@ -187,7 +192,7 @@ function commit(changes,msg,learn,noUndo){
     else if(!c.before)txns.push(c.after);
     else txns=txns.filter(t=>t.id!==c.before.id);
   });
-  const nowIso=new Date().toISOString().slice(0,16);
+  const nowIso=localStamp();
   changes.forEach(c=>{if(c.before&&!c.after){c.tid=c.tid||("t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7));trash.unshift({...payload(c.before),tid:c.tid,at:nowIso})}});
   const list=changes.map(c=>({ref:c.before?refOf(c.before):null,tx:c.after?payload(c.after):null,tid:c.tid||null}));
   if(learn)rules.push({row:0,kw:learn.kw,cat:learn.cat,rename:learn.rename||""});
@@ -512,7 +517,7 @@ function paceBar(spent,budget,expect){if(!(budget>0))return "";const p=Math.min(
 function catLine(c,st){const day=st.isCurrent?+TODAY.slice(8):st.dim;const flex=!isFixedCat(c.name);const exp=st.isCurrent&&flex&&c.budget>0?c.budget*day/st.dim:null;const left=c.budget-c.spent;
   let note;if(c.budget<=0)note=`${c.count} purchase${c.count===1?"":"s"} · ${pct(st.spent?c.spent/st.spent*100:0)} of spending`;else if(left<0)note=`<span class="over">${money(-left,false)} over</span>`;
   else if(st.isCurrent&&st.daysLeft>0&&flex)note=`${money(left,false)} left · about ${money(left/st.daysLeft,false)}/day`;else note=`${money(left,false)} left`;
-  return `<button class="cl" data-a="catdetail" data-c="${esc(c.name)}"><span class="cl-n"><i class="dot" style="background:${c.color}"></i>${esc(c.name)}</span><span class="cl-v num">${money(c.spent,false)}${c.budget>0?` <span class="sub">/ ${money(c.budget,false)}</span>`:""}</span>${c.budget>0?paceBar(c.spent,c.budget,exp):`<div class="pbar share"><i style="width:${st.spent?Math.min(100,c.spent/st.spent*100):0}%;background:${c.color}"></i></div>`}<span class="cl-s">${note}</span></button>`}
+  return `<button class="cl" data-a="catdetail" data-c="${esc(c.name)}"><span class="cl-n">${tile(c.name,c.color)}${esc(c.name)}</span><span class="cl-v num">${money(c.spent,false)}${c.budget>0?` <span class="sub">/ ${money(c.budget,false)}</span>`:""}</span>${c.budget>0?paceBar(c.spent,c.budget,exp):`<div class="pbar share"><i style="width:${st.spent?Math.min(100,c.spent/st.spent*100):0}%;background:${c.color}"></i></div>`}<span class="cl-s">${note}</span></button>`}
 function storyMonth(seg){
   const st=stats(S.month),cur=st.isCurrent,day=cur?+TODAY.slice(8):st.dim;const B=st.budget,left=B-st.spent;
   const flexSpent=Object.values(st.cats).filter(c=>!isFixedCat(c.name)).reduce((s,c)=>s+c.spent,0),fixedSpent=st.spent-flexSpent;
@@ -693,12 +698,14 @@ function actRows(){
   list.sort((a,b)=>s==="date_desc"?(b.date.localeCompare(a.date)||b.id-a.id):s==="date_asc"?(a.date.localeCompare(b.date)||a.id-b.id):s==="amt_desc"?Math.abs(b.amount)-Math.abs(a.amount):Math.abs(a.amount)-Math.abs(b.amount));
   return list;
 }
+/* a soft coloured tile with the category's first letter */
+const tile=(name,color)=>`<i class="tile" style="--cc:${color}" aria-hidden="true">${esc((String(name||"?").match(/[\p{L}\p{N}]/u)||["?"])[0].toUpperCase())}</i>`;
 function txRowHTML(t,quick){
   const c=catBy(t.cat);const picked=S.sel.has(t.id);
   const pill=c?`<i class="dot" style="background:${c.color}"></i><span>${esc(c.name)}</span>`:t.cat?`<i class="dot" style="background:var(--c9)"></i><span>${esc(t.cat)}?</span>`:"<span>Pick category</span>";
   const hint=quick&&!t.cat&&!S.selecting?transferHint(t):"";
   return `<div class="tx ${picked?"picked":""}" data-a="row" data-id="${t.id}" tabindex="0">
-    <div>${S.selecting&&quick?`<span class="check" aria-hidden="true">✓</span>`:`<i class="dot" style="background:${c?c.color:t.cat?"var(--c9)":"var(--warn)"}"></i>`}</div>
+    <div>${S.selecting&&quick?`<span class="check" aria-hidden="true">✓</span>`:tile(c?c.name:t.cat||"?",c?c.color:t.cat?"var(--c9)":"var(--warn)")}</div>
     <div class="main"><span class="desc">${esc(shown(t))}</span><span class="meta">${dName(t.date)} · ${esc(t.account||"no account")}${t.bank&&t.bank!==t.desc&&!genericBank(t.bank)?` · ${esc(t.bank)}`:""}${t.notes&&t.notes!=="Money in"?` · ${esc(t.notes)}`:""}</span></div>
     <div class="right">${amtHTML(t)}<button class="pill ${t.cat?"":"need"}" data-a="pick" data-id="${t.id}">${pill}</button></div>
     ${hint?`<div class="hintline">${esc(hint)}</div>`:!t.cat&&t.notes==="Money in"&&quick?`<div class="moneyin">Money in: income, a refund, or a transfer from your own account?</div>`:""}
@@ -1077,6 +1084,8 @@ function addCatLocal(name,kind,group,budget){
 }
 
 /* ================= trash page ================= */
+function saveFile(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+
 /* ================= bring over the Google Sheet ================= */
 let SHEET=null;
 function openSheetImport(){SHEET=null;draft=null;drawSheetImport()}
@@ -1107,15 +1116,24 @@ function renderSettings(){
   h+=`<section class="setsec"><h3>Accounts</h3><p class="sub">The bank accounts and cards you pick from when adding a transaction or importing a statement. Renaming one updates its transactions.</p><div class="card setcard">
     ${ACCOUNTS.map((a,i)=>`<div class="setrow"><input class="in" id="acct-${i}" data-a="acctren" data-old="${esc(a)}" value="${esc(a)}" aria-label="Account name"><button class="minibtn" data-a="acctdel" data-v="${esc(a)}">Remove</button></div>`).join("")||`<p class="sub">No accounts yet.</p>`}
     <form class="setrow" data-a="acctadd"><input class="in" id="acct-new" placeholder="New account, e.g. Visa" autocomplete="off" aria-label="New account name"><button class="btn sm" type="submit">Add</button></form></div></section>`;
+  const opt=(list,cur)=>list.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(cur)?"selected":""}>${esc(l)}</option>`).join("");
+  h+=`<section class="setsec"><h3>Money &amp; dates</h3><div class="card setcard">
+    <div class="setrow"><label for="set-cur">Currency</label><select class="in" id="set-cur" data-a="pset" data-k="currency">${opt(ctx.CURRENCIES.map(([c,n])=>[c,c+" · "+n]),p.currency)}</select></div>
+    <div class="setrow"><label for="set-loc">Date &amp; number format</label><select class="in" id="set-loc" data-a="pset" data-k="locale">${opt(ctx.LOCALES,p.locale)}</select></div>
+    <div class="setrow"><label for="set-acct">New transactions use<small>The account picked when you add something.</small></label><select class="in" id="set-acct" data-a="pset" data-k="defAcct"><option value="">${esc(ACCOUNTS[0]||"First account")}</option>${opt(ACCOUNTS.slice(1).map(a=>[a,a]),p.defAcct)}</select></div></div></section>`;
   h+=`<section class="setsec"><h3>Budget</h3><div class="card setcard">
     <div class="setrow"><label for="set-start">Budgets start in<small>Months before this only count budgets you set for them.</small></label><input class="in" id="set-start" type="month" value="${esc(BUDGET_START)}"></div>
     <button class="setlink" data-a="manage">Categories &amp; rules<span>›</span></button></div></section>`;
   h+=`<section class="setsec"><h3>Your data</h3><div class="card setcard">
     <button class="setlink" data-a="sheetimp">Import from Google Sheet<span>›</span></button>
-    <button class="setlink" data-a="import">Import a bank statement (CSV)<span>›</span></button></div></section>`;
-  h+=`<section class="setsec"><h3>Account &amp; security</h3><div class="card setcard">
+    <button class="setlink" data-a="import">Import a bank statement (CSV)<span>›</span></button>
+    <button class="setlink" data-a="expcsv">Download transactions (CSV)<span>›</span></button>
+    <button class="setlink" data-a="expjson">Download a full backup<span>›</span></button></div>
+    <p class="sub">Downloads are not encrypted: keep them somewhere private.</p></section>`;
+  h+=`<section class="setsec"><h3>Security</h3><div class="card setcard">
+    <div class="setrow"><label for="set-lock">Lock automatically after<small>Of not using the app. It also locks a few minutes after you switch away.</small></label><select class="in" id="set-lock" data-a="pset" data-k="lockMin">${opt(ctx.LOCK_TIMES,p.lockMin)}</select></div>
     <button class="setlink" data-a="acct">Face ID, password, recovery key, sign out<span>›</span></button></div></section>`;
-  h+=`<section class="setsec"><h3>About</h3><div class="card setcard"><a class="setlink" href="/privacy.html">Privacy<span>›</span></a><a class="setlink" href="https://github.com/SamisnotRealanymore/budget-app" target="_blank" rel="noopener noreferrer">The app's open code<span>›</span></a></div></section>`;
+  h+=`<section class="setsec"><h3>About</h3><div class="card setcard"><div class="setrow"><span>Signed in as</span><span class="sub">${esc(ctx.email())}</span></div><div class="setrow"><span>Version</span><span class="sub">${esc(ctx.version)}</span></div><a class="setlink" href="/privacy.html">Privacy<span>›</span></a><a class="setlink" href="https://github.com/SamisnotRealanymore/budget-app" target="_blank" rel="noopener noreferrer">The app's open code<span>›</span></a></div></section>`;
   return h;
 }
 
@@ -1204,7 +1222,7 @@ function bindImport(){const f=$("#ifile");f&&f.addEventListener("change",e=>{con
 let draft=null;
 function openEdit(id,focusCat){
   const t=id?txns.find(x=>x.id===id):null;if(id&&!t)return;
-  draft=t?{...t,orig:t,refund:t.amount<0&&kindOfTx(t)==="expense",abs:Math.abs(t.amount)}:{id:null,date:TODAY,cat:"",desc:"",abs:"",account:ACCOUNTS[0]||"",bank:"",notes:"",source:"Manual",refund:false};
+  draft=t?{...t,orig:t,refund:t.amount<0&&kindOfTx(t)==="expense",abs:Math.abs(t.amount)}:{id:null,date:(freshDay(),TODAY),cat:"",desc:"",abs:"",account:(ACCOUNTS.includes(ctx.prefs().defAcct)?ctx.prefs().defAcct:ACCOUNTS[0])||"",bank:"",notes:"",source:"Manual",refund:false};
   draft._rule=false;drawEdit(focusCat);
   if(!t)setTimeout(()=>$("#e-amt")?.focus(),60);
 }
@@ -1297,6 +1315,10 @@ document.addEventListener("click",e=>{
   switch(a){
     case "acct":closeLayer();closeSideOverlay();ctx.openAccount();break;
     case "sheetimp":closeSideOverlay();openSheetImport();break;
+    case "expcsv":{const q=v=>{v=String(v??"");return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+      const rows=[["Date","Category","Description","Amount","Account","Notes","Source","Bank description"]].concat(txns.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,t.cat,t.desc,t.amount,t.account,t.notes,t.source,t.bank]));
+      saveFile(`budget-transactions-${TODAY}.csv`,rows.map(r=>r.map(q).join(",")).join("\n"),"text/csv");toast(`Downloaded ${txns.length.toLocaleString()} transactions`);break}
+    case "expjson":{const all=ctx.exportAll();saveFile(`budget-backup-${TODAY}.json`,JSON.stringify({app:"budget",version:1,exported:new Date().toISOString(),records:all},null,1),"application/json");toast("Backup downloaded");break}
     case "sheetgo":{if(!SHEET)return;if(!armOnce(el,"Tap again to replace"))return;const plan=SHEET;SHEET=null;closeLayer();toast(`Importing ${plan.tx.length.toLocaleString()} transactions…`);
       enqueue("replaceWithSheet",[plan],()=>{S.tab="overview";S.month=curYm();toast(`Done. Your sheet is in, encrypted.`);scheduleSync(50)});break}
     case "pmode":case "ptheme":{const p=Object.assign({},ctx.prefs(),a==="pmode"?{mode:el.dataset.v}:{theme:el.dataset.v});PREFS=ctx.applyPrefs(p);enqueue("saveSettings",[{prefs:PREFS}]);refresh();break}
@@ -1410,6 +1432,7 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;const a=el.dataset.a;
+  if(a==="pset"){const k=el.dataset.k;const v=k==="lockMin"?Number(el.value):el.value;PREFS=ctx.applyPrefs(Object.assign({},ctx.prefs(),{[k]:v}));setFormat(PREFS);for(const x in NF)delete NF[x];if(k==="lockMin")ctx.rearmLock();enqueue("saveSettings",[{prefs:PREFS}]);refresh();toast("Saved");return}
   if(a==="acctren"){const old=el.dataset.old,v=el.value.trim();if(!v||v===old){el.value=old;return}if(ACCOUNTS.includes(v)){toast(`${v} is already there`);el.value=old;return}ACCOUNTS=ACCOUNTS.map(x=>x===old?v:x);enqueue("renameAccount",[old,v],()=>scheduleSync(200));refresh();toast(`Renamed to ${v}`);return}
   if(el.id==="set-start"){if(!/^\d{4}-\d{2}$/.test(el.value)){el.value=BUDGET_START;return}BUDGET_START=el.value;enqueue("saveSettings",[{budgetStart:el.value}],()=>scheduleSync(200));toast("Saved");return}
   if(el.id==="e-cat"&&draft){readDraft();draft.cat=el.value;drawEdit();return}
@@ -1506,7 +1529,8 @@ document.addEventListener("keydown",e=>{
   hot.addEventListener("mouseenter",open);hot.addEventListener("mouseleave",close);side.addEventListener("mouseenter",()=>{if(document.body.classList.contains("peek"))clearTimeout(t)});side.addEventListener("mouseleave",close);
 })();
 let rsz=null,lastW=document.documentElement.clientWidth;window.addEventListener("resize",()=>{clearTimeout(rsz);rsz=setTimeout(()=>{const w=document.documentElement.clientWidth;if(!isDesk())closeSideOverlay();if(Math.abs(w-lastW)>40&&S.loaded&&!busyUI()){lastW=w;refresh()}},250)});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.loaded)scheduleSync(100)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.loaded){if(freshDay())refresh();scheduleSync(100)}});
+setInterval(()=>{if(S.loaded&&!document.hidden&&freshDay())refresh()},60000);
 window.addEventListener("beforeunload",e=>{if(Q.length||busy){e.preventDefault();e.returnValue=""}});
 
 /* ================= start: show the last copy instantly, then load fresh ================= */

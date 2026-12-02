@@ -58,7 +58,7 @@ describe('replacing the app data', () => {
   it('swaps everything for the sheet, keeping the theme', async () => {
     const b = new Backend(new MemStore());
     await b.ensureSetup();
-    await b.saveSettings({ prefs: { theme: 'taupe', mode: 'auto' } });
+    await b.saveSettings({ prefs: { theme: 'forest', mode: 'auto' } });
     await b.applyChanges([{ ref: null, tx: { date: '2026-12-01', cat: 'Groceries', desc: 'Test', amount: 1, account: '' } }]);
     await b.replaceWithSheet(readBudgetSheet(file));
     const d = b.getAll();
@@ -70,7 +70,7 @@ describe('replacing the app data', () => {
     expect(d.rules).toHaveLength(3);
     expect(d.goals.find((g) => g.name === 'Trip & fun').due).toBe('2026-08');
     expect(d.trash[0][0]).toBe('tabc123');
-    expect(d.prefs).toEqual({ theme: 'taupe', mode: 'auto' });
+    expect(d.prefs).toMatchObject({ theme: 'forest', mode: 'auto' });
     expect(d.accounts).toEqual(['Chequing', 'Amex', 'Savings']);
     expect(d.window[0]).toBe('2026-01');
   });

@@ -1,7 +1,7 @@
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
+import '@fontsource-variable/plus-jakarta-sans';
 import './styles/app.css';
 import './styles/auth.css';
+import './styles/stone.css';
 import './styles/themes.css';
 import * as T from './theme.js';
 
@@ -187,6 +187,13 @@ async function openApp() {
     prefs: () => T.load(),
     applyPrefs: (p) => T.apply(p),
     THEMES: T.THEMES,
+    CURRENCIES: T.CURRENCIES,
+    LOCALES: T.LOCALES,
+    LOCK_TIMES: T.LOCK_TIMES,
+    version: __APP_VERSION__,
+    rearmLock: () => armAutoLock(),
+    exportAll: () => store.all(),
+    email: () => S.current()?.email || '',
     MODES: T.MODES,
     openAccount: () => { view.modal = 'acct'; view.error = ''; view.ok = ''; render(); },
   });
@@ -322,14 +329,15 @@ root.addEventListener('click', async (e) => {
 
 // ---------------------------------------------------------------------------
 // auto-lock: after 15 minutes without use, or 5 minutes in the background
-const IDLE_MS = 15 * 60 * 1000, HIDDEN_MS = 5 * 60 * 1000;
+// how long before it locks itself: chosen in Settings (15 minutes unless changed)
+const IDLE_MS = () => T.load().lockMin * 60 * 1000, HIDDEN_MS = () => Math.min(5, T.load().lockMin) * 60 * 1000;
 let idleTimer = null, hiddenAt = 0;
-function armAutoLock() { clearTimeout(idleTimer); if (S.current()) idleTimer = setTimeout(lockNow, IDLE_MS); }
+function armAutoLock() { clearTimeout(idleTimer); if (S.current()) idleTimer = setTimeout(lockNow, IDLE_MS()); }
 ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach((ev) => addEventListener(ev, () => { if (S.current()) armAutoLock(); }, { passive: true }));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
   else if (S.current()) {
-    if (hiddenAt && Date.now() - hiddenAt > HIDDEN_MS) lockNow();
+    if (hiddenAt && Date.now() - hiddenAt > HIDDEN_MS()) lockNow();
     else store?.sync();
   }
 });

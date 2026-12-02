@@ -13,9 +13,12 @@
 //   settings { accounts: [], budgetStart: 'YYYY-MM' }           (id derived)
 import { derivedId } from '../crypto.js';
 import { newId } from '../store.js';
+import { clean as cleanPrefs } from '../theme.js';
 
 const TYPES = ['expense', 'income', 'savings'];
-const today = () => new Date().toLocaleDateString('en-CA');
+import { localDay, localStamp } from './dates.js';
+export { localDay, localStamp };
+const today = () => localDay();
 const ymOf = (d) => String(d).slice(0, 7);
 const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const i = y * 12 + m - 1 + n; return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`; };
 const clean = (s) => String(s ?? '').trim();
@@ -143,7 +146,7 @@ export class Backend {
     const toTx = (t) => ({ kind: 'tx', date: String(t.date), cat: clean(t.cat), desc: String(t.desc || ''), amount: money(t.amount),
       account: clean(t.account), notes: String(t.notes || ''), source: String(t.source || 'Manual'), bank: String(t.bank || ''), at: Date.now() });
     const puts = [], removes = [];
-    const now = new Date().toISOString().slice(0, 16);
+    const now = localStamp();
     list.forEach((c) => {
       if (c.tx && !/^\d{4}-\d{2}-\d{2}$/.test(String(c.tx.date))) fail('A transaction needs a date.');
       if (c.ref) {
@@ -342,7 +345,7 @@ export class Backend {
     const allowed = {};
     if (Array.isArray(patch.accounts)) allowed.accounts = patch.accounts.map(clean).filter(Boolean).slice(0, 100);
     if (/^\d{4}-\d{2}$/.test(patch.budgetStart || '')) allowed.budgetStart = patch.budgetStart;
-    if (patch.prefs && typeof patch.prefs === 'object') allowed.prefs = { theme: String(patch.prefs.theme || 'classic').slice(0, 20), mode: String(patch.prefs.mode || 'auto').slice(0, 10) };
+    if (patch.prefs && typeof patch.prefs === 'object') allowed.prefs = cleanPrefs(patch.prefs);
     patch = allowed;
     const cur = this.settings() || { kind: 'settings', accounts: [], budgetStart: ymOf(today()) };
     const { id, ...v } = cur;

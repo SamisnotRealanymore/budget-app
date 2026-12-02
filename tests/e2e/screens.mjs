@@ -144,10 +144,10 @@ await page.getByText('Trip to Montreal').first().waitFor();
 await page.getByRole('button', { name: 'Menu and months' }).first().click();
 await page.locator('#layer [data-t=settings]').click();
 await page.getByRole('heading', { name: 'Settings' }).waitFor();
-await page.locator('[data-a=ptheme][data-v=taupe]').click();
+await page.locator('[data-a=ptheme][data-v=forest]').click();
 await page.locator('[data-a=pmode][data-v=dark]').click();
-assert.equal(await page.evaluate(() => document.documentElement.dataset.palette + '/' + document.documentElement.dataset.theme), 'taupe/dark');
-await shot('settings-taupe-dark');
+assert.equal(await page.evaluate(() => document.documentElement.dataset.palette + '/' + document.documentElement.dataset.theme), 'forest/dark');
+await shot('settings-forest-dark');
 await page.fill('#acct-new', 'Visa');
 await page.locator('form[data-a=acctadd] button').click();
 await page.locator('#acct-3').waitFor();
@@ -161,7 +161,7 @@ await page.getByRole('button', { name: 'Menu and months' }).first().click();
 await page.locator('#layer [data-t=settings]').click();
 await page.locator('[data-a=pmode][data-v=light]').click();
 await tab('Overview');
-await shot('overview-taupe-light');
+await shot('overview-forest-light');
 
 // 9. a second device sees the same budget, and the same theme
 const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 860 } });
@@ -171,7 +171,7 @@ await p2.goto(APP);
 await p2.fill('#email', email); await p2.fill('#password', PW);
 await p2.getByRole('button', { name: 'Sign in' }).click();
 await p2.locator('#main').getByText('Netflix.com').first().waitFor({ timeout: 20000 });
-await p2.waitForFunction(() => document.documentElement.dataset.palette === 'taupe', null, { timeout: 10000 });
+await p2.waitForFunction(() => document.documentElement.dataset.palette === 'forest', null, { timeout: 10000 });
 if (SHOTS) await p2.screenshot({ path: `${SHOTS}/s${String(++n).padStart(2, '0')}-desktop.png` });
 
 // 10. bring over a Google Sheet (.xlsx), replacing the test data

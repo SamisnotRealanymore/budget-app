@@ -1,32 +1,32 @@
 /* Layout: phone-first app. Sticky header (☰ month drawer · month · ⇪ import), one column, five tabs + Add pinned to the bottom.
    Look: cool paper, ink black, one cobalt accent; a serif only for the big numbers. */
 :root{
-  --bg:#F3F3F0;--surface:#FFFFFF;--surface-2:#EBEBE7;--fg:#141418;--muted:#6B6B73;--line:#E0E0DB;--grid:#ECECE8;
-  --accent:#2440C9;--accent-ink:#FFFFFF;--accent-soft:#E6E9FA;--income:#1F8A55;
-  --warn:#975700;--warn-soft:#F6E8D2;--danger:#C2341B;--danger-soft:#F8E0D9;
-  --hero-bg:#E9ECF8;--hero-fg:#141418;--hero-muted:#5C6070;--hero-track:#D3D9F1;--hero-accent:#2440C9;--hero-line:#DCE1F4;
-  --c1:#2440C9;--c2:#C8571E;--c3:#8B2F5C;--c4:#B38612;--c5:#2D7C8A;--c6:#6A55D0;--c7:#9E3535;--c8:#7A7262;--c9:#4B5567;--c10:#CF6F95;
-  --chart-muted:#C6C6CC;--chart-soft:#AFBAF2;
-  --shadow:0 18px 50px rgba(20,20,24,.16);
-  --f-display:"Geist Variable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-body:"Geist Variable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-num:"Geist Mono Variable",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --bg:#F4F1ED;--surface:#FFFFFF;--surface-2:#EEE8E1;--fg:#2A2522;--muted:#857B72;--line:#EAE3DB;--grid:#EFEAE4;
+  --accent:#7A6A5B;--accent-ink:#FFFFFF;--accent-soft:#EDE5DC;--income:#5E7A55;
+  --warn:#9A6512;--warn-soft:#F4E7D3;--danger:#B5543C;--danger-soft:#F6E1DA;
+  --hero-bg:#E9E2D9;--hero-fg:#2A2522;--hero-muted:#6E6357;--hero-track:#DCD2C6;--hero-accent:#7A6A5B;--hero-line:transparent;
+  --c1:#7A6A5B;--c2:#C07A4F;--c3:#8E5A6E;--c4:#B8933F;--c5:#5E8A86;--c6:#7D6FA8;--c7:#A8574B;--c8:#9C9182;--c9:#6B7380;--c10:#C98AA0;
+  --chart-muted:#D3CBC1;--chart-soft:#CDBFAF;
+  --shadow:0 18px 50px rgba(42,37,34,.14);
+  --f-display:"Manrope Variable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-body:"Manrope Variable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-num:"Manrope Variable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0E0E11;--surface:#17171B;--surface-2:#202026;--fg:#ECECEF;--muted:#9A9AA4;--line:#2A2A31;--grid:#222228;
-  --accent:#93A4FF;--accent-ink:#0B0C22;--accent-soft:#1F2450;--income:#4CC38A;
-  --warn:#E8B058;--warn-soft:#3A2A10;--danger:#FF8A70;--danger-soft:#3D1D16;
-  --hero-bg:#191B26;--hero-fg:#ECECEF;--hero-muted:#A0A3B5;--hero-track:#2D3146;--hero-accent:#93A4FF;--hero-line:#262A3A;
-  --c1:#93A4FF;--c2:#F08A55;--c3:#DA7DAA;--c4:#E3BE52;--c5:#63BFD0;--c6:#AC9CFF;--c7:#E07A7A;--c8:#B9B19F;--c9:#9AA6BB;--c10:#F2A2C2;
-  --chart-muted:#3C3C45;--chart-soft:#3B4590;
+  --bg:#161412;--surface:#211E1B;--surface-2:#2B2723;--fg:#EEE8E2;--muted:#A1968C;--line:#2E2A26;--grid:#262320;
+  --accent:#C9B8A6;--accent-ink:#1B1612;--accent-soft:#3A322A;--income:#9BBE8E;
+  --warn:#E2B467;--warn-soft:#3A2C14;--danger:#E58B73;--danger-soft:#3D221A;
+  --hero-bg:#2A2521;--hero-fg:#EEE8E2;--hero-muted:#A89C8F;--hero-track:#3A342E;--hero-accent:#C9B8A6;--hero-line:transparent;
+  --c1:#C9B8A6;--c2:#E09A6E;--c3:#C88AA0;--c4:#DDBB6A;--c5:#86BDB6;--c6:#A99BD6;--c7:#D98576;--c8:#BDB3A4;--c9:#9AA3B0;--c10:#E7AFC3;
+  --chart-muted:#3E3832;--chart-soft:#5C5147;
   --shadow:0 18px 50px rgba(0,0,0,.55);color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0E0E11;--surface:#17171B;--surface-2:#202026;--fg:#ECECEF;--muted:#9A9AA4;--line:#2A2A31;--grid:#222228;
-  --accent:#93A4FF;--accent-ink:#0B0C22;--accent-soft:#1F2450;--income:#4CC38A;
-  --warn:#E8B058;--warn-soft:#3A2A10;--danger:#FF8A70;--danger-soft:#3D1D16;
-  --hero-bg:#191B26;--hero-fg:#ECECEF;--hero-muted:#A0A3B5;--hero-track:#2D3146;--hero-accent:#93A4FF;--hero-line:#262A3A;
-  --c1:#93A4FF;--c2:#F08A55;--c3:#DA7DAA;--c4:#E3BE52;--c5:#63BFD0;--c6:#AC9CFF;--c7:#E07A7A;--c8:#B9B19F;--c9:#9AA6BB;--c10:#F2A2C2;
-  --chart-muted:#3C3C45;--chart-soft:#3B4590;
+  --bg:#161412;--surface:#211E1B;--surface-2:#2B2723;--fg:#EEE8E2;--muted:#A1968C;--line:#2E2A26;--grid:#262320;
+  --accent:#C9B8A6;--accent-ink:#1B1612;--accent-soft:#3A322A;--income:#9BBE8E;
+  --warn:#E2B467;--warn-soft:#3A2C14;--danger:#E58B73;--danger-soft:#3D221A;
+  --hero-bg:#2A2521;--hero-fg:#EEE8E2;--hero-muted:#A89C8F;--hero-track:#3A342E;--hero-accent:#C9B8A6;--hero-line:transparent;
+  --c1:#C9B8A6;--c2:#E09A6E;--c3:#C88AA0;--c4:#DDBB6A;--c5:#86BDB6;--c6:#A99BD6;--c7:#D98576;--c8:#BDB3A4;--c9:#9AA3B0;--c10:#E7AFC3;
+  --chart-muted:#3E3832;--chart-soft:#5C5147;
   --shadow:0 18px 50px rgba(0,0,0,.55);color-scheme:dark}
 
 *{box-sizing:border-box}

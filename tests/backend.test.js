@@ -201,9 +201,9 @@ describe('settings', () => {
   it('saves theme, accounts and budget start; renaming an account updates its transactions', async () => {
     const b = await fresh();
     await add(b, { date: '2026-12-01', cat: 'Groceries', desc: 'Food', amount: 10, account: 'Chequing' });
-    await b.saveSettings({ prefs: { theme: 'taupe', mode: 'dark' }, budgetStart: '2026-01', accounts: ['Chequing', ' Visa ', ''], junk: 1 });
+    await b.saveSettings({ prefs: { theme: 'forest', mode: 'dark' }, budgetStart: '2026-01', accounts: ['Chequing', ' Visa ', ''], junk: 1 });
     let d = b.getAll();
-    expect(d.prefs).toEqual({ theme: 'taupe', mode: 'dark' });
+    expect(d.prefs).toMatchObject({ theme: 'forest', mode: 'dark', currency: 'CAD', lockMin: 15 });
     expect(d.budgetStart).toBe('2026-01');
     expect(d.accounts).toEqual(['Chequing', 'Visa']);
     expect(b.settings().junk).toBeUndefined();
@@ -220,5 +220,17 @@ describe('call()', () => {
     const b = await fresh();
     await expect(b.call('constructor', [])).rejects.toThrow(/Unknown action/);
     expect((await b.call('getAll', [])).cats.length).toBeGreaterThan(5);
+  });
+});
+
+describe('dates use the device clock, not UTC', () => {
+  it('a late evening in Canada is still that day, even though UTC is already tomorrow', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const code = `import('./src/budget/dates.js').then(({ localDay, localStamp }) => {
+      const evening = new Date('2026-12-02T05:30:00Z');   // 11:30 PM on Dec 1 in Saskatchewan (UTC-6 all year)
+      console.log(JSON.stringify([localDay(evening), localStamp(evening), localDay(new Date(2026, 0, 5))]));
+    })`;
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, TZ: 'America/Regina' } }).toString();
+    expect(JSON.parse(out)).toEqual(['2026-12-01', '2026-12-01T23:30', '2026-01-05']);
   });
 });

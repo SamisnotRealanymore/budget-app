@@ -1,0 +1,67 @@
+/* The app's look: the layout and type of "Night sand" (Plus Jakarta Sans,
+ * soft borderless cards, coloured category tiles, a floating tab bar) with
+ * the warm stone colours of "Stone". Loaded after app.css; colours come from
+ * its tokens, so the other colour themes still work. */
+:root{--f-display:"Plus Jakarta Sans Variable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--f-body:var(--f-display);--f-num:var(--f-display);
+  --hero-grad:var(--hero-bg);--hero-on:var(--hero-fg);--hero-on-muted:var(--hero-muted);--hero-on-track:var(--hero-track);--hero-on-acc:var(--hero-accent)}
+
+body{font-size:15px;letter-spacing:-.005em}
+.num,.amt,.binput input{font-feature-settings:"tnum" 1;font-weight:700}
+h1,h2,h3,.mlabel b,.sheethead h2,.ov header h2,.yh,.side-top b,.pagehead h2{font-weight:800;letter-spacing:-.025em}
+
+/* hero: the dark taupe card */
+.hero,.kpi.main{background:var(--hero-grad);color:var(--hero-on);border:0;border-radius:28px}
+.hero .lbl,.hero .sub,.kpi.main .l,.kpi.main .s{color:var(--hero-on-muted)}
+.hero .pace{color:var(--hero-on)}
+.hero .meter{background:var(--hero-on-track);height:10px}
+.hero .meter i{background:var(--hero-on-acc)}
+.hero .big,.kpi.main .v{font-weight:800;letter-spacing:-.04em}
+.hero a,.hero .link,.hero button.link{color:var(--hero-on-acc)}
+
+/* surfaces */
+.card,.panel,.kpi,.stat{border:0!important;border-radius:22px}
+.stat .v,.kpi .v,.gbal{font-weight:800;letter-spacing:-.035em}
+.panel .clist{border-top-color:var(--grid)}
+.notebox{border-radius:18px}
+
+/* category tiles */
+.tile{width:36px;height:36px;border-radius:12px;flex:none;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:.9rem;
+  background:color-mix(in srgb,var(--cc) 18%,var(--surface));color:color-mix(in srgb,var(--cc) 80%,var(--fg))}
+.cl-n{gap:12px}
+.tx{border-top-color:var(--grid)}
+
+/* header and navigation */
+header.bar{border-bottom:0;background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.iconbtn{border:0;background:var(--surface);border-radius:14px}
+.todaybtn{border:0;border-radius:999px}
+.navbtn{border-radius:12px}
+body{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+nav.tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-bottom:0;border:0;border-radius:26px;background:var(--surface);box-shadow:0 10px 30px rgba(30,24,20,.14)}
+nav.tabs button{font-weight:600;padding:10px 0}
+nav.tabs button[aria-current="page"] svg{color:var(--fg)}
+nav.tabs button.addtab span.plus{width:42px;height:42px;margin-top:0;border-radius:16px}
+.toast{bottom:calc(100px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100% - 32px)}
+.toast span,.toast>div{white-space:normal}
+.bulkbar{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+.side{border-right:0;background:var(--bg)}
+.side-nav button,.side-find{border-radius:14px}
+.side-nav button[aria-current="page"]{background:var(--surface)}
+.side-nav button[aria-current="page"] svg{color:var(--fg)}
+.side-add{border-radius:16px;padding:12px}
+.drawer{border-radius:0 26px 26px 0}
+
+/* controls */
+.btn{border:0;background:var(--surface-2);border-radius:14px;padding:10px 16px}
+.btn.primary{background:var(--fg);color:var(--bg)}
+.btn.sm{padding:7px 13px}
+.in,select.in{border:0;background:var(--surface-2);border-radius:14px;padding:11px 14px}
+.chip,.pill,.qchip{border:0;background:var(--surface-2)}
+.qchip:hover,.qchip.on{background:var(--accent-soft);color:var(--fg)}
+.seg{border-radius:14px;padding:4px}
+.seg button{border-radius:11px}
+.seg.mini button{border-radius:8px}
+.meter{height:10px;background:var(--grid)}
+.sheet{border-radius:28px 28px 0 0}
+.toast,.bulkbar{border-radius:18px}
+.modal .panel,.auth .panel{border:0;border-radius:28px}
+@media (min-width:1000px){nav.tabs{display:none}}
