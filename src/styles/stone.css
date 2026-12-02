@@ -156,3 +156,4 @@ nav.tabs button.addtab span.plus{width:42px;height:42px;margin-top:0;border-radi
 .ur-h{display:flex;flex-direction:column;gap:2px}
 .ur-b{margin:0;font-size:.85rem;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
 .ur-a{display:flex;flex-wrap:wrap;gap:6px}
+.welcome{margin:0 0 16px}
