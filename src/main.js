@@ -200,8 +200,8 @@ async function openApp() {
     openAccount: () => { view.modal = 'acct'; view.error = ''; view.ok = ''; render(); },
     alerts: {
       status: () => A.status(),
-      newToken: () => A.newToken(),
-      disconnect: () => A.disconnect(),
+      newToken: () => A.getToken(backend),
+      disconnect: () => A.disconnect(backend),
       pull: () => A.pull(backend),
       script: () => import('./alerts/script.js'),
       config: publicConfig,

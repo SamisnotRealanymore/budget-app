@@ -9,6 +9,7 @@ const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').
 /** a fake Google: Gmail with some messages, and a drop-off that records what arrives */
 export function fakeGoogle(messages) {
   const drops = [], props = {}, triggers = [], logs = [], gmailCalls = [];
+  const checkins = []; let checkinCode = 204;
   const enc = (s) => b64url(Buffer.from(s, 'utf8')).replace(/=+$/, '');
   const sandbox = {
     Utilities: {
@@ -37,6 +38,7 @@ export function fakeGoogle(messages) {
       fetch(url, opts = {}) {
         const res = (code, body) => ({ getResponseCode: () => code, getContentText: () => (typeof body === 'string' ? body : JSON.stringify(body)) });
         if (url.endsWith('/rest/v1/rpc/drop_alert')) { drops.push({ url, opts, body: JSON.parse(opts.payload) }); return res(204, ''); }
+        if (url.endsWith('/rest/v1/rpc/alert_checkin')) { checkins.push(JSON.parse(opts.payload)); return res(checkinCode, checkinCode === 204 ? '' : { message: 'unknown token' }); }
         throw new Error('unexpected fetch ' + url);
       },
     },
@@ -49,7 +51,7 @@ export function fakeGoogle(messages) {
     PropertiesService: { getUserProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
     Logger: { log: (s) => logs.push(s) },
   };
-  return { sandbox, drops, triggers, logs, gmailCalls };
+  return { sandbox, drops, triggers, logs, gmailCalls, checkins, setCheckin: (c) => { checkinCode = c; } };
 }
 
 export const sandboxFor = (google) => vm.createContext({ ...google.sandbox, Uint8Array, Float64Array, Int32Array, Math, JSON, Date, Object, Array, String, Number, Error, encodeURIComponent });

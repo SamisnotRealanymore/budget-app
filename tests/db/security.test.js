@@ -217,6 +217,19 @@ run('database security', () => {
       expect((await as(A, (c) => c.query('delete from public.alert_inbox'))).rowCount).toBe(1);
     });
 
+    it('the script checks in with its token; the owner sees when, but cannot fake it', async () => {
+      await as(null, (c) => c.query('select public.alert_checkin($1, $2)', [TOKEN_A, 'Gmail said 500']));
+      let { rows } = await as(A, (c) => c.query('select last_seen, last_error from public.alert_tokens'));
+      expect(rows[0].last_seen).toBeTruthy();
+      expect(rows[0].last_error).toBe('Gmail said 500');
+      await as(null, (c) => c.query('select public.alert_checkin($1, $2)', [TOKEN_A, '']));
+      ({ rows } = await as(A, (c) => c.query('select last_error from public.alert_tokens')));
+      expect(rows[0].last_error).toBeNull();
+      await expect(as(null, (c) => c.query('select public.alert_checkin($1, $2)', ['nope'.repeat(10), '']))).rejects.toThrow(/unknown token/);
+      await expect(as(A, (c) => c.query("update public.alert_tokens set last_seen = now() + interval '1 day'"))).rejects.toThrow(/permission denied/);
+      expect((await as(B, (c) => c.query('select * from public.alert_tokens'))).rows).toHaveLength(0);
+    });
+
     it('stores only a hash of the token, and a new token replaces the old one', async () => {
       const { rows } = await db.query('select token_hash from public.alert_tokens where user_id = $1', [A]);
       expect(rows[0].token_hash).toBe(sha(TOKEN_A));

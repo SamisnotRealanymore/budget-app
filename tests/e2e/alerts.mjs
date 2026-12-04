@@ -116,7 +116,7 @@ await tab('Activity');
 await page.locator('[data-a=row]', { hasText: 'TIM HORTONS' }).first().waitFor();
 await shot('alerts-activity');
 
-// a script whose token was replaced is refused
+// making the script again keeps the same key, so the pasted script keeps working
 await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
 await page.locator('#layer [data-t=settings]').click();
 await page.locator('#main [data-a=alertsetup]').click();
@@ -124,7 +124,21 @@ await page.locator('[data-a=bankpick][data-k=amex]').click();
 await page.locator('[data-a=alertmake]').click();
 await page.locator('[data-a=copyscript]').waitFor();
 const d0 = g.drops[0];
-const r2 = await fetch(d0.url.replace(/^https?:\/\/[^/]+/, SERVER), { method: 'POST', headers: { 'content-type': 'application/json', apikey: d0.opts.headers.apikey, authorization: d0.opts.headers.Authorization }, body: d0.opts.payload });
+const post = (fn, body) => fetch(d0.url.replace(/^https?:\/\/[^/]+/, SERVER).replace('drop_alert', fn), { method: 'POST', headers: { 'content-type': 'application/json', apikey: d0.opts.headers.apikey, authorization: d0.opts.headers.Authorization }, body });
+const r1 = await post('drop_alert', d0.opts.payload);
+assert.equal(r1.ok, true, await r1.text());
+// the script checks in; Settings shows it
+assert.equal((await post('alert_checkin', JSON.stringify({ token: d0.body.token, error: 'Gmail said 500' }))).ok, true);
+await page.keyboard.press('Escape');
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
+await page.locator('#layer [data-t=settings]').click();
+await page.locator('#main .alerthealth', { hasText: 'Gmail said 500' }).waitFor();
+await shot('alerts-health');
+// turning it off makes the old script's key useless
+await page.locator('#main [data-a=alertoff]').click();
+await page.locator('#main [data-a=alertoff]').click();
+await page.locator('#main [data-a=alertsetup]').waitFor();
+const r2 = await post('drop_alert', d0.opts.payload);
 assert.equal(r2.ok, false);
 assert.match(await r2.text(), /unknown token/);
 

@@ -52,6 +52,25 @@ describe('the Gmail script', () => {
     expect(g.drops).toHaveLength(2);
   });
 
+  it('checks in after every run, and reports what went wrong', () => {
+    const g = fakeGoogle(msgs);
+    runScript(script, g, 'checkAlerts');
+    expect(g.checkins).toEqual([{ token: cfg.token, error: '' }]);
+    const bad = fakeGoogle(msgs);
+    bad.sandbox.Gmail.Users.Messages.list = () => { throw new Error('Gmail is down'); };
+    expect(() => runScript(script, bad, 'checkAlerts')).toThrow('Gmail is down');
+    expect(bad.checkins).toEqual([{ token: cfg.token, error: 'Gmail is down' }]);
+  });
+
+  it('switches itself off when its key was replaced', () => {
+    const g = fakeGoogle([]);
+    runScript(script, g, 'setup');
+    expect(g.triggers).toHaveLength(1);
+    g.setCheckin(400);
+    runScript(script, g, 'checkAlerts');
+    expect(g.triggers).toHaveLength(0);
+  });
+
   it('asks Google only for read-only mail access', () => {
     const m = JSON.parse(buildManifest('America/Edmonton'));
     expect(m.oauthScopes).toContain('https://www.googleapis.com/auth/gmail.readonly');

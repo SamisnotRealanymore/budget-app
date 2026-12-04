@@ -1,5 +1,5 @@
 /**
- * Budget app: bank alerts from your own Gmail.   (script version 2)
+ * Budget app: bank alerts from your own Gmail.   (script version 3)
  *
  * What this does, every 5 minutes:
  *  1. Looks (read-only) for new emails from your bank in YOUR Gmail.
@@ -33,9 +33,19 @@ function stop() {
 }
 
 function checkAlerts() {
+  try {
+    checkAlerts_();
+    checkin_('');
+  } catch (e) {
+    checkin_(String(e && e.message || e));
+    throw e;
+  }
+}
+
+function checkAlerts_() {
   var props = PropertiesService.getUserProperties();
   var sent = JSON.parse(props.getProperty('sent') || '{}');
-  var list = Gmail.Users.Messages.list('me', { q: CONFIG.search + ' newer_than:3d', maxResults: 50 });
+  var list = Gmail.Users.Messages.list('me', { q: CONFIG.search + ' newer_than:7d', maxResults: 50 });
   var ids = (list.messages || []).map(function (m) { return m.id; });
   var done = 0;
   for (var i = ids.length - 1; i >= 0; i--) {            // oldest first
@@ -54,8 +64,8 @@ function checkAlerts() {
     drop_(lock_(payload));
     done++;
   }
-  // forget ids older than 10 days (Gmail search only looks back 3)
-  var cutoff = Date.now() - 10 * 864e5;
+  // forget ids older than 14 days (Gmail search only looks back 7)
+  var cutoff = Date.now() - 14 * 864e5;
   Object.keys(sent).forEach(function (k) { if (sent[k] < cutoff) delete sent[k]; });
   props.setProperty('sent', JSON.stringify(sent));
   if (done) Logger.log('Sent ' + done + ' new alert(s) to your budget.');
@@ -113,6 +123,18 @@ function drop_(sealed) {
   var msg = r.getContentText();
   if (/unknown token/.test(msg)) { stop(); throw new Error('This script was replaced by a newer one in the budget app, so it has stopped. Paste the new script from the app to turn alerts back on.'); }
   throw new Error('The budget app said ' + code + ': ' + msg.slice(0, 300));
+}
+// Tell the budget app this script is alive (and the last error, if any), so
+// Settings can show when Gmail was last checked. Never stops the script.
+function checkin_(error) {
+  try {
+    var r = UrlFetchApp.fetch(CONFIG.server + '/rest/v1/rpc/alert_checkin', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { apikey: CONFIG.appKey, Authorization: 'Bearer ' + CONFIG.appKey },
+      payload: JSON.stringify({ token: CONFIG.token, error: String(error || '').slice(0, 300) }),
+    });
+    if (/unknown token/.test(r.getContentText())) stop();
+  } catch (e) { /* the app's server is unreachable: try again next run */ }
 }
 function utf8_(s) { return new Uint8Array(Utilities.newBlob(s).getBytes().map(function (b) { return b & 255; })); }
 function fromB64_(s) {
