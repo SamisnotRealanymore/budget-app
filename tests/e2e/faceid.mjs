@@ -45,6 +45,7 @@ await page.getByRole('button', { name: 'Unlock' }).click();
 const rk = (await page.locator('#rkey').innerText({ timeout: 15000 })).trim();
 await page.fill('#last4', rk.slice(-4));
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
+await page.locator('[data-a=tourskip]').click({ timeout: 20000 }).catch(() => {}); for (let k = 0; k < 2; k++) await page.locator('[data-a=suskip]').click({ timeout: 3000 }).catch(() => {});   // skip the first-time setup
 await page.getByRole('heading', { name: 'Unlock with Face ID next time?' }).waitFor({ timeout: 15000 });
 await shot('offer');
 await page.getByRole('button', { name: 'Set it up' }).click();

@@ -62,6 +62,7 @@ await page.getByText('Save your recovery key').waitFor({ timeout: 15000 });
 const recoveryKey = (await page.locator('#rkey').innerText()).trim();
 await page.fill('#last4', recoveryKey.slice(-4));
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
+await page.locator('[data-a=tourskip]').click({ timeout: 20000 }).catch(() => {}); for (let k = 0; k < 2; k++) await page.locator('[data-a=suskip]').click({ timeout: 3000 }).catch(() => {});   // skip the first-time setup
 await page.getByRole('button', { name: 'Menu', exact: true }).first().click({ timeout: 15000 }); await page.locator('#layer [data-a=add]').click();
 await page.fill('#e-amt', '12.5'); await page.fill('#e-desc', 'Groceries test'); await page.selectOption('#e-cat', 'Groceries');
 await page.locator('[data-a=esave]').click();

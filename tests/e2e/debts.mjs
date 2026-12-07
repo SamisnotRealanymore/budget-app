@@ -65,6 +65,7 @@ await page.getByRole('button', { name: 'Unlock' }).click();
 const rk = (await page.locator('#rkey').innerText({ timeout: 15000 })).trim();
 await page.fill('#last4', rk.slice(-4));
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
+await page.locator('[data-a=tourskip]').click({ timeout: 20000 }).catch(() => {}); for (let k = 0; k < 2; k++) await page.locator('[data-a=suskip]').click({ timeout: 3000 }).catch(() => {});   // skip the first-time setup
 await page.locator('#nav').waitFor({ timeout: 15000 });
 await settled();
 
@@ -103,7 +104,7 @@ await page.locator('#main [data-a=cside][data-c=Gifts]').click();
 await settled();
 await page.locator('#main .cgroup', { hasText: 'On the side' }).locator('[data-c=Gifts]').first().waitFor();
 await page.locator('#main [data-a=gremove][data-g=Other]').click();
-await page.selectOption('#gx-to', 'Lifestyle');
+await page.selectOption('#gx-to', 'Non-essentials');
 await page.locator('#layer button[type=submit]').click();
 await settled();
 assert.equal(await page.locator('#main [data-a=gremove][data-g=Other]').count(), 0);

@@ -25,6 +25,9 @@ const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const i
 const clean = (s) => String(s ?? '').trim();
 const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 // Older accounts (from the Sheet) kept tuition on the side by its name; now it's a setting on each category.
+// Fixed bills cost the same every month (rent, insurance, loan payments). Everything else is flexible.
+// It's a setting on each category; this guess only fills in categories that never had it set.
+const isFixed = (c) => (c.fixed == null ? /debt|school/i.test(c.group || '') || /housing|rent|mortgage|insurance|loan|tuition/i.test(c.name || '') : !!c.fixed);
 const isSide = (c) => (c.side == null ? /tuition/i.test(c.name || '') : !!c.side);
 const fail = (msg) => { throw new Error(msg); };
 
@@ -79,7 +82,7 @@ export function alertAccount(kind, bank, accts) {
 const STARTER = {
   accounts: ['Chequing', 'Credit card', 'Savings'],
   expense: [['Rent', 'Essentials'], ['Groceries', 'Essentials'], ['Utilities', 'Essentials'], ['Phone & internet', 'Essentials'], ['Transportation', 'Essentials'],
-    ['Eating out', 'Lifestyle'], ['Shopping', 'Lifestyle'], ['Entertainment', 'Lifestyle'], ['Subscriptions', 'Lifestyle'],
+    ['Eating out', 'Non-essentials'], ['Shopping', 'Non-essentials'], ['Entertainment', 'Non-essentials'], ['Subscriptions', 'Non-essentials'],
     ['Health', 'Other'], ['Gifts', 'Other'], ['Miscellaneous', 'Other']],
   income: ['Paycheque', 'Other income'],
   savings: ['Emergency fund'],
@@ -122,7 +125,7 @@ export class Backend {
     const t = today();
     const cats = [], defaults = {};
     const all = this.cats();
-    all.filter((c) => c.type === 'expense').forEach((c) => { cats.push({ name: c.name, kind: 'expense', group: c.group || 'Other', side: isSide(c) }); defaults[c.name] = Number(c.def) || 0; });
+    all.filter((c) => c.type === 'expense').forEach((c) => { cats.push({ name: c.name, kind: 'expense', group: c.group || 'Other', side: isSide(c), fixed: isFixed(c) }); defaults[c.name] = Number(c.def) || 0; });
     all.filter((c) => c.type === 'savings').forEach((c) => cats.push({ name: c.name, kind: 'savings' }));
     all.filter((c) => c.type === 'income').forEach((c) => cats.push({ name: c.name, kind: 'income' }));
     cats.push({ name: 'Transfer', kind: 'transfer' });
@@ -144,7 +147,7 @@ export class Backend {
     const slots = Object.fromEntries(TYPES.map((k) => [k, { total: 500, used: used(k) }]));
     const debts = this.store.all('debt').map((d) => ({ row: d.id, name: d.name, balance: +d.balance || 0, asOf: d.asOf || '', rate: +d.rate || 0, min: +d.min || 0, due: +d.due || 0, cat: d.cat || '' }))
       .sort((a, b) => b.balance - a.balance);
-    return { today: t, accounts: st.accounts || [], budgetStart: st.budgetStart || '', prefs: st.prefs || null, cats, defaults, budgets, window, rules, tx, goals, trash, slots, debts };
+    return { today: t, accounts: st.accounts || [], budgetStart: st.budgetStart || '', prefs: st.prefs || null, cats, defaults, budgets, window, rules, tx, goals, trash, slots, debts, setupDone: !!st.setupDone || this.txs().length > 0 };
   }
 
   // ------------------------------------------------------------ transactions
@@ -275,7 +278,7 @@ export class Backend {
     if (!name) fail('A category needs a name.');
     if (!TYPES.includes(kind)) fail('Unknown kind of category.');
     if (this.taken(name)) fail(name + ' already exists.');
-    return { id: newId(), value: { kind: 'cat', name, type: kind, group: kind === 'expense' ? (clean(group) || 'Lifestyle') : '', def: 0, order: this.nextOrder(this.cats()) } };
+    return { id: newId(), value: { kind: 'cat', name, type: kind, group: kind === 'expense' ? (clean(group) || 'Other') : '', def: 0, order: this.nextOrder(this.cats()) } };
   }
 
   async addCategory(name, kind, group) {
@@ -336,6 +339,51 @@ export class Backend {
     if (!c || c.type !== 'expense') fail('Only spending categories can be kept on the side.');
     const { id, ...v } = c;
     await this.store.batch([{ id, value: { ...v, side: !!side } }]);
+    return true;
+  }
+
+  /** Mark a category as a fixed bill (same every month) or flexible. */
+  async setCategoryFixed(name, fixed) {
+    const c = this.findCat(name);
+    if (!c || c.type !== 'expense') fail('Only spending categories can be fixed bills.');
+    const { id, ...v } = c;
+    await this.store.batch([{ id, value: { ...v, fixed: !!fixed } }]);
+    return true;
+  }
+
+  /**
+   * First-time setup: the categories a person picked. Picked ones are added or updated;
+   * starter ones they didn't pick are removed unless a transaction already uses them.
+   * plan = { cats: [{ name, group, def, side, fixed }], income: [names] } or null to skip.
+   */
+  async applySetup(plan) {
+    const puts = [], removes = [];
+    if (plan) {
+      const used = new Set(this.txs().map((t) => clean(t.cat)));
+      const want = new Map((plan.cats || []).map((c) => [clean(c.name).toLowerCase(), c]).filter(([k]) => k && k !== 'transfer'));
+      const incWant = new Set((plan.income || []).map((n) => clean(n).toLowerCase()).filter(Boolean));
+      let order = this.nextOrder(this.cats());
+      const seen = new Set();
+      this.cats().forEach(({ id, ...v }) => {
+        const k = v.name.toLowerCase();
+        if (v.type === 'expense') {
+          const w = want.get(k);
+          if (w) { seen.add(k); puts.push({ id, value: { ...v, group: clean(w.group) || v.group || 'Other', def: Math.max(0, money(w.def)), side: !!w.side, fixed: !!w.fixed } }); }
+          else if (!used.has(v.name) && !this.store.all('debt').some((d) => d.cat === v.name)) removes.push(id);
+        } else if (v.type === 'income' && incWant.size) {
+          if (incWant.has(k)) seen.add('inc:' + k); else if (!used.has(v.name)) removes.push(id);
+        }
+      });
+      want.forEach((w, k) => {
+        if (seen.has(k)) return;
+        puts.push({ id: newId(), value: { kind: 'cat', name: clean(w.name), type: 'expense', group: clean(w.group) || 'Other', def: Math.max(0, money(w.def)), side: !!w.side, fixed: !!w.fixed, order: order++ } });
+      });
+      (plan.income || []).forEach((n) => { n = clean(n); if (n && !seen.has('inc:' + n.toLowerCase()) && !this.taken(n)) puts.push({ id: newId(), value: { kind: 'cat', name: n, type: 'income', group: '', def: 0, order: order++ } }); });
+    }
+    const cur = this.settings() || { kind: 'settings', accounts: STARTER.accounts, budgetStart: ymOf(today()) };
+    const { id: sid, ...sv } = cur;
+    puts.push({ id: this.id('settings'), value: { ...sv, kind: 'settings', setupDone: true } });
+    await this.store.batch(puts, removes);
     return true;
   }
 
@@ -595,7 +643,7 @@ export class Backend {
   call(fn, args) {
     const ops = ['getAll', 'applyChanges', 'restoreFromTrash', 'purgeTrash', 'saveBudgetApp', 'setDefaultBudgets', 'saveGoal', 'deleteGoal',
       'addCategory', 'deleteCategory', 'renameCategory', 'setCategoryGroup', 'mergeCategory', 'renameGroup', 'deleteRule', 'reapplyRulesApp',
-      'importTransactions', 'saveSettings', 'renameAccount', 'replaceWithSheet', 'unreadAlerts', 'dismissUnread', 'setCategorySide', 'saveDebt', 'deleteDebt'];
+      'importTransactions', 'saveSettings', 'renameAccount', 'replaceWithSheet', 'unreadAlerts', 'dismissUnread', 'setCategorySide', 'setCategoryFixed', 'applySetup', 'saveDebt', 'deleteDebt'];
     if (!ops.includes(fn)) return Promise.reject(new Error('Unknown action ' + fn));
     try { return Promise.resolve(this[fn](...(args || []))); } catch (e) { return Promise.reject(e); }
   }

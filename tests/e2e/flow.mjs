@@ -71,9 +71,11 @@ assert.match(recoveryKey, /^([A-Z0-9]{4}-){12}[A-Z0-9]{4}$/);
 await shot('recovery-key');
 await page.fill('#last4', 'ZZZZ');
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
+await page.locator('[data-a=tourskip]').click({ timeout: 20000 }).catch(() => {}); for (let k = 0; k < 2; k++) await page.locator('[data-a=suskip]').click({ timeout: 3000 }).catch(() => {});   // skip the first-time setup
 await page.getByRole('alert').waitFor();
 await page.fill('#last4', recoveryKey.slice(-4).toLowerCase());
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
+await page.locator('[data-a=tourskip]').click({ timeout: 20000 }).catch(() => {}); for (let k = 0; k < 2; k++) await page.locator('[data-a=suskip]').click({ timeout: 3000 }).catch(() => {});   // skip the first-time setup
 await page.getByRole('button', { name: 'Overview' }).waitFor({ timeout: 15000 });
 
 // 3. add a transaction with the real Add screen; it syncs encrypted

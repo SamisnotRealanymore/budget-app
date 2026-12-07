@@ -254,10 +254,10 @@ describe('your own sections', () => {
   });
   it('removing a group moves its categories into another one', async () => {
     const b = await fresh();
-    await b.renameGroup('Other', 'Lifestyle');
+    await b.renameGroup('Other', 'Non-essentials');
     const d = b.getAll();
     expect(d.cats.filter((c) => c.group === 'Other')).toHaveLength(0);
-    expect(d.cats.find((c) => c.name === 'Gifts').group).toBe('Lifestyle');
+    expect(d.cats.find((c) => c.name === 'Gifts').group).toBe('Non-essentials');
   });
 });
 
@@ -291,5 +291,39 @@ describe('debts', () => {
     const b = await fresh();
     await expect(b.saveDebt(null, { name: ' ', balance: 1 })).rejects.toThrow(/name/);
     await expect(b.saveDebt(null, { name: 'X', cat: 'Paycheque' })).rejects.toThrow(/spending category/);
+  });
+});
+
+describe('first-time setup', () => {
+  it('keeps what you picked, drops starters you did not, and remembers it is done', async () => {
+    const b = await fresh();
+    expect(b.getAll().setupDone).toBe(false);
+    await b.applySetup({ cats: [
+      { name: 'Groceries', group: 'Essentials', def: 400, fixed: false },
+      { name: 'Rent', group: 'Essentials', def: 900, fixed: true },
+      { name: 'Tuition', group: 'School', side: true, fixed: true },
+      { name: 'Gym', group: 'Non-essentials', def: 40 },
+    ], income: ['Paycheque'] });
+    const d = b.getAll();
+    expect(d.setupDone).toBe(true);
+    const exp = d.cats.filter((c) => c.kind === 'expense').map((c) => c.name).sort();
+    expect(exp).toEqual(['Groceries', 'Gym', 'Rent', 'Tuition']);
+    expect(d.cats.find((c) => c.name === 'Rent')).toMatchObject({ fixed: true, side: false });
+    expect(d.cats.find((c) => c.name === 'Tuition')).toMatchObject({ side: true, group: 'School' });
+    expect(d.defaults).toMatchObject({ Groceries: 400, Rent: 900, Gym: 40 });
+    expect(d.cats.filter((c) => c.kind === 'income').map((c) => c.name)).toEqual(['Paycheque']);
+  });
+  it('never removes a category that already has transactions', async () => {
+    const b = await fresh();
+    await add(b, { date: '2026-12-01', cat: 'Gifts', desc: 'Flowers', amount: 20, account: 'Chequing' });
+    await b.applySetup({ cats: [{ name: 'Groceries', group: 'Essentials' }] });
+    expect(b.getAll().cats.some((c) => c.name === 'Gifts')).toBe(true);
+  });
+  it('skipping keeps the starter set', async () => {
+    const b = await fresh();
+    const n = b.getAll().cats.length;
+    await b.applySetup(null);
+    expect(b.getAll()).toMatchObject({ setupDone: true });
+    expect(b.getAll().cats.length).toBe(n);
   });
 });
