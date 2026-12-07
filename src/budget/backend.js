@@ -6,10 +6,11 @@
 // Record kinds (all encrypted; the server only sees random ids):
 //   tx       { date, cat, desc, amount, account, notes, source, bank }
 //   trash    { tid, at, ...tx fields }
-//   cat      { name, type: expense|income|savings, group, def, order }
+//   cat      { name, type: expense|income|savings, group, def, order, side? }  (side: tracked, kept out of spending)
 //   budget   { month: 'YYYY-MM', values: { [cat]: amount } }   (id derived from the month)
 //   rule     { kw, cat, rename, order }
 //   goal     { name, target, monthly, due, start }
+//   debt     { name, balance, asOf: 'YYYY-MM-DD', rate, min, due: day of month, cat }  (cat: the budget category its payments go to)
 //   settings { accounts: [], budgetStart: 'YYYY-MM' }           (id derived)
 import { derivedId } from '../crypto.js';
 import { newId } from '../store.js';
@@ -23,6 +24,8 @@ const ymOf = (d) => String(d).slice(0, 7);
 const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const i = y * 12 + m - 1 + n; return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`; };
 const clean = (s) => String(s ?? '').trim();
 const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
+// Older accounts (from the Sheet) kept tuition on the side by its name; now it's a setting on each category.
+const isSide = (c) => (c.side == null ? /tuition/i.test(c.name || '') : !!c.side);
 const fail = (msg) => { throw new Error(msg); };
 
 // ---- matching helpers (same rules as Code.gs) ----
@@ -119,7 +122,7 @@ export class Backend {
     const t = today();
     const cats = [], defaults = {};
     const all = this.cats();
-    all.filter((c) => c.type === 'expense').forEach((c) => { cats.push({ name: c.name, kind: 'expense', group: c.group || 'Other' }); defaults[c.name] = Number(c.def) || 0; });
+    all.filter((c) => c.type === 'expense').forEach((c) => { cats.push({ name: c.name, kind: 'expense', group: c.group || 'Other', side: isSide(c) }); defaults[c.name] = Number(c.def) || 0; });
     all.filter((c) => c.type === 'savings').forEach((c) => cats.push({ name: c.name, kind: 'savings' }));
     all.filter((c) => c.type === 'income').forEach((c) => cats.push({ name: c.name, kind: 'income' }));
     cats.push({ name: 'Transfer', kind: 'transfer' });
@@ -139,7 +142,9 @@ export class Backend {
       .map((r) => [r.tid, r.at, r.date, clean(r.cat), String(r.desc || ''), Number(r.amount) || 0, clean(r.account), String(r.notes || ''), String(r.source || ''), String(r.bank || '')]);
     const used = (k) => all.filter((c) => c.type === k).length;
     const slots = Object.fromEntries(TYPES.map((k) => [k, { total: 500, used: used(k) }]));
-    return { today: t, accounts: st.accounts || [], budgetStart: st.budgetStart || '', prefs: st.prefs || null, cats, defaults, budgets, window, rules, tx, goals, trash, slots };
+    const debts = this.store.all('debt').map((d) => ({ row: d.id, name: d.name, balance: +d.balance || 0, asOf: d.asOf || '', rate: +d.rate || 0, min: +d.min || 0, due: +d.due || 0, cat: d.cat || '' }))
+      .sort((a, b) => b.balance - a.balance);
+    return { today: t, accounts: st.accounts || [], budgetStart: st.budgetStart || '', prefs: st.prefs || null, cats, defaults, budgets, window, rules, tx, goals, trash, slots, debts };
   }
 
   // ------------------------------------------------------------ transactions
@@ -261,6 +266,7 @@ export class Backend {
       delete values[from];
       puts.push({ id, value: { ...v, values } });
     });
+    if (to) this.store.all('debt').forEach(({ id, ...v }) => { if (v.cat === from) puts.push({ id, value: { ...v, cat: to } }); });
     return { puts, removes };
   }
 
@@ -322,6 +328,47 @@ export class Backend {
     const goal = this.store.all('goal').find((g) => g.name === from);
     await this.store.batch(puts, [...removes, c.id, ...(goal ? [goal.id] : [])]);
     return n;
+  }
+
+  /** Keep a category out of spending totals (like tuition), or count it again. */
+  async setCategorySide(name, side) {
+    const c = this.findCat(name);
+    if (!c || c.type !== 'expense') fail('Only spending categories can be kept on the side.');
+    const { id, ...v } = c;
+    await this.store.batch([{ id, value: { ...v, side: !!side } }]);
+    return true;
+  }
+
+  // ------------------------------------------------------------ debts
+  /** Adds or changes a debt. `cat` is the budget category its payments are filed under; '+' makes one in a Debt group. */
+  async saveDebt(row, d) {
+    const name = clean(d.name);
+    if (!name) fail('A debt needs a name.');
+    const puts = [];
+    let cat = clean(d.cat);
+    if (cat === '+') {
+      cat = this.taken(name) ? name + ' payment' : name;
+      if (this.taken(cat)) fail(cat + ' already exists. Pick it from the list instead.');
+      const add = this.addCat(cat, 'expense', 'Debt');
+      add.value.def = money(d.min);
+      puts.push(add);
+    } else if (cat) {
+      const c = this.findCat(cat);
+      if (!c || c.type !== 'expense') fail('Pick a spending category for the payments.');
+      if (!(Number(c.def) > 0) && money(d.min) > 0) { const { id, ...v } = c; puts.push({ id, value: { ...v, def: money(d.min) } }); }
+    }
+    const day = Math.round(Number(d.due) || 0);
+    const value = { kind: 'debt', name, balance: Math.max(0, money(d.balance)), asOf: /^\d{4}-\d{2}-\d{2}$/.test(d.asOf || '') ? d.asOf : today(),
+      rate: Math.min(100, Math.max(0, Number(d.rate) || 0)), min: Math.max(0, money(d.min)), due: day >= 1 && day <= 31 ? day : 0, cat };
+    const existing = row && this.store.get(row)?.kind === 'debt' ? row : null;
+    puts.push({ id: existing || newId(), value });
+    await this.store.batch(puts);
+    return true;
+  }
+
+  async deleteDebt(row) {
+    if (this.store.get(row)?.kind === 'debt') await this.store.batch([], [row]);
+    return true;
   }
 
   async renameGroup(oldName, newName) {
@@ -548,7 +595,7 @@ export class Backend {
   call(fn, args) {
     const ops = ['getAll', 'applyChanges', 'restoreFromTrash', 'purgeTrash', 'saveBudgetApp', 'setDefaultBudgets', 'saveGoal', 'deleteGoal',
       'addCategory', 'deleteCategory', 'renameCategory', 'setCategoryGroup', 'mergeCategory', 'renameGroup', 'deleteRule', 'reapplyRulesApp',
-      'importTransactions', 'saveSettings', 'renameAccount', 'replaceWithSheet', 'unreadAlerts', 'dismissUnread'];
+      'importTransactions', 'saveSettings', 'renameAccount', 'replaceWithSheet', 'unreadAlerts', 'dismissUnread', 'setCategorySide', 'saveDebt', 'deleteDebt'];
     if (!ops.includes(fn)) return Promise.reject(new Error('Unknown action ' + fn));
     try { return Promise.resolve(this[fn](...(args || []))); } catch (e) { return Promise.reject(e); }
   }

@@ -6,14 +6,16 @@ import { readBudgetSheet } from './sheetImport.js';
 import { localDay, localStamp } from './dates.js';
 export function mountBudget(ctx){
 /* ================= data (filled from the sheet by getAll) ================= */
+let DEBTS=[];const SIDE="On the side";
 let PREFS={},BUDGET_START="",TODAY="",ACCOUNTS=[],WINDOW=[],GROUPS=[],cats=[],txns=[],budgets={},defaults={},rules=[],goals=[],idN=1,trash=[],SLOTS={};
 const GPAL=["var(--c1)","var(--c2)","var(--c4)","var(--c5)","var(--c3)","var(--c6)"];
 function ingest(d){
   TODAY=d.today;ACCOUNTS=d.accounts||[];BUDGET_START=d.budgetStart||"";if(d.prefs&&d.prefs.theme&&JSON.stringify(d.prefs)!==JSON.stringify(PREFS)){PREFS=ctx.applyPrefs(d.prefs)}setFormat(ctx.prefs());WINDOW=d.window||[];defaults=d.defaults||{};budgets=d.budgets||{};rules=d.rules||[];
-  const isSide=c=>c.kind==="expense"&&/tuition/i.test(c.name);   /* tuition: recorded, but kept out of spending */
+  const isSide=c=>c.kind==="expense"&&!!c.side;   /* e.g. tuition: recorded, but kept out of spending */
   const eg=[];d.cats.forEach(c=>{if(c.kind==="expense"&&!isSide(c)&&!eg.includes(c.group))eg.push(c.group)});
-  GROUPS=eg.map((g,i)=>({g,k:"expense",color:GPAL[i%GPAL.length]})).concat([{g:"Tuition",k:"side"},{g:"Savings goals",k:"savings"},{g:"Income",k:"income"},{g:"Transfers",k:"transfer"}]);
-  cats=d.cats.map((c,i)=>({name:c.name,group:isSide(c)?"Tuition":c.kind==="expense"?c.group:c.kind==="income"?"Income":c.kind==="savings"?"Savings goals":"Transfers",color:"var(--c"+(i%10+1)+")"}));
+  GROUPS=eg.map((g,i)=>({g,k:"expense",color:GPAL[i%GPAL.length]})).concat([{g:SIDE,k:"side"},{g:"Savings goals",k:"savings"},{g:"Income",k:"income"},{g:"Transfers",k:"transfer"}]);
+  DEBTS=d.debts||[];
+  cats=d.cats.map((c,i)=>({name:c.name,realGroup:c.group,group:isSide(c)?SIDE:c.kind==="expense"?c.group:c.kind==="income"?"Income":c.kind==="savings"?"Savings goals":"Transfers",color:"var(--c"+(i%10+1)+")"}));
   goals=[];(d.goals||[]).forEach(g=>{if(cats.some(c=>c.name===g.name&&c.group==="Savings goals"))goals.push({name:g.name,target:+g.target||0,monthly:+g.monthly||0,due:g.due||"",start:+g.start||0})});
   cats.filter(c=>c.group==="Savings goals").forEach(c=>{if(!goals.find(g=>g.name===c.name))goals.push({name:c.name,target:0,monthly:0,due:"",start:0})});
   idN=1;txns=d.tx.map(r=>({id:idN++,row:r[0],date:r[1],cat:r[2],desc:r[3],amount:r[4],account:r[5],notes:r[6],source:r[7],bank:r[8]}));
@@ -456,6 +458,7 @@ const ICONS={report:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
  activity:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
  budget:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M3.5 10h17M8 15h3"/></svg>',
  insights:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M5 15l4-5 4 3 6-7"/></svg>',
+ debt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M3.5 10h17M7 14.5h4"/><path d="M16 14.5h1.5"/></svg>',
  goals:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>'};
 function renderNav(){
   $("#nav").innerHTML=[["overview","Overview"],["activity","Activity"],["budget","Budget"],["insights","Insights"],["goals","Goals"]].map(([k,l])=>`<button data-a="tab" data-t="${k}" ${S.tab===k?'aria-current="page"':""}>${ICONS[k]}${l}</button>`).join("");
@@ -466,7 +469,7 @@ function renderSide(){
    <button class="side-find" data-a="find"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><span>Search</span><kbd>${KEYMOD}K</kbd></button>
    <button class="side-add" data-a="add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add transaction</button>
    <nav class="side-nav" aria-label="Sections">${[["overview","Overview"],["activity","Activity"],["budget","Budget"],["insights","Insights"],["goals","Goals"]].map(([k,l])=>`<button data-a="tab" data-t="${k}" ${S.tab===k?'aria-current="page"':""}>${ICONS[k]}${l}</button>`).join("")}</nav>
-   <nav class="side-nav side-tools" aria-label="Manage">${[["trash","Trash"]].map(([k,l])=>`<button data-a="tab" data-t="${k}" ${S.tab===k?'aria-current="page"':""}>${ICONS[k]}${l}${k==="trash"&&trash.length?`<span class="cnt">${trash.length}</span>`:""}</button>`).join("")}<button data-a="tab" data-t="settings" ${S.tab==="settings"?'aria-current="page"':""}>${ICONS.settings}Settings</button><button data-a="report">${ICONS.report}Monthly report</button><button data-a="tab" data-t="help" ${S.tab==="help"?'aria-current="page"':""}>${ICONS.help}Help</button></nav>
+   <nav class="side-nav side-tools" aria-label="Manage">${[["debt","Debt"],["trash","Trash"]].map(([k,l])=>`<button data-a="tab" data-t="${k}" ${S.tab===k?'aria-current="page"':""}>${ICONS[k]}${l}${k==="trash"&&trash.length?`<span class="cnt">${trash.length}</span>`:""}</button>`).join("")}<button data-a="tab" data-t="settings" ${S.tab==="settings"?'aria-current="page"':""}>${ICONS.settings}Settings</button><button data-a="report">${ICONS.report}Monthly report</button><button data-a="tab" data-t="help" ${S.tab==="help"?'aria-current="page"':""}>${ICONS.help}Help</button></nav>
 `;
 }
 function closeSideOverlay(){document.body.classList.remove("sideopen","peek")}
@@ -475,7 +478,7 @@ function refresh(){
   $("#mlabel").innerHTML=`<b>${mName(S.month)}<i class="caret" aria-hidden="true"></i></b><small></small>`;setStatus();renderNav();
   {const tb=$("#todaybtn");if(tb){const cm=curYm();tb.hidden=S.month===cm;tb.dataset.m=cm;tb.textContent=isDesk()?"Back to "+mName(cm):"Today";tb.setAttribute("aria-label","Back to "+mName(cm))}}
   if(S.tab==="categories"){S.tab="budget";S.bview="cats"}
-  const f={overview:renderOverview,activity:renderActivity,budget:renderBudget,insights:renderInsights,goals:renderGoals,trash:renderTrash,settings:renderSettings,help:renderHelp}[S.tab]||renderOverview;
+  const f={overview:renderOverview,activity:renderActivity,budget:renderBudget,insights:renderInsights,goals:renderGoals,debt:renderDebt,trash:renderTrash,settings:renderSettings,help:renderHelp}[S.tab]||renderOverview;
   $("#main").innerHTML=f();
   if(S.tab==="activity")drawActList();
   renderBulk();renderSaveBar();renderSide();updHist();
@@ -744,6 +747,7 @@ function renderBudget(){
   h+=`<div class="card trio"><div><span class="l">Budget</span><span class="v num" id="btotal">${money(total,false)}</span></div><div><span class="l">Spent</span><span class="v num">${money(st.spent,false)}</span></div><div><span class="l">${left>=0?"Left":"Over"}</span><span class="v num ${left<0?"over":""}">${money(Math.abs(left),false)}</span></div></div>`;
   if(!ok)h+=`<div class="notebox">${mName(S.month)} is outside your 12-month budget planner${WINDOW.length?` (${mShort(WINDOW[0])} – ${mShort(WINDOW[WINDOW.length-1])})`:""}, so it uses your default budgets. To plan it, move "Budget year starts" on the Setup tab.</div>`;
   if(ed)h+=`<div class="row2"><button class="btn on" data-a="estimate">Estimate from previous months</button><button class="btn" data-a="copy-budget">Copy ${mName(shiftMonth(S.month,-1),true)}</button><button class="btn" data-a="default-budget" ${bdirty(S.month)?'disabled title="Save first"':""}>Make these my defaults</button></div>${S.bnote&&S.bnote.m===S.month?`<div class="notebox">${S.bnote.t}</div>`:""}`;
+  h+=debtBudgetCard();
   h+=`<div class="gridcards">`;
   expGroups().forEach(gr=>{const g=gr.g;const cs=Object.values(st.cats).filter(c=>c.group===g);if(!cs.length)return;
     const gs=cs.reduce((s,c)=>s+c.spent,0),gb=cs.reduce((s,c)=>s+bval(S.month,c.name),0);
@@ -756,19 +760,100 @@ function renderBudget(){
     h+=`</div></div>`;
   });
   h+=`</div>`;
-  h+=tuitionHTML();
+  h+=sideHTML();
   return h;
 }
-function tuitionHTML(){
-  const names=cats.filter(c=>G(c.group).k==="side").map(c=>c.name);if(!names.length)return "";
-  const tx=txns.filter(t=>names.includes(t.cat)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);if(!tx.length)return "";
-  const sy=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);const s=m>=9?y:y-1;return `${s}–${String(s+1).slice(2)}`};
-  const by={};tx.forEach(t=>{const k=sy(t.date);by[k]=(by[k]||0)+t.amount});
-  const total=tx.reduce((s,t)=>s+t.amount,0);const cur=sy(TODAY);
-  return `<div class="h4"><h3>Tuition</h3><span class="note">recorded on the side · not counted in spending</span></div>
-   <div class="card trio"><div><span class="l">All time</span><span class="v num">${money(total,false)}</span></div><div><span class="l">School year ${cur}</span><span class="v num">${money(by[cur]||0,false)}</span></div><div><span class="l">Payments</span><span class="v num">${tx.length}</span></div></div>
-   <div class="card tablewrap"><table class="mt"><tr><th>School year (Sep–Aug)</th><th>Paid</th></tr>${Object.keys(by).sort().reverse().map(k=>`<tr><td>${k}</td><td class="num">${money(by[k])}</td></tr>`).join("")}</table></div>
-   <div class="list">${tx.map(t=>txRowHTML(t,false)).join("")}</div>`;
+function sideHTML(){
+  return cats.filter(c=>G(c.group).k==="side").map(c=>{
+    const tx=txns.filter(t=>t.cat===c.name).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);if(!tx.length)return "";
+    const school=/tuition|school|course/i.test(c.name);
+    const yr=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);if(!school)return String(y);const s=m>=9?y:y-1;return `${s}–${String(s+1).slice(2)}`};
+    const by={};tx.forEach(t=>{const k=yr(t.date);by[k]=(by[k]||0)+t.amount});
+    const total=tx.reduce((s,t)=>s+t.amount,0);const cur=yr(TODAY);
+    return `<div class="h4"><h3>${esc(c.name)}</h3><span class="note">tracked on the side · not counted in spending</span></div>
+     <div class="card trio"><div><span class="l">All time</span><span class="v num">${money(total,false)}</span></div><div><span class="l">${school?"School year "+cur:"This year"}</span><span class="v num">${money(by[cur]||0,false)}</span></div><div><span class="l">Payments</span><span class="v num">${tx.length}</span></div></div>
+     ${Object.keys(by).length>1?`<div class="card tablewrap"><table class="mt"><tr><th>${school?"School year (Sep–Aug)":"Year"}</th><th>Paid</th></tr>${Object.keys(by).sort().reverse().map(k=>`<tr><td>${k}</td><td class="num">${money(by[k])}</td></tr>`).join("")}</table></div>`:""}
+     <div class="list">${tx.slice(0,50).map(t=>txRowHTML(t,false)).join("")}</div>`}).join("");
+}
+
+/* ---------- debts: what you owe, what's due, when it's paid off ----------
+   A debt's payments are transactions in its linked budget category (e.g. "Amex payment"),
+   so they're already in the budget once; nothing here adds them a second time. */
+function debtShare(d){return Math.max(1,DEBTS.filter(x=>x.cat&&x.cat===d.cat).length)}
+function debtInfo(d){
+  const cm=curYm(),r=d.rate/1200;
+  const since=d.asOf?Math.max(0,monthDiff(d.asOf.slice(0,7),cm)):0;
+  const paid=d.cat?txns.filter(t=>t.cat===d.cat&&t.date>d.asOf).reduce((s,t)=>s+t.amount,0)/debtShare(d):0;
+  const bal=Math.max(0,d.balance*Math.pow(1+r,since)-paid);
+  const planned=d.cat?budgetFor(cm,d.cat)/debtShare(d):0;
+  const pay=Math.max(d.min,planned);
+  const paidNow=d.cat?Math.max(0,catSpent(cm,d.cat)/debtShare(d)):0;
+  let months=null;
+  if(bal<=0.005)months=0;
+  else if(pay>0){if(r>0){months=pay<=bal*r?Infinity:Math.ceil(-Math.log(1-r*bal/pay)/Math.log(1+r))}else months=Math.ceil(bal/pay)}
+  const interest=months!=null&&isFinite(months)?Math.max(0,pay*months-bal):null;
+  const [y,m]=cm.split("-").map(Number);const dim=new Date(y,m,0).getDate();
+  const dueDay=d.due?Math.min(d.due,dim):0;
+  return {bal,pay,paidNow,months,interest,paidOff:bal<=0.005,est:since>0||paid!==0,dueDay,monthly:bal*r,
+    payoff:months!=null&&isFinite(months)?shiftMonth(cm,Math.max(0,months-1)):null,left:Math.max(0,Math.min(pay,bal)-paidNow)};
+}
+function debtTotals(){
+  const xs=DEBTS.map(d=>({d,i:debtInfo(d)}));
+  const owe=xs.reduce((s,x)=>s+x.i.bal,0),due=xs.reduce((s,x)=>s+(x.i.paidOff?0:Math.min(x.i.pay,x.i.bal)),0),paid=xs.reduce((s,x)=>s+x.i.paidNow,0),interest=xs.reduce((s,x)=>s+x.i.monthly,0);
+  const open=xs.filter(x=>!x.i.paidOff);
+  const never=open.some(x=>x.i.months==null||!isFinite(x.i.months));
+  const free=!open.length?curYm():never?null:open.map(x=>x.i.payoff).sort().pop();
+  return {xs,owe,due,paid,interest,free,never};
+}
+function renderDebt(){
+  const T=debtTotals();
+  let h=`<div class="pagehead"><div><h2>Debt</h2><p class="sub">What you owe, what's due this month, and when you'll be done.</p></div><button class="btn primary" data-a="debtnew">+ Add a debt</button></div>`;
+  if(!DEBTS.length)return h+`<div class="card empty">No debts added. Add a credit card, student loan, car loan or anything else you're paying down. Its payments go in a budget category, so the budget and this page always agree.</div>`;
+  h+=`<section class="hero"><span class="lbl">You owe</span><span class="big">${money(T.owe)}</span><span class="sub">${T.free?(T.owe>0?`Debt-free by ${mName(T.free)} at your current payments`:"All paid off"):"Some payments don't cover the interest yet, so there's no end date"}</span></section>`;
+  h+=`<div class="card trio"><div><span class="l">Due this month</span><span class="v num">${money(T.due,false)}</span></div><div><span class="l">Paid this month</span><span class="v num">${money(T.paid,false)}</span></div><div><span class="l">Interest a month</span><span class="v num ${T.interest>0?"over":""}">${money(T.interest,false)}</span></div></div>`;
+  h+=`<div class="gridcards">${T.xs.map(({d,i})=>debtCard(d,i)).join("")}</div>`;
+  h+=`<p class="sub dnote">Balances are estimated: the balance you entered, plus interest each month, minus what you've filed under the debt's category since. Edit a debt any time to put in the real balance from your statement. Payments are already part of your budget through their category, so they're never counted twice.</p>`;
+  return h;
+}
+function debtCard(d,i){
+  const pc=d.balance>0?Math.min(100,Math.max(0,(1-i.bal/d.balance)*100)):100;
+  const ord=n=>n+(n%10===1&&n!==11?"st":n%10===2&&n!==12?"nd":n%10===3&&n!==13?"rd":"th");
+  const dueLine=i.paidOff?`<span class="good">Paid off</span>`:i.pay<=0?`Add a minimum payment to plan it`:i.left<=0.005?`<span class="good">This month's ${money(Math.min(i.pay,i.bal))} is paid.</span>`:`${money(i.left)} left to pay this month${i.dueDay?` · due the ${ord(i.dueDay)}`:""}`;
+  const endLine=i.paidOff?"":i.months==null?"":!isFinite(i.months)?`<span class="over">${money(i.pay,false)}/mo doesn't cover the ${money(i.monthly)} interest</span>`:`Paid off by ${mName(i.payoff)}${i.interest>0.5?` · about ${money(i.interest,false)} interest to go`:""}`;
+  return `<div class="card goal debt"><button class="gt" data-a="debtedit" data-r="${esc(d.row)}"><b>${esc(d.name)}</b><span class="sub">${d.rate?d.rate+"% · ":""}Edit ›</span></button>
+    <div class="gbal">${money(i.bal)}${i.est?`<small>estimated · was ${money(d.balance,false)}</small>`:""}</div>
+    <div class="meter"><i style="width:${pc}%"></i></div>
+    <span class="sub">${dueLine}</span>${endLine?`<span class="sub">${endLine}</span>`:""}
+    <span class="sub">${i.pay>0?`${money(i.pay,false)}/mo${i.pay>d.min&&d.min>0?` (minimum ${money(d.min,false)})`:""} · `:""}${d.cat?`payments filed under <button class="link" data-a="catdetail" data-c="${esc(d.cat)}">${esc(d.cat)}</button>`:"not linked to a budget category"}</span></div>`;
+}
+function debtBudgetCard(){
+  if(!DEBTS.length)return "";const T=debtTotals();
+  return `<button class="card debtsum" data-a="tab" data-t="debt"><span><b>Debt</b><small>${money(T.owe,false)} owed${T.free&&T.owe>0?` · free by ${mShort(T.free)}`:""}</small></span><span class="num">${T.due>0&&T.paid>=T.due-0.005?"This month's payments are in":`${money(Math.max(0,T.due-T.paid),false)} still to pay this month`} ›</span></button>`;
+}
+function openDebtSheet(row){
+  const d=DEBTS.find(x=>x.row===row)||{name:"",balance:"",asOf:TODAY,rate:"",min:"",due:"",cat:"+"};
+  const opts=`<option value="+" ${d.cat==="+"?"selected":""}>Make a new category for it</option><option value="" ${d.cat===""?"selected":""}>Don't link it</option>`+expGroups().map(g=>{const cs=cats.filter(c=>c.group===g.g);return cs.length?`<optgroup label="${esc(g.g)}">${cs.map(c=>`<option ${c.name===d.cat?"selected":""}>${esc(c.name)}</option>`).join("")}</optgroup>`:""}).join("");
+  draft=null;$("#layer").innerHTML=sheetHTML(row?"Edit debt":"Add a debt",`<input type="hidden" id="d-row" value="${esc(row||"")}">
+   <div class="field"><label for="d-name">Name</label><input class="in" id="d-name" value="${esc(d.name)}" placeholder="e.g. Amex, Student loan" autocomplete="off" required></div>
+   <div class="two"><div class="field"><label for="d-bal">Balance ($)</label><input class="in num" id="d-bal" inputmode="decimal" value="${d.balance===""?"":Math.round(debtInfo(d).bal*100)/100}" placeholder="2400"></div><div class="field"><label for="d-rate">Interest rate (% a year)</label><input class="in num" id="d-rate" inputmode="decimal" value="${d.rate||""}" placeholder="20.99"></div></div>
+   <div class="two"><div class="field"><label for="d-min">Minimum payment ($/mo)</label><input class="in num" id="d-min" inputmode="decimal" value="${d.min||""}" placeholder="60"></div><div class="field"><label for="d-due">Due day of the month</label><input class="in num" id="d-due" inputmode="numeric" value="${d.due||""}" placeholder="15"></div></div>
+   <div class="field"><label for="d-cat">Payments are filed under</label><select class="in" id="d-cat">${opts}</select><small class="sub">Already budgeting for it (like Amex in Debt Management)? Pick that category, so it's counted once.</small></div>
+   <div class="actions">${row?`<button type="button" class="btn danger" data-a="debtdel" data-r="${esc(row)}">Delete</button>`:""}<div class="grow"><button class="btn" type="button" data-a="close">Cancel</button><button class="btn primary" type="submit">${row?"Save":"Add debt"}</button></div></div>`,"debtform");
+  setTimeout(()=>$("#d-name")?.focus(),30);
+}
+function saveDebtForm(){
+  const n=v=>Math.max(0,parseFloat(String(v).replace(/[$,%\s]/g,""))||0);
+  const row=$("#d-row").value||null;
+  const d={name:$("#d-name").value.trim(),balance:n($("#d-bal").value),asOf:TODAY,rate:n($("#d-rate").value),min:n($("#d-min").value),due:Math.round(n($("#d-due").value)),cat:$("#d-cat").value};
+  if(!d.name){toast("Give the debt a name");$("#d-name").focus();return}
+  if(d.due>31){toast("The due day is a day of the month, 1 to 31");return}
+  if(d.cat==="+"){const nm=catBy(d.name)?d.name+" payment":d.name;if(catBy(nm)){toast(`${nm} already exists. Pick it from the list.`);return}}
+  closeLayer();
+  const old=DEBTS.find(x=>x.row===row);
+  if(d.cat==="+"){const nm=catBy(d.name)?d.name+" payment":d.name;cats.push({name:nm,realGroup:"Debt",group:"Debt",color:"var(--c"+(cats.length%10+1)+")"});if(!GROUPS.find(g=>g.g==="Debt")){const k=GROUPS.findIndex(g=>g.k!=="expense");GROUPS.splice(k<0?GROUPS.length:k,0,{g:"Debt",k:"expense",color:GPAL[GROUPS.length%GPAL.length]})}if(!defaults[nm])defaults[nm]=d.min;
+    if(old)Object.assign(old,{...d,cat:nm});else DEBTS.push({...d,cat:nm,row:"pending"})}
+  else{if(d.cat&&!(defaults[d.cat]>0))defaults[d.cat]=d.min;if(old)Object.assign(old,d);else DEBTS.push({...d,row:"pending"})}
+  lastUndo=null;refresh();toast(row?"Debt saved":`Added ${d.name}`);enqueue("saveDebt",[row,d],()=>scheduleSync(300));
 }
 function renderSaveBar(){
   document.querySelectorAll(".savebar").forEach(n=>n.remove());
@@ -1047,13 +1132,13 @@ function renderCategories(){
       <input class="cname" value="${esc(c.name)}" data-a="rename" data-i="${i}" aria-label="Name of ${esc(c.name)}" ${fixed?"disabled":""}>
       ${k==="expense"?`<label class="cdef"><span>$</span><input inputmode="decimal" value="${def?Math.round(def*100)/100:""}" placeholder="0" data-a="cdef" data-c="${esc(c.name)}" aria-label="Default monthly budget for ${esc(c.name)}"><small>/mo</small></label>`:`<span></span>`}
       <button class="cuse" data-a="catdetail" data-c="${esc(c.name)}" title="Open ${esc(c.name)}">${u.n} txn${u.n===1?"":"s"}${u.yr?` · ${money(u.yr,false)}/yr`:""}</button>
-      <span class="cmore">${k==="expense"?`<select data-a="regroup" data-i="${i}" aria-label="Group for ${esc(c.name)}">${groupOpts(c.group)}</select>`:""}
+      <span class="cmore">${k==="expense"?`<select data-a="regroup" data-i="${i}" aria-label="Group for ${esc(c.name)}">${groupOpts(c.group)}</select><button class="minibtn" data-a="cside" data-c="${esc(c.name)}" data-v="1" title="Track it, but leave it out of spending totals (like tuition)">Keep on the side</button>`:k==="side"?`<button class="minibtn" data-a="cside" data-c="${esc(c.name)}" data-v="0">Count in spending</button>`:""}
       ${fixed?"":`<select data-a="merge" data-c="${esc(c.name)}" aria-label="Merge ${esc(c.name)} into another category"><option value="">Merge into…</option>${others(c).map(o=>`<option>${esc(o.name)}</option>`).join("")}</select><button class="minibtn" data-a="delcat" data-i="${i}">Remove</button>`}</span></div>`};
   let h=`<div class="pagehead"><div><p class="sub">Rename, regroup, merge or add. Every change applies everywhere: past transactions, budgets, rules and charts. The $ amount is each category's default monthly budget.</p></div><button class="btn primary" data-a="newcatin" data-g="${esc(expGroups()[0]?.g||"")}" data-k="expense">+ New category</button></div>`;
   if(slotFull("expense"))h+=`<div class="notice">${FULL_NOTE}</div>`;
   expGroups().forEach(g=>{const cs=cats.filter(c=>c.group===g.g);if(!cs.length)return;const b=cs.reduce((s,c)=>s+(defaults[c.name]||0),0);
-    h+=`<section class="cgroup"><div class="cgh"><h3>${esc(g.g)}</h3><span class="sub">${cs.length} · ${money(b,false)}/mo default budget</span><span class="sp"></span><button class="minibtn" data-a="grename" data-g="${esc(g.g)}">Rename group</button><button class="minibtn acc" data-a="newcatin" data-g="${esc(g.g)}" data-k="expense">+ Add</button></div><div class="card flushcard">${cs.map(row).join("")}</div></section>`});
-  [["Tuition","side","Recorded on the side · not counted in spending"],["Income","income","Money coming in"],["Transfers","transfer","Moves between your own accounts · never counted"]].forEach(([g,k,note])=>{const cs=cats.filter(c=>c.group===g);if(!cs.length&&k!=="income")return;
+    h+=`<section class="cgroup"><div class="cgh"><h3>${esc(g.g)}</h3><span class="sub">${cs.length} · ${money(b,false)}/mo default budget</span><span class="sp"></span><button class="minibtn" data-a="grename" data-g="${esc(g.g)}">Rename</button>${expGroups().length>1?`<button class="minibtn" data-a="gremove" data-g="${esc(g.g)}">Remove</button>`:""}<button class="minibtn acc" data-a="newcatin" data-g="${esc(g.g)}" data-k="expense">+ Add</button></div><div class="card flushcard">${cs.map(row).join("")}</div></section>`});
+  [[SIDE,"side","Tracked, but not counted in spending (like tuition)"],["Income","income","Money coming in"],["Transfers","transfer","Moves between your own accounts · never counted"]].forEach(([g,k,note])=>{const cs=cats.filter(c=>c.group===g);if(!cs.length&&k!=="income")return;
     h+=`<section class="cgroup"><div class="cgh"><h3>${g}</h3><span class="sub">${note}</span><span class="sp"></span>${k==="income"?`<button class="minibtn acc" data-a="newcatin" data-k="income">+ Add</button>`:""}</div><div class="card flushcard">${cs.map(row).join("")}</div></section>`});
   h+=`<section class="cgroup"><div class="cgh"><h3>Savings goals</h3><span class="sub">${goals.length} goals</span><span class="sp"></span><button class="minibtn acc" data-a="tab" data-t="goals">Manage in Goals →</button></div></section>`;
   // rules
@@ -1071,6 +1156,8 @@ function openCatSheet(group,kind){draft=null;const full=slotFull(kind==="income"
    ${full?`<div class="notice">${FULL_NOTE}</div>`:""}
    <div class="btnrow"><button class="btn" type="button" data-a="close">Cancel</button><button class="btn primary" type="submit">Add category</button></div>`,"newcatform");
   setTimeout(()=>$("#nc-name")?.focus(),30)}
+function openGroupRemove(g){const others=expGroups().filter(x=>x.g!==g.g&&x.g!==g);const n=cats.filter(c=>c.group===g).length;draft=null;
+  $("#layer").innerHTML=sheetHTML("Remove group",`<input type="hidden" id="gx-old" value="${esc(g)}"><p style="margin:0">Move the ${n} categor${n===1?"y":"ies"} in <b>${esc(g)}</b> to another group. Nothing else changes: transactions and budgets stay as they are. To drop a category too, use its Remove button.</p><div class="field"><label for="gx-to">Move them to</label><select class="in" id="gx-to">${others.map(x=>`<option>${esc(x.g)}</option>`).join("")}</select></div><div class="btnrow"><button class="btn" type="button" data-a="close">Cancel</button><button class="btn primary" type="submit">Remove group</button></div>`,"gremoveform")}
 function openGroupSheet(g){draft=null;$("#layer").innerHTML=sheetHTML("Rename group",`<div class="field"><label for="gr-name">Group name</label><input class="in" id="gr-name" value="${esc(g)}" data-old="${esc(g)}" autocomplete="off"></div><p class="sub" style="margin:0">All ${cats.filter(c=>c.group===g).length} categories in it move with it.</p><div class="btnrow"><button class="btn" type="button" data-a="close">Cancel</button><button class="btn primary" type="submit">Save</button></div>`,"groupform");setTimeout(()=>$("#gr-name")?.select(),30)}
 function askMerge(from,to){const n=txns.filter(t=>t.cat===from).length;draft=null;
   $("#layer").innerHTML=sheetHTML("Merge categories",`<p style="margin:0">Move ${n} transaction${n===1?"":"s"} from <b>${esc(from)}</b> into <b>${esc(to)}</b>, then remove ${esc(from)}?</p><p class="sub" style="margin:0">Rules that used ${esc(from)} will use ${esc(to)}. Budgets set for ${esc(from)} are dropped.</p><div class="btnrow"><button class="btn" type="button" data-a="close">Cancel</button><button class="btn primary" type="button" data-a="domerge" data-f="${esc(from)}" data-to="${esc(to)}">Merge</button></div>`,"mergeform")}
@@ -1121,7 +1208,8 @@ function renderSettings(){
     <div class="setrow"><label for="set-acct">New transactions use<small>The account picked when you add something.</small></label><select class="in" id="set-acct" data-a="pset" data-k="defAcct"><option value="">${esc(ACCOUNTS[0]||"First account")}</option>${opt(ACCOUNTS.slice(1).map(a=>[a,a]),p.defAcct)}</select></div></div></section>`;
   h+=`<section class="setsec"><h3>Budget</h3><div class="card setcard">
     <div class="setrow"><label for="set-start">Budgets start in<small>Months before this only count budgets you set for them.</small></label><input class="in" id="set-start" type="month" value="${esc(BUDGET_START)}"></div>
-    <button class="setlink" data-a="manage">Categories &amp; rules<span>›</span></button></div></section>`;
+    <button class="setlink" data-a="manage">Categories, groups &amp; rules<span>›</span></button>
+    <button class="setlink" data-a="tab" data-t="debt">Debts<span>›</span></button></div></section>`;
   h+=`<section class="setsec"><h3>Bank alerts from Gmail</h3><p class="sub">Purchases show up by themselves a few minutes after your bank emails you. A small script in your own Gmail locks each alert so only you can read it.</p><div class="card setcard">
     <div class="setrow"><span>Status</span><span class="sub" id="alertstat">${ALERTS.off?"Not available yet":ALERTS.connected==null?"Checking…":ALERTS.connected?"On"+(ALERTS.last?" · last delivery "+esc(ALERTS.last):""):"Not set up"}</span></div>
     ${ALERTS.connected&&ALERTS.st?.checkins?alertHealth(ALERTS.st):""}
@@ -1312,6 +1400,7 @@ function openDrawer(){
   $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><nav class="drawer" aria-label="Menu"><div class="sheethead"><h2>Menu</h2><button class="x" data-a="close" aria-label="Close">×</button></div><div class="dlinks">
    <button data-a="add">${ICONS.add}<span>Add a transaction</span></button>
    <button data-a="find">${ICONS.search}<span>Search</span></button>
+   <button data-a="tab" data-t="debt">${ICONS.debt}<span>Debt</span></button>
    <button data-a="report">${ICONS.report}<span>Monthly report</span></button>
    <button data-a="tab" data-t="trash">${ICONS.trash}<span>Trash</span>${trash.length?`<span class="cnt">${trash.length}</span>`:""}</button>
    <button data-a="tab" data-t="settings">${ICONS.settings}<span>Settings</span></button>
@@ -1403,6 +1492,8 @@ const HELP=[
  ["Other ways to get transactions in",`<ul><li><b>Type one in:</b> Menu → Add a transaction, or the Add button on the Activity tab.</li><li><b>Import a bank statement:</b> download a CSV file from your bank's website, then Settings → Your data → Import a bank statement. Pick the account, check the preview, and import. Rows you already have are skipped.</li><li><b>Import a Google Sheet</b> (if you used the old Budget sheet): in Google Sheets choose File → Download → Microsoft Excel (.xlsx), then Settings → Your data → Import from Google Sheet. This <b>replaces</b> what's in the app.</li></ul>`],
  ["Money in or money out",`<p>When you add or edit a transaction, pick <b>Money out</b> or <b>Money in</b> at the top.</p><ul><li>Money in on a spending category (like Groceries) is a refund. It takes the amount off that category.</li><li>Money in with an income category (like Paycheque) counts as income.</li><li>For a goal, Money in means you took money out of that goal.</li></ul>`],
  ["Categories and auto-filing",`<p>Tap a transaction to give it a category. If it came from a bank, tick “Always file … as …” and future ones from that store are filed for you.</p><p>Rename, merge, regroup or remove categories in Settings → Budget → Categories &amp; rules. Renaming updates every transaction that used the old name. Auto-file rules are listed there too.</p><p>Paying off a credit card is a <b>Transfer</b>, not spending, so it isn't counted twice.</p>`],
+ ["Your own categories and groups",`<p>Every budget is different, so nothing is fixed. Go to Budget → Categories &amp; rules (or Settings → Categories, groups &amp; rules).</p><ul><li><b>Add, rename or remove</b> any category, and set its usual monthly budget.</li><li><b>Groups</b> (like Essentials or Debt) hold categories. Rename a group, start a new one from any category's group menu, or Remove a group to move its categories somewhere else.</li><li><b>Keep on the side:</b> for money you want to track but not count as spending, like tuition paid from loans. It gets its own summary on the Budget tab and stays out of your totals. Tap <b>Count in spending</b> to undo it.</li></ul>`],
+ ["Debt",`<p>Menu → <b>Debt</b> shows everything you owe, what's due this month and when you'll be debt-free.</p><ul><li><b>Add a debt</b> with its balance, interest rate, minimum payment and due day.</li><li><b>Payments are filed under</b> a budget category. If you already budget for it (for example Amex inside Debt Management), pick that category so it's only counted once. Otherwise let the app make one in a Debt group.</li><li>The payment plan is the larger of the minimum and that category's budget. Raise the budget to see the payoff date move closer.</li><li>Balances are estimates: the balance you entered, plus interest, minus payments since. Edit the debt and type the balance from your statement now and then to keep it exact.</li></ul>`],
  ["Budgets and goals",`<p>The Budget tab shows each category's budget for the month. Change a number and it's saved for that month and the ones after.</p><p><b>Need to earn</b> is your budget for the month (debt payments are already inside it). <b>Stretch goal</b> adds your savings targets on top. Savings only get money when there's extra.</p><p>Goals have a target and a monthly plan. Put money in or take it out from the Goals tab.</p>`],
  ["Moving around",`<ul><li><b>Change month:</b> tap ‹ or › next to the month at the top, or tap the month name and pick one.</li><li><b>Go back:</b> swipe right from the left edge of the screen.</li><li><b>One category:</b> tap it on Overview to see that month's transactions in it.</li><li><b>Search:</b> Menu → Search finds any transaction by store, note, or amount.</li><li><b>Deleted something?</b> Menu → Trash brings it back.</li></ul>`],
  ["Reports and downloads",`<p>The <b>Monthly report</b> (Menu, or the bottom of Overview) reviews a month: budget vs actual, trends, fixed vs flexible, subscriptions, biggest purchases, habits, goals, wins, and a plan for next month. Download it, or open it and use Print to save a PDF.</p><p>Settings → Your data: download all transactions or one month's as a spreadsheet (CSV), or a full backup.</p><p>Downloads are <b>not encrypted</b>. Keep them somewhere private.</p>`],
@@ -1550,6 +1641,11 @@ document.addEventListener("click",e=>{
     case "emptytrash":if(!armOnce(el,`Delete all ${trash.length} for good?`))return;purgeTrashNow(null);break;
     case "newcatin":openCatSheet(el.dataset.g||"",el.dataset.k||"expense");break;
     case "grename":openGroupSheet(el.dataset.g);break;
+    case "gremove":openGroupRemove(el.dataset.g);break;
+    case "cside":{const c=catBy(el.dataset.c);if(!c)break;const on=el.dataset.v==="1";catOp("setCategorySide",[c.name,on],()=>{c.group=on?SIDE:(c.realGroup||expGroups()[0]?.g||"Other");if(!on&&!GROUPS.find(x=>x.g===c.group)){const k=GROUPS.findIndex(x=>x.k!=="expense");GROUPS.splice(k<0?GROUPS.length:k,0,{g:c.group,k:"expense",color:GPAL[GROUPS.length%GPAL.length]})}},on?`${c.name} is kept on the side now`:`${c.name} counts in spending again`);break}
+    case "debtnew":openDebtSheet(null);break;
+    case "debtedit":openDebtSheet(el.dataset.r);break;
+    case "debtdel":{if(!armOnce(el,"Tap again to delete"))break;const r=el.dataset.r;closeLayer();DEBTS=DEBTS.filter(x=>x.row!==r);lastUndo=null;refresh();toast("Debt deleted. Its category and payments stay.");enqueue("deleteDebt",[r],()=>scheduleSync(300));break}
     case "domerge":{const from=el.dataset.f,to=el.dataset.to;closeLayer();doMerge(from,to)}break;
     case "expand":openOv("chart",el.dataset.chart);break;
     case "closeov":backOv();break;
@@ -1604,6 +1700,8 @@ document.addEventListener("submit",e=>{
     catOp("addCategory",[name,kind,group],()=>{cats.push({name,group:kind==="expense"?group:"Income",color:"var(--c"+(cats.length%10+1)+")"})},`Added ${name}`);
     setTimeout(()=>$("#newcat")?.focus(),30);}
   if(a==="newgoalform"){if(saveGoalFrom(null))closeLayer()}
+  if(a==="debtform"){saveDebtForm();return}
+  if(a==="gremoveform"){const from=$("#gx-old").value,to=$("#gx-to").value;if(!to)return;closeLayer();catOp("renameGroup",[from,to],()=>{cats.forEach(c=>{if(c.group===from){c.group=to;c.realGroup=to}});GROUPS=GROUPS.filter(x=>x.g!==from)},`Moved everything in ${from} to ${to}`);return}
   if(a==="newcatform"){const name=$("#nc-name").value.trim();const kind=$("#nc-kind").value;let group=$("#nc-group").value;if(group==="__new")group=$("#nc-newgroup").value.trim();
     const budget=parseFloat(($("#nc-budget").value||"").replace(/[$,\s]/g,""))||0;
     if(!name){toast("Give the category a name");$("#nc-name").focus();return}if(catBy(name)){toast(`${name} already exists`);return}if(kind==="expense"&&!group){toast("Give the new group a name");return}

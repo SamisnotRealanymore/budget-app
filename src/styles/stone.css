@@ -164,3 +164,7 @@ nav.tabs button.addtab span.plus{width:42px;height:42px;margin-top:0;border-radi
 .alerthealth.ok{background:color-mix(in srgb,var(--income,#4C7A5A) 12%,var(--surface))}
 .alerthealth.warn{background:color-mix(in srgb,#D99A2B 16%,var(--surface))}
 .alerthealth code{white-space:normal;overflow-wrap:anywhere}
+.debtsum{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 16px;margin:0 0 14px;cursor:pointer;font:inherit;color:inherit}
+.debtsum b{display:block}.debtsum small{color:var(--muted)}.debtsum .num{font-size:.86rem;color:var(--muted);text-align:right}
+.dnote{margin:14px 2px 0;font-size:.8rem}
+.card.debt .link{font:inherit;padding:0;background:none;border:0;color:var(--accent);cursor:pointer;text-decoration:underline}

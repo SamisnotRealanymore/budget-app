@@ -234,3 +234,62 @@ describe('dates use the device clock, not UTC', () => {
     expect(JSON.parse(out)).toEqual(['2026-12-01', '2026-12-01T23:30', '2026-01-05']);
   });
 });
+
+describe('your own sections', () => {
+  it('has no school section unless you make one; any category can be kept on the side', async () => {
+    const b = await fresh();
+    expect(b.getAll().cats.some((c) => /school|tuition/i.test(c.name + (c.group || '')))).toBe(false);
+    expect(b.getAll().cats.find((c) => c.name === 'Gifts').side).toBe(false);
+    await b.setCategorySide('Gifts', true);
+    expect(b.getAll().cats.find((c) => c.name === 'Gifts')).toMatchObject({ side: true, group: 'Other' });
+    await b.setCategorySide('Gifts', false);
+    expect(b.getAll().cats.find((c) => c.name === 'Gifts').side).toBe(false);
+  });
+  it('keeps old tuition categories on the side until you change it', async () => {
+    const b = await fresh();
+    await b.addCategory('Tuition', 'expense', 'School');
+    expect(b.getAll().cats.find((c) => c.name === 'Tuition').side).toBe(true);
+    await b.setCategorySide('Tuition', false);
+    expect(b.getAll().cats.find((c) => c.name === 'Tuition').side).toBe(false);
+  });
+  it('removing a group moves its categories into another one', async () => {
+    const b = await fresh();
+    await b.renameGroup('Other', 'Lifestyle');
+    const d = b.getAll();
+    expect(d.cats.filter((c) => c.group === 'Other')).toHaveLength(0);
+    expect(d.cats.find((c) => c.name === 'Gifts').group).toBe('Lifestyle');
+  });
+});
+
+describe('debts', () => {
+  it('a new debt gets its own budget category, budgeted at the minimum', async () => {
+    const b = await fresh();
+    await b.saveDebt(null, { name: 'Student loan', balance: 12000, rate: 6.5, min: 140, due: 15, cat: '+' });
+    const d = b.getAll();
+    expect(d.debts).toHaveLength(1);
+    expect(d.debts[0]).toMatchObject({ name: 'Student loan', balance: 12000, rate: 6.5, min: 140, due: 15, cat: 'Student loan' });
+    expect(d.cats.find((c) => c.name === 'Student loan')).toMatchObject({ kind: 'expense', group: 'Debt' });
+    expect(d.defaults['Student loan']).toBe(140);
+  });
+  it('linking to a category you already budget for does not add a second one', async () => {
+    const b = await fresh();
+    await b.addCategory('Amex payment', 'expense', 'Debt Management');
+    await b.setDefaultBudgets?.({ 'Amex payment': 300 });
+    const before = b.getAll().cats.length;
+    await b.saveDebt(null, { name: 'Amex', balance: 2400, rate: 20.99, min: 60, due: 3, cat: 'Amex payment' });
+    const d = b.getAll();
+    expect(d.cats.length).toBe(before);
+    expect(d.debts[0].cat).toBe('Amex payment');
+    // renaming the category keeps the link
+    await b.renameCategory('Amex payment', 'Amex');
+    expect(b.getAll().debts[0].cat).toBe('Amex');
+    await b.deleteDebt(b.getAll().debts[0].row);
+    expect(b.getAll().debts).toHaveLength(0);
+    expect(b.getAll().cats.some((c) => c.name === 'Amex')).toBe(true);
+  });
+  it('refuses nonsense', async () => {
+    const b = await fresh();
+    await expect(b.saveDebt(null, { name: ' ', balance: 1 })).rejects.toThrow(/name/);
+    await expect(b.saveDebt(null, { name: 'X', cat: 'Paycheque' })).rejects.toThrow(/spending category/);
+  });
+});
