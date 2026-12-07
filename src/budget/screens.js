@@ -540,7 +540,7 @@ function storyMonth(seg){
   let h=`<div class="ovtop"><span class="eyebrow">${cur?`Day ${day} of ${st.dim}`:mName(S.month)}</span>${seg}</div>
    <button class="hero ovhero" data-a="go" data-t="budget" aria-label="Open the budget">
     <span class="lbl">${lbl}</span>
-    <span class="ovbig"><b class="num ${over?"overv":""}">${money(bigV,false)}</b>${B>0?`<small>of ${money(B,false)}</small>`:""}</span>
+    <span class="ovbig"><b class="num ${over?"overv":""}">${money(bigV,false)}</b>${B>0?`<small>${over?`over your ${money(B,false)} budget`:`of ${money(B,false)}`}</small>`:""}</span>
     ${B>0?`<span class="meter ovmeter"><i class="${over?"red":""}" style="width:${fill}%"></i>${expect!=null?`<em style="left:${Math.min(100,expect/B*100)}%" title="Even pace today"></em>`:""}</span>`:""}
     <span class="ovfoot">${foot}</span></button>`;
   if(B>0&&lede)h+=`<p class="st-note ovlede">${status}${lede}</p>`;
