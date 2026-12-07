@@ -242,3 +242,7 @@ input.sw:checked{background:var(--accent)}input.sw:checked::after{transform:tran
 .news{display:flex;flex-direction:column;gap:14px;max-height:60vh;overflow-y:auto}
 .newsitem h3{margin:0 0 6px;font-size:1rem}
 .newsitem ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;color:var(--fg)}
+.gone p{margin:0 0 10px}.gonewarn{color:var(--over,#B3452F)}
+.gonesure{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--surface-2);font-weight:600;cursor:pointer}
+.gonesure input{margin-top:3px;width:18px;height:18px;flex:none}
+.btn.danger{background:#B3452F;color:#fff;border-color:#B3452F}.btn.danger:disabled{opacity:.45}

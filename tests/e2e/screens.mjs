@@ -239,7 +239,11 @@ await page.getByText('Found in your sheet').waitFor();
 assert.match(await page.locator('#layer').innerText(), /6 transactions \(2025-12-03 to 2026-01-07\)/);
 await shot('sheet-preview');
 await page.locator('[data-a=sheetgo]').click();
-await page.locator('[data-a=sheetgo]').click();   // tap again to confirm
+// a warning, and the button only works once you tick that you understand
+assert.equal(await page.locator('#layer [data-a=gonego]').isDisabled(), true);
+await shot('replace-warning');
+await page.locator('#gone-sure').check();
+await page.locator('#layer [data-a=gonego]').click();
 await page.getByText('Your sheet is in').waitFor({ timeout: 20000 });
 await settled();
 await page.locator('#mlabel').click();

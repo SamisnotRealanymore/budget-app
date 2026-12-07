@@ -1536,6 +1536,13 @@ function openMonthPicker(y){
 }
 function closeLayer(){$("#layer").innerHTML="";draft=null;pickCb=null;tryPending()}
 function catOp(fn,args,localApply,msg){localApply();clearUndo();refresh();if(msg)toast(msg);enqueue(fn,args,()=>scheduleSync(300))}
+/* Anything that deletes for good: a clear warning, then an extra step. The big ones also need a tick. */
+let GONE=null;
+function askGone(o){GONE=o;draft=null;
+  $("#layer").innerHTML=sheetHTML(o.title,`<div class="gone"><p class="gonewarn">⚠️ <b>This can't be undone.</b></p>${o.lines.map(l=>`<p>${l}</p>`).join("")}
+   ${o.sure?`<label class="gonesure"><input type="checkbox" id="gone-sure"> ${esc(o.sure)}</label>`:""}</div>
+   <div class="btnrow"><button class="btn" type="button" data-a="close">Keep it</button><button class="btn danger" type="button" data-a="gonego" ${o.sure?"disabled":""}>${esc(o.button)}</button></div>`,"goneform")}
+function reclick(el){el.dataset.ok="1";const away=!el.isConnected;if(away){el.hidden=true;document.body.appendChild(el)}el.click();if(away)el.remove();else delete el.dataset.ok}
 function armOnce(el,label){if(el.classList.contains("armed"))return true;el.classList.add("armed");const old=el.textContent;el.textContent=label;setTimeout(()=>{if(el.isConnected){el.classList.remove("armed");el.textContent=old}},4000);return false}
 
 
@@ -1696,8 +1703,8 @@ document.addEventListener("click",e=>{
       const rows=[["Date","Category","Description","Amount","Account","Notes","Source","Bank description"]].concat(list.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,t.cat,t.desc,t.amount,t.account,t.notes,t.source,t.bank]));
       saveFile(one?`budget-transactions-${S.month}.csv`:`budget-transactions-${TODAY}.csv`,rows.map(r=>r.map(q).join(",")).join("\n"),"text/csv");toast(`Downloaded ${list.length.toLocaleString()} transactions`);break}
     case "expjson":{const all=ctx.exportAll();saveFile(`budget-backup-${TODAY}.json`,JSON.stringify({app:"budget",version:1,exported:new Date().toISOString(),records:all},null,1),"application/json");toast("Backup downloaded");break}
-    case "sheetgo":{if(!SHEET)return;if(!armOnce(el,"Tap again to replace"))return;const plan=SHEET;SHEET=null;closeLayer();toast(`Importing ${plan.tx.length.toLocaleString()} transactions…`);
-      enqueue("replaceWithSheet",[plan],()=>{S.tab="overview";S.month=curYm();toast(`Done. Your sheet is in, encrypted.`);scheduleSync(50)});break}
+    case "sheetgo":{if(!SHEET)return;const plan=SHEET;askGone({title:"Replace everything?",lines:[`All ${txns.length.toLocaleString()} transactions, your categories, budgets, rules and goals in the app are <b>deleted</b> and replaced with the ${plan.tx.length.toLocaleString()} from your sheet.`,"If you might want them back, download each month as a CSV first (Menu → Monthly report)."],sure:"I understand everything in the app now will be deleted",button:"Delete and replace",
+      run:()=>{SHEET=null;toast(`Importing ${plan.tx.length.toLocaleString()} transactions…`);enqueue("replaceWithSheet",[plan],()=>{S.tab="overview";S.month=curYm();toast(`Done. Your sheet is in, encrypted.`);scheduleSync(50)})}});break}
     case "pmode":case "ptheme":{const p=Object.assign({},ctx.prefs(),a==="pmode"?{mode:el.dataset.v}:{theme:el.dataset.v});PREFS=ctx.applyPrefs(p);enqueue("saveSettings",[{prefs:PREFS}]);refresh();break}
     case "acctdel":{if(!armOnce(el,"Tap again to remove"))return;const v=el.dataset.v;ACCOUNTS=ACCOUNTS.filter(x=>x!==v);enqueue("saveSettings",[{accounts:ACCOUNTS}]);refresh();toast(`Removed ${v}. Its transactions keep their account name.`);break}
     case "retry":$("#main").innerHTML=`<div class="empty">Loading…</div>`;resync(true);break;
@@ -1716,7 +1723,7 @@ document.addEventListener("click",e=>{
     case "unreadcopy":{const m=UNREAD.find(x=>x.id===el.dataset.id);if(!m)break;const t=`Bank alert the budget app couldn't read\nFrom: ${m.from}\nSubject: ${m.subject}\n\n${m.body}`;
       navigator.clipboard.writeText(t).then(()=>toast("Copied. Remove anything private, like card or account numbers, before sending it.")).catch(()=>{saveFile("unread-alert.txt",t,"text/plain");toast("Saved as a file. Remove anything private before sending it.")});break}
     case "unreadadd":{const m=UNREAD.find(x=>x.id===el.dataset.id);if(!m)break;const am=/\$\s?([\d,]+\.\d{2})/.exec(m.subject+" "+m.body);closeOv();openEdit(null);draft.date=localDayOf(m.at);draft.abs=am?am[1].replace(/,/g,""):"";draft.notes="";draft._unread=m.id;drawEdit();break}
-    case "alertoff":{if(!armOnce(el,"Tap again to turn off"))return;ctx.alerts.disconnect().then(()=>{ALERTS.connected=false;toast("Bank alerts turned off. You can delete the script in Google too.");refresh()}).catch(e=>toast(e.message||String(e)));break}
+    case "alertoff":{if(!el.dataset.ok){askGone({title:"Turn off bank alerts?",lines:["Your Gmail script stops working right away, and its key is deleted. Setting up again later means pasting a new script into Google."],button:"Turn off",run:()=>reclick(el)});return}ctx.alerts.disconnect().then(()=>{ALERTS.connected=false;toast("Bank alerts turned off. You can delete the script in Google too.");refresh()}).catch(e=>toast(e.message||String(e)));break}
     case "report":closeLayer();closeSideOverlay();openOv("report",el.dataset.m||(S.month===curYm()&&hasData(shiftMonth(S.month,-1))?shiftMonth(S.month,-1):S.month));break;
     case "rpmonth":S.ov.arg=el.dataset.m;$("#ov .ov")&&($("#ov .ov").scrollTop=0);drawOv();break;
     case "rpdl":saveFile(`budget-report-${el.dataset.m}.html`,reportFile(el.dataset.m),"text/html");toast("Report downloaded");break;
@@ -1752,8 +1759,8 @@ document.addEventListener("click",e=>{
     case "go":{const d=el.dataset;closeOv();closeLayer();if(d.t)S.tab=d.t;if(d.t==="budget")S.bview="budget";if(d.s)Object.assign(S.act,{when:"month",kind:d.s,uncat:false,cat:"",q:""});if(d.c)Object.assign(S.act,{when:"all",kind:"all",uncat:false,cat:d.c,q:""});if(d.i)S.ins=d.i;if(d.m)S.month=d.m;if(d.o)S.ovr=d.o;actShown=LIMIT;refresh();window.scrollTo(0,0)}break;
     case "restore":restoreTrash([el.dataset.tid]);break;
     case "restoreall":restoreTrash(trash.map(t=>t.tid));break;
-    case "purge":if(!armOnce(el,"Delete forever?"))return;purgeTrashNow([el.dataset.tid]);break;
-    case "emptytrash":if(!armOnce(el,`Delete all ${trash.length} for good?`))return;purgeTrashNow(null);break;
+    case "purge":{const tid=el.dataset.tid;const t=trash.find(x=>x.tid===tid);askGone({title:"Delete forever?",lines:[`<b>${esc(t?.desc||t?.bank||"This transaction")}</b>${t?` · ${money(t.amount)}`:""} will be gone for good. It won't be in Trash any more.`],button:"Delete forever",run:()=>purgeTrashNow([tid])});break}
+    case "emptytrash":{const n=trash.length;askGone({title:"Empty the trash?",lines:[`All ${n} transaction${n===1?"":"s"} in Trash will be gone for good.`],sure:`Yes, delete all ${n} for good`,button:"Empty trash",run:()=>purgeTrashNow(null)});break}
     case "newcatin":openCatSheet(el.dataset.g||"",el.dataset.k||"expense");break;
     case "grename":openGroupSheet(el.dataset.g);break;
     case "gremove":openGroupRemove(el.dataset.g);break;
@@ -1773,7 +1780,7 @@ document.addEventListener("click",e=>{
     case "cside":{const c=catBy(el.dataset.c);if(!c)break;const on=el.dataset.v==="1";catOp("setCategorySide",[c.name,on],()=>{c.group=on?SIDE:(c.realGroup||expGroups()[0]?.g||"Other");if(!on&&!GROUPS.find(x=>x.g===c.group)){const k=GROUPS.findIndex(x=>x.k!=="expense");GROUPS.splice(k<0?GROUPS.length:k,0,{g:c.group,k:"expense",color:GPAL[GROUPS.length%GPAL.length]})}},on?`${c.name} is kept on the side now`:`${c.name} counts in spending again`);break}
     case "debtnew":openDebtSheet(null);break;
     case "debtedit":openDebtSheet(el.dataset.r);break;
-    case "debtdel":{if(!armOnce(el,"Tap again to delete"))break;const r=el.dataset.r;closeLayer();DEBTS=DEBTS.filter(x=>x.row!==r);clearUndo();refresh();toast("Debt deleted. Its category and payments stay.");enqueue("deleteDebt",[r],()=>scheduleSync(300));break}
+    case "debtdel":{const r=el.dataset.r;const dd=DEBTS.find(x=>x.row===r);if(!el.dataset.ok){askGone({title:"Delete this debt?",lines:[`<b>${esc(dd?.name||"This debt")}</b> and its balance, rate and due date will be deleted. Its budget category and payments stay.`],button:"Delete debt",run:()=>reclick(el)});break}DEBTS=DEBTS.filter(x=>x.row!==r);clearUndo();refresh();toast("Debt deleted. Its category and payments stay.");enqueue("deleteDebt",[r],()=>scheduleSync(300));break}
     case "domerge":{const from=el.dataset.f,to=el.dataset.to;closeLayer();doMerge(from,to)}break;
     case "expand":openOv("chart",el.dataset.chart);break;
     case "closeov":backOv();break;
@@ -1795,6 +1802,7 @@ document.addEventListener("click",e=>{
     case "esave":saveDraft();break;
     case "edel":if(!armOnce(el,"Tap again to delete"))return;{const o=draft.orig;closeLayer();commit([{before:o,after:null}],"Deleted")}break;
     case "undo":undo();break;
+    case "gonego":{const o=GONE;GONE=null;closeLayer();if(o)o.run();break}
     case "bedit":if(S.bedit&&bdirty(S.month)){toast("Save or discard your changes first");return}S.bedit=!S.bedit;S.bnote=null;refresh();break;
     case "estimate":estimate();break;
     case "copy-budget":{const prev=shiftMonth(S.month,-1);const d=S.bdraft[S.month]={};expCats().forEach(c=>d[c.name]=budgetFor(prev,c.name));S.bnote={m:S.month,t:`Copied from ${mName(prev)}. Nothing is saved until you tap Save.`};refresh()}break;
@@ -1802,7 +1810,7 @@ document.addEventListener("click",e=>{
     case "bdiscard":delete S.bdraft[S.month];S.bnote=null;refresh();toast("Changes discarded");break;
     case "default-budget":{const vals={};expCats().forEach(c=>vals[c.name]=budgetFor(S.month,c.name));catOp("setDefaultBudgets",[vals],()=>{Object.assign(defaults,vals)},"Saved as your default budgets")}break;
     case "delcat":{const i=Number(el.dataset.i);const c=cats[i];const n=txns.filter(t=>t.cat===c.name).length;const k=G(c.group).k;
-      if(k!=="expense"&&k!=="side"){if(!armOnce(el,n?`Remove? ${n} will need a category`:"Tap to confirm"))return;catOp("deleteCategory",[c.name],()=>{txns=txns.map(t=>t.cat===c.name?{...t,cat:""}:t);rules=rules.filter(r=>r.cat!==c.name);cats.splice(i,1)},`Removed ${c.name}`);break}
+      if(k!=="expense"&&k!=="side"){if(n&&!el.dataset.ok){askGone({title:`Remove ${c.name}?`,lines:[`Its ${n} transaction${n===1?"":"s"} stay, but lose this category and will need one again.`,`To keep them labelled, use “Merge into…” instead.`],button:"Remove",run:()=>reclick(el)});return}catOp("deleteCategory",[c.name],()=>{txns=txns.map(t=>t.cat===c.name?{...t,cat:""}:t);rules=rules.filter(r=>r.cat!==c.name);cats.splice(i,1)},`Removed ${c.name}`);break}
       if(n){c.archived=curYm();refresh();pushUndo({arch:c.name,msg:`stop using ${c.name}`});toast(`${c.name} is no longer used. Its ${n} old transaction${n===1?"":"s"} keep it.`,true);enqueue("archiveCategory",[c.name,true],()=>scheduleSync(300));break}
       const snap={name:c.name,group:c.realGroup||c.group,fixed:c.fixed,color:c.color,def:defaults[c.name]||0};
       cats.splice(i,1);delete defaults[c.name];refresh();pushUndo({readd:snap,msg:`remove ${c.name}`});toast(`Removed ${c.name}`,true);enqueue("deleteCategory",[c.name],()=>scheduleSync(300));break}
@@ -1819,7 +1827,7 @@ document.addEventListener("click",e=>{
     case "gquick":goalMove(el.dataset.g,+el.dataset.v,"in");break;
     case "gmove":openGoalMove(el.dataset.g,el.dataset.dir);break;
     case "mset":{const i=$("#m-amt");if(i){i.value=(+el.dataset.v).toFixed(2);i.focus()}}break;
-    case "gdel":{const g=goalBy(el.dataset.g);const n=g?goalTx(g).length:0;if(!armOnce(el,n?`Delete? ${n} entries will need a category`:"Tap again to delete"))return;
+    case "gdel":{const g=goalBy(el.dataset.g);const n=g?goalTx(g).length:0;if(!el.dataset.ok){askGone({title:"Delete this goal?",lines:[`<b>${esc(el.dataset.g)}</b> and its target will be deleted.`,n?`Its ${n} entr${n===1?"y":"ies"} stay, but lose their category and will need one again.`:"Nothing has been put in it yet."],button:"Delete goal",run:()=>reclick(el)});return}
       closeOv();catOp("deleteGoal",[el.dataset.g],()=>{const nm=el.dataset.g;goals=goals.filter(x=>x.name!==nm);cats=cats.filter(c=>c.name!==nm);txns=txns.map(t=>t.cat===nm?{...t,cat:""}:t)},"Goal deleted")}break;
   }
 });
@@ -1854,6 +1862,7 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;const a=el.dataset.a;
+  if(el.id==="gone-sure"){const b=$("[data-a=gonego]");if(b)b.disabled=!el.checked;return}
   if(a==="supick"&&SU){const p=(el.dataset.w==="school"?SU.school:SU.picks)[el.dataset.n];if(p){p.on=el.checked;el.closest(".pick")?.classList.toggle("on",el.checked)}return}
   if(a==="suschool"&&SU){SU.schoolOn=el.checked;drawSetup();return}
   if(a==="suflag"&&SU){const p=suFind(el.dataset.n);if(p)p[el.dataset.f]=el.checked;return}

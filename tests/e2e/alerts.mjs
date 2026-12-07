@@ -137,7 +137,7 @@ await page.locator('#main .alerthealth', { hasText: 'Gmail said 500' }).waitFor(
 await shot('alerts-health');
 // turning it off makes the old script's key useless
 await page.locator('#main [data-a=alertoff]').click();
-await page.locator('#main [data-a=alertoff]').click();
+await page.locator('#layer [data-a=gonego]').click();   // confirm in the warning
 await page.locator('#main [data-a=alertsetup]').waitFor();
 const r2 = await post('drop_alert', d0.opts.payload);
 assert.equal(r2.ok, false);

@@ -1,6 +1,9 @@
 // What's new, shown once to everyone after an update. Newest first.
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
+  { v: '2026-12-07.5', title: 'A warning before anything is deleted for good', items: [
+    'Emptying the trash, deleting from the trash, replacing everything with a Google Sheet, deleting a goal or a debt, and turning off bank alerts now show what will be lost and ask you to confirm. The biggest ones also need a tick first.',
+  ] },
   { v: '2026-12-07.4', title: 'Stopping a category keeps your history, and Undo', items: [
     'Categories you have used now say “Stop using” instead of Remove. The category disappears from your budget and pickers from this month on, but old transactions and past months keep it. Find it under “No longer used” in Categories & rules, with a “Use again” button.',
     'Undo works more often: after removing or stopping a category, deleting transactions or saving a budget. Tap Undo again to go back further, or use Menu → Undo.',

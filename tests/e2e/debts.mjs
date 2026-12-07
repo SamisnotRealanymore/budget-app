@@ -132,6 +132,18 @@ await tab('Budget');
 await page.locator('#main [data-a=bview][data-v=cats]').click();
 await page.locator('#main .cgroup', { hasText: 'No longer used' }).waitFor();
 await shot('archived');
+// deleting a debt asks first; "Keep it" keeps it
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
+await page.locator('#layer [data-t=debt]').click();
+await page.locator('#main [data-a=debtedit]').first().click();
+await page.locator('#layer [data-a=debtdel]').click();
+await page.locator('#layer .gone').waitFor();
+await page.locator('#layer [data-a=close]').last().click();
+assert.equal(await page.locator('#main .card.debt').count(), 2);
+await page.locator('#main [data-a=debtedit]').first().click();
+await page.locator('#layer [data-a=debtdel]').click();
+await page.locator('#layer [data-a=gonego]').click();
+await page.waitForFunction(() => document.querySelectorAll('#main .card.debt').length === 1);
 
 const bad = problems.filter((p) => !/font-src|Failed to load resource/.test(p));
 if (bad.length) { console.error(bad); process.exit(1); }
