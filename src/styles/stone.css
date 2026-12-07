@@ -168,3 +168,30 @@ nav.tabs button.addtab span.plus{width:42px;height:42px;margin-top:0;border-radi
 .debtsum b{display:block}.debtsum small{color:var(--muted)}.debtsum .num{font-size:.86rem;color:var(--muted);text-align:right}
 .dnote{margin:14px 2px 0;font-size:.8rem}
 .card.debt .link{font:inherit;padding:0;background:none;border:0;color:var(--accent);cursor:pointer;text-decoration:underline}
+
+/* overview: the dark "left to spend" card */
+.ovtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 10px;flex-wrap:wrap}
+.ovhero{display:flex;flex-direction:column;align-items:stretch;gap:12px;width:100%;text-align:left;padding:24px 22px 22px;font:inherit;cursor:pointer;box-shadow:0 14px 30px rgba(40,30,20,.16)}
+.ovhero .lbl{text-transform:uppercase;letter-spacing:.08em;font-size:.78rem;font-weight:700}
+.ovbig{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ovbig b{font-size:clamp(2.6rem,12vw,3.6rem);font-weight:800;letter-spacing:-.05em;line-height:1}
+.ovbig b.overv{color:#F0A08C}
+.ovbig small{font-size:1.05rem;color:var(--hero-on-muted);font-weight:600}
+.ovmeter{position:relative;display:block;height:12px;border-radius:99px;margin-top:4px}
+.ovmeter i{display:block;height:100%;border-radius:99px}
+.ovmeter i.red{background:#E07A62}
+.ovmeter em{position:absolute;top:-3px;bottom:-3px;width:2px;border-radius:2px;background:var(--hero-on);opacity:.55}
+.ovfoot{display:flex;justify-content:space-between;gap:10px;color:var(--hero-on-muted);font-size:.95rem}
+.ovlede{margin:12px 4px 0;display:block}
+.ovlede .pill2{margin-right:8px;vertical-align:1px}
+.ovtiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 6px}
+.ovtile{display:flex;flex-direction:column;gap:6px;padding:18px 20px;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--surface)}
+.ovtile span{color:var(--muted);font-size:.92rem}
+.ovtile b{font-size:1.6rem;font-weight:800;letter-spacing:-.035em}
+.tile.emo{font-size:1.15rem}
+.ovhero{--ov-on:#F6F1EA;background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 18%,#211c18),color-mix(in srgb,var(--accent) 30%,#30291f 85%));color:var(--ov-on);border:1px solid rgba(255,255,255,.06)}
+.ovhero .lbl,.ovhero .ovfoot,.ovbig small{color:rgba(246,241,234,.72)}
+.ovhero .ovmeter{background:rgba(255,255,255,.14)}
+.ovhero .ovmeter i{background:color-mix(in srgb,var(--accent) 22%,#EAD9C0)}
+.ovhero .ovmeter i.red{background:#E07A62}
+.ovhero .ovmeter em{background:var(--ov-on)}

@@ -74,7 +74,7 @@ await addTx('52.30', 'Loblaws', 'Groceries', day(1));
 await addTx('18', 'Mystery charge', '', day(1));
 await settled();
 await page.getByText('Loblaws').first().waitFor();
-assert.match(await page.locator('#main').innerText(), /\$52(\.30)? spent/);
+assert.match(await page.locator('#main .ovhero').innerText(), /Spent[\s\S]*\$52/i);
 await shot('overview');
 
 // 2. set a budget for this month

@@ -531,10 +531,21 @@ function storyMonth(seg){
       head=`${money(left,false)} left to spend`;lede=`That's about <b>${money(left/Math.max(1,st.daysLeft),false)} a day</b> for the next ${st.daysLeft} day${st.daysLeft===1?"":"s"}. `+(proj>B?`At this pace you'd finish near ${money(proj,false)}${billsNote}, <span class="over">${money(proj-B,false)} over</span>.`:`At this pace you'll finish near ${money(proj,false)}${billsNote}, ${money(B-proj,false)} under budget.`)}
     else{status=`<span class="pill2 ok">Under budget</span>`;head=`${money(left,false)} under budget`;lede=`${mName(S.month)} cost ${money(st.spent,false)} against a ${money(B,false)} budget${usual?`, ${st.spent<usual?`${money(usual-st.spent,false)} less`:`${money(st.spent-usual,false)} more`} than a typical month`:""}.`}
   }else{head=`${money(st.spent,false)} spent`;lede=`There's no budget for ${mName(S.month)}${usual?`. A typical month costs you about ${money(usual,false)}`:""}.`}
-  let h=`<header class="st-hero"><div class="st-top"><span class="eyebrow">${cur?`${mName(S.month)} · day ${day} of ${st.dim}`:mName(S.month)}</span>${seg}</div>
-    <h1 class="st-big">${head}</h1>${status}<p class="lede">${lede}</p>
-    ${B>0?`${paceBar(st.spent,B,expect)}<div class="pkey"><span><b class="num">${money(st.spent,false)}</b> spent</span>${expect!=null?`<span><i class="mk"></i>even pace today</span>`:""}<span><b class="num">${money(B,false)}</b> budget</span></div>`:""}
-    ${B>0?`<button class="st-link" data-a="go" data-t="budget">Open the budget →</button>`:`<button class="st-link" data-a="go" data-t="budget">Set a budget →</button>`}</header>`;
+  // the dark card: how much is left, at a glance
+  const over=B>0&&left<0;
+  const lbl=B>0?(over?"Over budget":cur?"Left to spend":"Under budget"):"Spent";
+  const bigV=B>0?Math.abs(left):st.spent;
+  const fill=B>0?Math.min(100,st.spent/B*100):0;
+  const foot=B>0?`<span>${money(st.spent,false)} spent</span><span>${over?(cur?`${st.daysLeft} day${st.daysLeft===1?"":"s"} to go`:""):cur?`about ${money(left/Math.max(1,st.daysLeft),false)} a day`:""}</span>`:`<span>No budget set</span><span>${usual?`usual ${money(usual,false)}`:""}</span>`;
+  let h=`<div class="ovtop"><span class="eyebrow">${cur?`Day ${day} of ${st.dim}`:mName(S.month)}</span>${seg}</div>
+   <button class="hero ovhero" data-a="go" data-t="budget" aria-label="Open the budget">
+    <span class="lbl">${lbl}</span>
+    <span class="ovbig"><b class="num ${over?"overv":""}">${money(bigV,false)}</b>${B>0?`<small>of ${money(B,false)}</small>`:""}</span>
+    ${B>0?`<span class="meter ovmeter"><i class="${over?"red":""}" style="width:${fill}%"></i>${expect!=null?`<em style="left:${Math.min(100,expect/B*100)}%" title="Even pace today"></em>`:""}</span>`:""}
+    <span class="ovfoot">${foot}</span></button>`;
+  if(B>0&&lede)h+=`<p class="st-note ovlede">${status}${lede}</p>`;
+  const netTop=st.income-st.spent-st.saved;
+  h+=`<div class="ovtiles"><button class="card ovtile" data-a="go" data-t="activity" data-s="income"><span>Income</span><b class="num incv">${money(st.income,false)}</b></button><button class="card ovtile" data-a="go" data-t="goals"><span>Saved</span><b class="num">${money(st.saved,false)}</b></button></div>`;
   // 2 — what needs you now
   const att=[];
   if(st.need)att.push(`<button class="att" data-a="needs"><span class="att-i warn">!</span><span><b>${st.need} transaction${st.need>1?"s":""} without a category</b><span>Sort them so the numbers above are complete.</span></span><span class="go">Sort →</span></button>`);
@@ -550,13 +561,11 @@ function storyMonth(seg){
     if(up.length||down.length)h+=stSec("What made it different",`<p class="st-note">Each category against your typical month (the ${past.length} months before).</p><div class="ideas">${up.concat(down).map(x=>`<button class="idea" data-a="catdetail" data-c="${esc(x.c.name)}"><i class="dot" style="background:${x.c.color}"></i><span><b>${esc(x.c.name)}</b><span>${money(x.c.spent,false)} vs a typical ${money(x.typ,false)}</span></span><span class="amt num ${x.d>0?"over":"good"}">${x.d>0?"+":"−"}${money(Math.abs(x.d),false)}</span></button>`).join("")}</div>`)}
   // 4 — where it's going
   const top=cs.filter(c=>c.spent>0||c.budget>0).sort((a,b)=>b.spent-a.spent).slice(0,6);
-  h+=stSec(cur?"Where it's going":"Where it went",top.length?`<div class="cll">${top.map(c=>catLine(c,st)).join("")}</div>`:`<p class="st-note">Nothing spent yet.</p>`,stLink(`All ${cs.length} categories`,'data-a="go" data-t="budget"'));
+  h+=stSec("Categories",top.length?`<div class="cll">${top.map(c=>catLine(c,st)).join("")}</div>`:`<p class="st-note">Nothing spent yet.</p>`,stLink(`All ${cs.length} categories`,'data-a="go" data-t="budget"'));
   // 5 — the rest of the picture
   const net=st.income-st.spent-st.saved;const rate=st.income>0?(st.income-st.spent)/st.income*100:null;
   h+=stSec("The rest of the picture",`<div class="facts">
-    <button class="fact" data-a="go" data-t="activity" data-s="income"><span>Income</span><b class="num incv">${money(st.income,false)}</b><small>${cur?"so far":usual?"":""}</small></button>
     <button class="fact" data-a="go" data-t="insights" data-i="trends"><span>Left after spending${st.saved?" & goals":""}</span><b class="num ${net<0?"over":""}">${money(net,false)}</b><small>${rate!=null?`${pct(rate)} of income kept`:""}</small></button>
-    <button class="fact" data-a="go" data-t="goals"><span>Put toward goals</span><b class="num">${money(st.saved,false)}</b><small>${goals.length} goal${goals.length===1?"":"s"}</small></button>
     ${(()=>{const v=cur?proj:st.spent,d=v-usual;return `<button class="fact" data-a="go" data-t="insights" data-i="compare" title="${cur?"Flexible spending at today's pace, plus fixed bills at their budget":""}"><span>${cur?"On pace for":"Spent"}</span><b class="num">${money(v,false)}</b><small>${usual?`<span class="${d>0?"over":"good"}">${money(Math.abs(d),false)} ${d>0?"more":"less"}</span> than your usual ${money(usual,false)}`:""}${cur&&PJ.pending>=1?` · incl. ${money(PJ.pending,false)} bills still to come`:""}</small></button>`})()}</div>`+streakHTML());
   // 6 — latest
   h+=stSec("Latest",recentHTML([S.month]),stLink("All activity",'data-a="go" data-t="activity"'));
@@ -696,7 +705,9 @@ function actRows(){
   return list;
 }
 /* a soft coloured tile with the category's first letter */
-const tile=(name,color)=>`<i class="tile" style="--cc:${color}" aria-hidden="true">${esc((String(name||"?").match(/[\p{L}\p{N}]/u)||["?"])[0].toUpperCase())}</i>`;
+const EMOJI=[[/grocer|supermarket|food/i,"🛒"],[/eat|restaurant|dining|take.?out|coffee|caf/i,"🍜"],[/transport|transit|bus|gas|fuel|car|uber|parking/i,"🚌"],[/rent|housing|mortgage|home/i,"🏠"],[/utilit|hydro|electric|water|heat/i,"💡"],[/phone|internet|mobile|wifi/i,"📱"],[/shop|cloth|amazon/i,"🛍️"],[/entertain|movie|fun|game|concert/i,"🎬"],[/subscri|stream|netflix|spotify|apple/i,"🔁"],[/health|medic|pharm|dental|gym|fitness/i,"🩺"],[/gift|donat|charit/i,"🎁"],[/travel|trip|flight|hotel|vacation/i,"✈️"],[/tuition|school|book|course|student/i,"🎓"],[/amex|visa|credit|debt|loan|payment/i,"💳"],[/insur/i,"🛡️"],[/pet|vet/i,"🐾"],[/beauty|hair|personal|care/i,"💈"],[/kid|child|baby/i,"🧸"],[/save|saving|fund|emergency/i,"🏦"],[/pay|salary|income|wage|bursary/i,"💵"],[/misc|other/i,"🧾"]];
+const emojiFor=n=>{for(const [r,e] of EMOJI)if(r.test(n))return e;return ""};
+const tile=(name,color)=>{const e=emojiFor(String(name||""));return `<i class="tile${e?" emo":""}" style="--cc:${color}" aria-hidden="true">${e||esc((String(name||"?").match(/[\p{L}\p{N}]/u)||["?"])[0].toUpperCase())}</i>`};
 function txRowHTML(t,quick){
   const c=catBy(t.cat);const picked=S.sel.has(t.id);
   const pill=c?`<i class="dot" style="background:${c.color}"></i><span>${esc(c.name)}</span>`:t.cat?`<i class="dot" style="background:var(--c9)"></i><span>${esc(t.cat)}?</span>`:"<span>Pick category</span>";
