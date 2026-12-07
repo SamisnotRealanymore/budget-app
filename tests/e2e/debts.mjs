@@ -110,6 +110,29 @@ await settled();
 assert.equal(await page.locator('#main [data-a=gremove][data-g=Other]').count(), 0);
 await shot('categories');
 
+// stop using a category that has history, then undo, then do it again
+await addTx('12', 'Vape shop', 'Shopping', day(1));
+await settled();
+await tab('Budget');
+await page.locator('#main [data-a=bview][data-v=cats]').click();
+const stop = page.locator('#main .crow2', { has: page.locator('input[value=Shopping]') }).locator('[data-a=delcat]');
+assert.equal((await stop.innerText()).trim(), 'Stop using');
+await stop.click();
+await page.locator('#main .cgroup', { hasText: 'No longer used' }).waitFor();
+await page.locator('.toast [data-a=undo]').click();
+await page.locator('#main .cgroup', { hasText: 'No longer used' }).waitFor({ state: 'detached' });
+await settled();
+await page.locator('#main .crow2', { has: page.locator('input[value=Shopping]') }).locator('[data-a=delcat]').click();
+await settled();
+await unlockAfterReload();
+await tab('Activity');
+await page.locator('[data-a=row]', { hasText: 'Vape shop' }).first().waitFor();
+assert.match(await page.locator('[data-a=row]', { hasText: 'Vape shop' }).first().innerText(), /Shopping/);
+await tab('Budget');
+await page.locator('#main [data-a=bview][data-v=cats]').click();
+await page.locator('#main .cgroup', { hasText: 'No longer used' }).waitFor();
+await shot('archived');
+
 const bad = problems.filter((p) => !/font-src|Failed to load resource/.test(p));
 if (bad.length) { console.error(bad); process.exit(1); }
 console.log('Debts E2E OK for', email);

@@ -1,6 +1,10 @@
 // What's new, shown once to everyone after an update. Newest first.
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
+  { v: '2026-12-07.4', title: 'Stopping a category keeps your history, and Undo', items: [
+    'Categories you have used now say “Stop using” instead of Remove. The category disappears from your budget and pickers from this month on, but old transactions and past months keep it. Find it under “No longer used” in Categories & rules, with a “Use again” button.',
+    'Undo works more often: after removing or stopping a category, deleting transactions or saving a budget. Tap Undo again to go back further, or use Menu → Undo.',
+  ] },
   { v: '2026-12-07.3', title: 'Bills, fixed bills and update notes', items: [
     'You get a short note like this one whenever the app is updated.',
     'Bills can have their own group, apart from housing. If you have utilities or phone in another group, Budget → Categories & rules offers to move them (only if you say yes).',

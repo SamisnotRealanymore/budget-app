@@ -91,6 +91,7 @@ await shot('app');
 // 4. a second device: fresh browser, sign in, sees the same data
 const ctx2 = await browser.newContext({ viewport: { width: 1200, height: 800 } });
 const p2 = await ctx2.newPage();
+await ctx2.addInitScript(() => { try { localStorage.setItem('budget.seenVersion', '9999'); } catch {} });   // a second device: skip the update note
 p2.on('pageerror', (e) => problems.push('p2 pageerror: ' + e.message));
 await p2.goto(APP);
 await p2.fill('#email', email);

@@ -125,7 +125,7 @@ export class Backend {
     const t = today();
     const cats = [], defaults = {};
     const all = this.cats();
-    all.filter((c) => c.type === 'expense').forEach((c) => { cats.push({ name: c.name, kind: 'expense', group: c.group || 'Other', side: isSide(c), fixed: isFixed(c) }); defaults[c.name] = Number(c.def) || 0; });
+    all.filter((c) => c.type === 'expense').forEach((c) => { cats.push({ name: c.name, kind: 'expense', group: c.group || 'Other', side: isSide(c), fixed: isFixed(c), archived: c.archived || '' }); defaults[c.name] = Number(c.def) || 0; });
     all.filter((c) => c.type === 'savings').forEach((c) => cats.push({ name: c.name, kind: 'savings' }));
     all.filter((c) => c.type === 'income').forEach((c) => cats.push({ name: c.name, kind: 'income' }));
     cats.push({ name: 'Transfer', kind: 'transfer' });
@@ -306,6 +306,24 @@ export class Backend {
     if (!c || c.type !== 'expense') fail('Only spending categories have a group.');
     const { id, ...v } = c;
     await this.store.batch([{ id, value: { ...v, group: clean(group) || 'Other' } }]);
+    return true;
+  }
+
+  /**
+   * Stop using a category from this month on, without touching the past: its old
+   * transactions, rules and budgets for earlier months stay exactly as they were.
+   * on=false brings it back.
+   */
+  async archiveCategory(name, on = true) {
+    const c = this.findCat(name);
+    if (!c || c.type !== 'expense') fail('Only spending categories can be archived.');
+    const { id, ...v } = c;
+    const from = ymOf(today());
+    const puts = [{ id, value: on ? { ...v, archived: from } : (({ archived, ...rest }) => rest)(v) }];
+    if (on) this.store.all('budget').forEach(({ id: bid, ...b }) => {
+      if (b.month >= from && b.values && name in b.values) { const values = { ...b.values }; delete values[name]; puts.push({ id: bid, value: { ...b, values } }); }
+    });
+    await this.store.batch(puts);
     return true;
   }
 
@@ -643,7 +661,7 @@ export class Backend {
   call(fn, args) {
     const ops = ['getAll', 'applyChanges', 'restoreFromTrash', 'purgeTrash', 'saveBudgetApp', 'setDefaultBudgets', 'saveGoal', 'deleteGoal',
       'addCategory', 'deleteCategory', 'renameCategory', 'setCategoryGroup', 'mergeCategory', 'renameGroup', 'deleteRule', 'reapplyRulesApp',
-      'importTransactions', 'saveSettings', 'renameAccount', 'replaceWithSheet', 'unreadAlerts', 'dismissUnread', 'setCategorySide', 'setCategoryFixed', 'applySetup', 'saveDebt', 'deleteDebt'];
+      'importTransactions', 'saveSettings', 'renameAccount', 'replaceWithSheet', 'unreadAlerts', 'dismissUnread', 'setCategorySide', 'archiveCategory', 'setCategoryFixed', 'applySetup', 'saveDebt', 'deleteDebt'];
     if (!ops.includes(fn)) return Promise.reject(new Error('Unknown action ' + fn));
     try { return Promise.resolve(this[fn](...(args || []))); } catch (e) { return Promise.reject(e); }
   }

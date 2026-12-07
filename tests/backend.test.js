@@ -340,3 +340,22 @@ describe('fixed bills by default', () => {
     expect(by('Eating out').fixed).toBe(false);
   });
 });
+
+describe('stop using a category', () => {
+  it('keeps old transactions, rules and past budgets; drops it from this month on', async () => {
+    const b = await fresh();
+    await b.addCategory('Nicotine', 'expense', 'Non-essentials');
+    await add(b, { date: '2025-03-04', cat: 'Nicotine', desc: 'Vape shop', amount: 30, account: 'Chequing' });
+    const ym = b.getAll().today.slice(0, 7);
+    await b.saveBudgetApp?.('2025-03', { Nicotine: 60 });
+    await b.saveBudgetApp?.(ym, { Nicotine: 60 });
+    await b.archiveCategory('Nicotine', true);
+    let d = b.getAll();
+    expect(d.cats.find((c) => c.name === 'Nicotine').archived).toBe(ym);
+    expect(txOf(b, 'Vape shop')[2]).toBe('Nicotine');
+    expect(d.budgets['2025-03']?.Nicotine).toBe(60);
+    expect(d.budgets[ym]?.Nicotine).toBeUndefined();
+    await b.archiveCategory('Nicotine', false);
+    expect(b.getAll().cats.find((c) => c.name === 'Nicotine').archived).toBe('');
+  });
+});
