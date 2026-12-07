@@ -238,3 +238,7 @@ input.sw:checked{background:var(--accent)}input.sw:checked::after{transform:tran
 .sutot{margin:0;font-weight:700}
 .linkrow{font-size:1rem}
 .minibtn.on{background:var(--fg);color:var(--bg)}
+.billstip .row2{margin-top:10px;display:flex;gap:8px}
+.news{display:flex;flex-direction:column;gap:14px;max-height:60vh;overflow-y:auto}
+.newsitem h3{margin:0 0 6px;font-size:1rem}
+.newsitem ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;color:var(--fg)}

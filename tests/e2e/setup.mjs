@@ -116,6 +116,15 @@ await shot('after-setup');
 await unlockAfterReload();
 await page.waitForTimeout(1500);
 assert.equal(await page.locator('.onb').count(), 0);
+// after an update, a note says what's new, once
+await page.evaluate(() => localStorage.setItem('budget.seenVersion', '2000-01-01'));
+await unlockAfterReload();
+await page.locator('#layer .news').waitFor({ timeout: 10000 });
+await shot('whats-new');
+await page.locator('#layer [data-a=close]').last().click();
+await unlockAfterReload();
+await page.waitForTimeout(1500);
+assert.equal(await page.locator('#layer .news').count(), 0);
 // the tour can be replayed from Help
 await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
 await page.locator('#layer [data-t=help]').click();

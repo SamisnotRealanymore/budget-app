@@ -3,10 +3,11 @@
 // `call()` now goes to the on-device backend (backend.js) instead of the Sheet.
 /* eslint-disable */
 import { readBudgetSheet } from './sheetImport.js';
+import { WHATS_NEW, LATEST } from './whatsnew.js';
 import { localDay, localStamp } from './dates.js';
 export function mountBudget(ctx){
 /* ================= data (filled from the sheet by getAll) ================= */
-let DEBTS=[],SETUP_DONE=true,SETUP_OFFERED=false;const SIDE="On the side";
+let NEWS_SHOWN=false,DEBTS=[],SETUP_DONE=true,SETUP_OFFERED=false;const SIDE="On the side";
 let PREFS={},BUDGET_START="",TODAY="",ACCOUNTS=[],WINDOW=[],GROUPS=[],cats=[],txns=[],budgets={},defaults={},rules=[],goals=[],idN=1,trash=[],SLOTS={};
 const GPAL=["var(--c1)","var(--c2)","var(--c4)","var(--c5)","var(--c3)","var(--c6)"];
 function ingest(d){
@@ -183,7 +184,8 @@ function applyData(d){
   if(S.loaded&&sig===lastSig){setStatus();return}   /* nothing changed in the sheet: leave the page alone */
   lastSig=sig;ingest(d);S.loaded=true;invalidate();
   refresh();setStatus();
-  if(!SETUP_DONE&&!SETUP_OFFERED){SETUP_OFFERED=true;openSetup()}
+  if(!SETUP_DONE&&!SETUP_OFFERED){SETUP_OFFERED=true;seenVersion(LATEST);openSetup()}
+  else if(SETUP_DONE&&!NEWS_SHOWN){NEWS_SHOWN=true;showWhatsNew()}
 }
 function tryPending(){if(pendingData)setTimeout(()=>{const p=pendingData;if(!p||busyUI())return;if(Q.length||busy||gen!==p.g){pendingData=null;scheduleSync(1500);return}applyData(p.d)},0)}
 document.addEventListener("focusout",()=>setTimeout(tryPending,50));
@@ -778,7 +780,9 @@ function renderBudget(){
 }
 /* ================= first time: a short tour, then pick your categories step by step ================= */
 const CATALOG=[
- ["Essentials","The things you need every month.",[["Rent / housing",1,1],["Groceries",1,0],["Utilities",1,1],["Phone & internet",1,1],["Transportation",1,0],["Insurance",0,1],["Health",1,0],["Car payment",0,1],["Childcare",0,1]]],
+ ["Housing","Where you live.",[["Rent / housing",1,1],["Home insurance",0,1],["Repairs & upkeep",0,0]]],
+ ["Bills","Paid separately from rent, about the same each month.",[["Utilities",1,1],["Phone & internet",1,1],["Insurance",0,1],["Car payment",0,1],["Childcare",0,1]]],
+ ["Essentials","Other things you need every month.",[["Groceries",1,0],["Transportation",1,0],["Health",1,0]]],
  ["Non-essentials","Nice to have. Where most savings come from.",[["Eating out",1,0],["Coffee",0,0],["Shopping",1,0],["Entertainment",1,0],["Subscriptions",1,1],["Personal care",0,0],["Travel",0,0],["Hobbies",0,0],["Alcohol & going out",0,0]]],
  ["Other","Everything else.",[["Gifts",1,0],["Pets",0,0],["Kids",0,0],["Donations",0,0],["Household",0,0],["Miscellaneous",1,0]]]];
 const SCHOOL=[["Tuition",1,1,1],["Books & supplies",1,0,0],["School fees",0,1,0]];   /* name, picked, fixed, on the side */
@@ -790,7 +794,7 @@ function setupState(){
   CATALOG.forEach(([g,,list])=>list.forEach(([n,on,fx])=>{const nm=n==="Rent / housing"&&have.has("rent")?"Rent":n;picks[nm]={name:nm,group:g,on:fresh?(have.has(nm.toLowerCase())||!!on):have.has(nm.toLowerCase()),fixed:!!fx,side:false,def:defaults[nm]||0}}));
   // keep anything the person already has that isn't in the list
   cats.filter(c=>G(c.group).k==="expense"||G(c.group).k==="side").forEach(c=>{if(!picks[c.name]&&!SCHOOL.some(x=>x[0]===c.name))picks[c.name]={name:c.name,group:c.realGroup||c.group,on:true,fixed:!!c.fixed,side:G(c.group).k==="side",def:defaults[c.name]||0}});
-  if(picks.Rent)picks.Rent.group="Essentials";
+  if(picks.Rent)picks.Rent.group="Housing";
   const school={};SCHOOL.forEach(([n,on,fx,side])=>{const had=have.has(n.toLowerCase());school[n]={name:n,group:"School",on:had||!!on,fixed:!!fx,side:!!side,def:defaults[n]||0}});
   const schoolOn=SCHOOL.some(([n])=>have.has(n.toLowerCase()));
   SIDE_IDEAS.forEach(([n])=>{if(!picks[n])picks[n]={name:n,group:"Other",on:false,fixed:false,side:true,def:0,idea:true}});
@@ -825,7 +829,7 @@ function drawSetup(){
     const list=suList().filter(p=>!p.idea);
     body=`<div class="rows">${list.map(p=>`<label class="trow"><span>${esc(p.name)}</span><input type="checkbox" class="sw" data-a="suflag" data-f="side" data-n="${esc(p.name)}" ${p.side?"checked":""} aria-label="Keep ${esc(p.name)} on the side"></label>`).join("")}</div>
       <h3 class="suh">Ideas</h3><div class="rows">${SIDE_IDEAS.map(([n,why])=>{const p=SU.picks[n];return `<label class="trow"><span>${esc(n)}<small>${esc(why)}</small></span><input type="checkbox" class="sw" data-a="supick" data-w="picks" data-n="${esc(n)}" ${p.on?"checked":""} aria-label="Track ${esc(n)}"></label>`}).join("")}</div>`}
-  if(st==="fixed"){title="Which are fixed bills?";sub="A fixed bill costs about the same every month, like rent, insurance or a loan payment. The app counts those in full when it guesses where your month will land, and never tells you to cut them. Everything else is spread across the month.";
+  if(st==="fixed"){title="Which are fixed bills?";sub="The usual ones are already switched on, so just check them. A fixed bill costs about the same every month, like rent, insurance or a loan payment. The app counts those in full when it guesses where your month will land, and never tells you to cut them. Everything else is spread across the month.";
     body=`<div class="rows">${suList().filter(p=>!p.side).map(p=>`<label class="trow"><span>${esc(p.name)}</span><input type="checkbox" class="sw" data-a="suflag" data-f="fixed" data-n="${esc(p.name)}" ${p.fixed?"checked":""} aria-label="${esc(p.name)} is a fixed bill"></label>`).join("")}</div>`}
   if(st==="money"){title="Your monthly budget";sub="Roughly how much for each, per month. Leave any blank and fill it in later from Budget → Edit budgets.";
     const list=suList().filter(p=>!p.side);const tot=list.reduce((s,p)=>s+(+p.def||0),0);
@@ -851,6 +855,19 @@ function finishSetup(then){
   if(then==="debt"){S.tab="debt";refresh()}
   else if(then==="alerts"){S.tab="settings";refresh();setTimeout(()=>openAlertSetup(),400)}
   SU=null;
+}
+function billsCandidates(){if(GROUPS.some(g=>g.g==="Bills"))return [];return cats.filter(c=>G(c.group).k==="expense"&&/utilit|hydro|electric|phone|internet|insurance|bills?\b/i.test(c.name)&&!/home insurance/i.test(c.name))}
+/* "The app was updated": shown once per update, on each device */
+function seenVersion(v){try{if(v)localStorage.setItem("budget.seenVersion",v);return localStorage.getItem("budget.seenVersion")||""}catch{return LATEST}}
+function newsHTML(list){return list.map(n=>`<section class="newsitem"><h3>${esc(n.title)}</h3><ul>${n.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></section>`).join("")}
+function showWhatsNew(all){
+  const seen=all?"":seenVersion();
+  if(!all&&seen===LATEST)return;
+  let list=all?WHATS_NEW:WHATS_NEW.filter(n=>n.v>seen);if(!all&&!seen)list=WHATS_NEW.slice(0,1);
+  if(!list.length)return;
+  if(!all&&$("#layer").innerHTML.trim()){setTimeout(()=>showWhatsNew(),1500);return}
+  seenVersion(LATEST);draft=null;
+  $("#layer").innerHTML=sheetHTML(all?"What's new":"The app was updated",`<div class="news">${newsHTML(list.slice(0,all?20:4))}</div><div class="btnrow"><button class="btn primary" type="button" data-a="close">Got it</button></div>`,"newsform");
 }
 function sideHTML(){
   return cats.filter(c=>G(c.group).k==="side").map(c=>{
@@ -1225,6 +1242,8 @@ function renderCategories(){
       ${fixed?"":`<select data-a="merge" data-c="${esc(c.name)}" aria-label="Merge ${esc(c.name)} into another category"><option value="">Merge into…</option>${others(c).map(o=>`<option>${esc(o.name)}</option>`).join("")}</select><button class="minibtn" data-a="delcat" data-i="${i}">Remove</button>`}</span></div>`};
   let h=`<div class="pagehead"><div><p class="sub">Rename, regroup, merge or add. Every change applies everywhere: past transactions, budgets, rules and charts. The $ amount is each category's default monthly budget.</p></div><button class="btn primary" data-a="newcatin" data-g="${esc(expGroups()[0]?.g||"")}" data-k="expense">+ New category</button></div>`;
   if(slotFull("expense"))h+=`<div class="notice">${FULL_NOTE}</div>`;
+  {const bc=billsCandidates();let off=false;try{off=localStorage.getItem("budget.billsTip")==="no"}catch{}
+   if(bc.length&&!off)h+=`<div class="notebox billstip"><b>Keep bills apart from housing?</b> Move ${bc.map(c=>esc(c.name)).join(", ")} into a new <b>Bills</b> group, so Housing is just rent. Nothing else changes.<div class="row2"><button class="btn primary sm" data-a="billsyes">Make a Bills group</button><button class="btn sm" data-a="billsno">No thanks</button></div></div>`}
   expGroups().forEach(g=>{const cs=cats.filter(c=>c.group===g.g);if(!cs.length)return;const b=cs.reduce((s,c)=>s+(defaults[c.name]||0),0);
     h+=`<section class="cgroup"><div class="cgh"><h3>${esc(g.g)}</h3><span class="sub">${cs.length} · ${money(b,false)}/mo default budget</span><span class="sp"></span><button class="minibtn" data-a="grename" data-g="${esc(g.g)}">Rename</button>${expGroups().length>1?`<button class="minibtn" data-a="gremove" data-g="${esc(g.g)}">Remove</button>`:""}<button class="minibtn acc" data-a="newcatin" data-g="${esc(g.g)}" data-k="expense">+ Add</button></div><div class="card flushcard">${cs.map(row).join("")}</div></section>`});
   [[SIDE,"side","Tracked, but not counted in spending (like tuition)"],["Income","income","Money coming in"],["Transfers","transfer","Moves between your own accounts · never counted"]].forEach(([g,k,note])=>{const cs=cats.filter(c=>c.group===g);if(!cs.length&&k!=="income")return;
@@ -1591,7 +1610,7 @@ const HELP=[
 ];
 
 function renderHelp(){
-  return `<div class="pagehead"><div><h2>Help</h2><p class="sub">How the app works, step by step.</p></div><button class="btn" data-a="tour">Replay the tour</button></div><div class="help">${HELP.map(([t,b],i)=>`<details class="card helpq" ${i===0?"open":""}><summary>${esc(t)}</summary><div class="helpa">${b}</div></details>`).join("")}</div>`;
+  return `<div class="pagehead"><div><h2>Help</h2><p class="sub">How the app works, step by step.</p></div><div class="row2"><button class="btn" data-a="news">What's new</button><button class="btn" data-a="tour">Replay the tour</button></div></div><div class="help">${HELP.map(([t,b],i)=>`<details class="card helpq" ${i===0?"open":""}><summary>${esc(t)}</summary><div class="helpa">${b}</div></details>`).join("")}</div>`;
 }
 
 /* ================= monthly report (same sections as the Notion "Monthly report") ================= */
@@ -1731,8 +1750,11 @@ document.addEventListener("click",e=>{
     case "newcatin":openCatSheet(el.dataset.g||"",el.dataset.k||"expense");break;
     case "grename":openGroupSheet(el.dataset.g);break;
     case "gremove":openGroupRemove(el.dataset.g);break;
+    case "billsyes":{const bc=billsCandidates();bc.forEach(c=>{catOp("setCategoryGroup",[c.name,"Bills"],()=>{c.group="Bills";c.realGroup="Bills";if(!GROUPS.find(x=>x.g==="Bills")){const k=GROUPS.findIndex(x=>x.k!=="expense");GROUPS.splice(k<0?GROUPS.length:k,0,{g:"Bills",k:"expense",color:GPAL[GROUPS.length%GPAL.length]})}})});toast(`Moved ${bc.length} into Bills`);break}
+    case "billsno":try{localStorage.setItem("budget.billsTip","no")}catch{}refresh();break;
     case "cfixed":{const c=catBy(el.dataset.c);if(!c)break;const on=!c.fixed;catOp("setCategoryFixed",[c.name,on],()=>{c.fixed=on},on?`${c.name} is a fixed bill now`:`${c.name} is flexible now`);break}
     case "tour":openTour(false);break;
+    case "news":showWhatsNew(true);break;
     case "tournext":if(SU.tour<TOUR.length-1){SU.tour++;drawTour()}else if(SU.thenSetup){SU.step=0;drawSetup()}else{closeLayer();SU=null}break;
     case "tourback":SU.tour=Math.max(0,SU.tour-1);drawTour();break;
     case "tourskip":if(SU.thenSetup){SU.step=0;drawSetup()}else{closeLayer();SU=null}break;

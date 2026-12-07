@@ -1,0 +1,19 @@
+// What's new, shown once to everyone after an update. Newest first.
+// Every change that goes live adds an entry here (plain words, what people will notice).
+export const WHATS_NEW = [
+  { v: '2026-12-07.3', title: 'Bills, fixed bills and update notes', items: [
+    'You get a short note like this one whenever the app is updated.',
+    'Bills can have their own group, apart from housing. If you have utilities or phone in another group, Budget → Categories & rules offers to move them (only if you say yes).',
+    'Rent, utilities, phone, insurance, subscriptions and loan payments count as fixed bills unless you change them. Tap “Fixed bill” on any category to change it.',
+  ] },
+  { v: '2026-12-07.2', title: 'A guided start', items: [
+    'New accounts get a short tour and a step-by-step setup: pick your categories, turn on School if you need it, and choose what to track without counting.',
+    'Help → Replay the tour shows the tour again.',
+  ] },
+  { v: '2026-12-07.1', title: 'New look and a Debt page', items: [
+    'The main page has a dark “Left to spend” card at the top, with Income and Saved under it.',
+    'Menu → Debt shows what you owe, what’s due this month and when you’ll be debt-free.',
+    'Any category can be kept “on the side”: tracked, but not counted as spending.',
+  ] },
+];
+export const LATEST = WHATS_NEW[0].v;

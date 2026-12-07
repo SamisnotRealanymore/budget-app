@@ -27,7 +27,7 @@ const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 // Older accounts (from the Sheet) kept tuition on the side by its name; now it's a setting on each category.
 // Fixed bills cost the same every month (rent, insurance, loan payments). Everything else is flexible.
 // It's a setting on each category; this guess only fills in categories that never had it set.
-const isFixed = (c) => (c.fixed == null ? /debt|school/i.test(c.group || '') || /housing|rent|mortgage|insurance|loan|tuition/i.test(c.name || '') : !!c.fixed);
+const isFixed = (c) => (c.fixed == null ? /debt|school/i.test(c.group || '') || /housing|rent\b|mortgage|insurance|loan|tuition|utilit|hydro|electric|phone|internet|subscri|bills?\b|car payment|childcare|payment/i.test(c.name || '') : !!c.fixed);
 const isSide = (c) => (c.side == null ? /tuition/i.test(c.name || '') : !!c.side);
 const fail = (msg) => { throw new Error(msg); };
 
@@ -81,7 +81,7 @@ export function alertAccount(kind, bank, accts) {
 
 const STARTER = {
   accounts: ['Chequing', 'Credit card', 'Savings'],
-  expense: [['Rent', 'Essentials'], ['Groceries', 'Essentials'], ['Utilities', 'Essentials'], ['Phone & internet', 'Essentials'], ['Transportation', 'Essentials'],
+  expense: [['Rent', 'Housing'], ['Utilities', 'Bills'], ['Phone & internet', 'Bills'], ['Groceries', 'Essentials'], ['Transportation', 'Essentials'],
     ['Eating out', 'Non-essentials'], ['Shopping', 'Non-essentials'], ['Entertainment', 'Non-essentials'], ['Subscriptions', 'Non-essentials'],
     ['Health', 'Other'], ['Gifts', 'Other'], ['Miscellaneous', 'Other']],
   income: ['Paycheque', 'Other income'],

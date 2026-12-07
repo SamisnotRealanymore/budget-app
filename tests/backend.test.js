@@ -327,3 +327,16 @@ describe('first-time setup', () => {
     expect(b.getAll().cats.length).toBe(n);
   });
 });
+
+describe('fixed bills by default', () => {
+  it('starts with Housing and Bills groups, and the usual bills already fixed', async () => {
+    const d = (await fresh()).getAll();
+    const by = (n) => d.cats.find((c) => c.name === n);
+    expect(by('Rent')).toMatchObject({ group: 'Housing', fixed: true });
+    expect(by('Utilities')).toMatchObject({ group: 'Bills', fixed: true });
+    expect(by('Phone & internet')).toMatchObject({ group: 'Bills', fixed: true });
+    expect(by('Subscriptions').fixed).toBe(true);
+    expect(by('Groceries').fixed).toBe(false);
+    expect(by('Eating out').fixed).toBe(false);
+  });
+});
