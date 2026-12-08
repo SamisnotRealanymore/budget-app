@@ -246,3 +246,6 @@ input.sw:checked{background:var(--accent)}input.sw:checked::after{transform:tran
 .gonesure{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--surface-2);font-weight:600;cursor:pointer}
 .gonesure input{margin-top:3px;width:18px;height:18px;flex:none}
 .btn.danger{background:#B3452F;color:#fff;border-color:#B3452F}.btn.danger:disabled{opacity:.45}
+.onbtext{display:flex;flex-direction:column;gap:10px;font-size:1rem;line-height:1.5}
+.onbtext p{margin:0;color:var(--muted)}.onbtext .instmain{color:var(--fg);background:var(--surface);padding:14px 16px;border-radius:18px}
+.instmore summary{cursor:pointer;color:var(--muted);font-weight:600}.instmore p{margin:8px 0 0;font-size:.92rem}

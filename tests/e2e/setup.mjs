@@ -74,6 +74,8 @@ await settled();
 // the tour
 await page.locator('.onb [data-a=tournext]').waitFor({ timeout: 20000 });
 await shot('tour-1');
+await page.locator('.onb [data-a=tournext]').click();
+await page.locator('.onb .instmain').waitFor(); await shot('tour-install');
 for (let k = 0; k < 4; k++) await page.locator('.onb [data-a=tournext]').click();
 // 1 categories
 await page.locator('.onb .pick', { hasText: 'Coffee' }).click();

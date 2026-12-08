@@ -1,6 +1,10 @@
 // What's new, shown once to everyone after an update. Newest first.
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
+  { v: '2026-12-08.1', title: 'Install the app from the tour', items: [
+    'The welcome tour now shows how to put the app on your home screen or computer, with the steps for the device you’re using.',
+    'Help → Install now covers computers too (Chrome, Edge and Mac Safari).',
+  ] },
   { v: '2026-12-07.5', title: 'A warning before anything is deleted for good', items: [
     'Emptying the trash, deleting from the trash, replacing everything with a Google Sheet, deleting a goal or a debt, and turning off bank alerts now show what will be lost and ask you to confirm. The biggest ones also need a tick first.',
   ] },
