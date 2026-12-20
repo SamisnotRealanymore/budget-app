@@ -146,6 +146,9 @@ describe('Scotiabank InfoAlerts (same rules as BankAlerts.gs v3)', () => {
   it('skips low-balance warnings and never uses InfoAlerts as a store', () => {
     expect(sc('Scotiabank InfoAlerts', 'Your balance has fallen below $100.00. Add funds to prevent incurring applicable fees.')).toBeNull();
     expect(sc('Scotiabank InfoAlerts', 'Your statement is ready. Sign in to view.')).toBeNull();
+    // the e-Statement notice: "Minimum payment due" is what's owed, not a purchase
+    expect(sc('Your Scotiabank e-Statement is ready', 'A new e-Statement has been issued for your Scotia Momentum Visa account. To view your e-Statement, sign in to Scotia OnLine or the Scotiabank mobile banking app.\n\nMinimum payment due: $45.00\nPayment due date: January 12, 2027')).toBeNull();
+    expect(sc('Scotiabank', 'A new e-Statement has been issued for your account.\nMinimum payment due: $45.00')).toBeNull();
     expect(sc('Scotiabank InfoAlerts', 'A withdrawal of $80.00 was made from your chequing account at ABM. Sent from InfoAlerts.').desc).not.toMatch(/info/i);
   });
   it('picks the matching account', async () => {

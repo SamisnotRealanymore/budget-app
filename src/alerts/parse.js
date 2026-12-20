@@ -12,6 +12,12 @@ const IN_WORDS = /\b(deposit(?:ed)?|refund(?:ed)?|credit(?:ed)? to|received|has 
 const OUT_WORDS = /\b(purchase|charged?|spent|withdraw(?:al|n)?|debit(?:ed)?|payment (?:made|sent)|sent(?! you)|pre-?authori[sz]ed|transaction (?:of|for)|was used|authori[sz]ation)\b/i;
 const NOT_A_TX = /\b(statement is ready|e-?statement|log ?in|sign(?:ed)? in|password|verification code|one-time|security code|new device|offer|promo|survey|newsletter|reward(?:s)? summary|payment due|minimum payment|due date|available credit|balance alert|low balance|your balance)\b/i;
 
+// "A new e-Statement has been issued… Minimum payment due: $X" and the like.
+// The amount in these is what's owed, not money spent, so they're never a transaction.
+// Only the subject and opening lines are checked: footers often say "go paperless with e-Statements".
+const STATEMENT = /\be-?statement\b(?!s)|\bstatement (?:has been |is )?(?:issued|ready|available|now available)\b|\bnew statement\b|\bminimum (?:payment|amount) (?:is )?due\b|\bpayment due date\b/i;
+const isStatement = (mail) => STATEMENT.test(tidy(mail?.subject) + ' ' + tidy(String(mail?.body || '').slice(0, 300)));
+
 function bankOf(from) {
   const f = String(from).toLowerCase();
   if (/scotiabank/.test(f)) return 'Scotiabank';
@@ -60,7 +66,7 @@ function parseScotia(mail) {
   // decide what kind of email it is from its first lines only: footers mention
   // balances, signing in, Visa cards and so on
   const head = tidy(subject + ' ' + body.slice(0, 500));
-  if (SC_SKIP.test(head)) return null;
+  if (SC_SKIP.test(head) || STATEMENT.test(head)) return null;
   if (SC_NOISE.test(head) && !SC_TXWORD.test(head)) return null;
   const am = /\$\s?([\d,]+\.\d{2})/.exec(text);
   if (!am) return null;
@@ -103,6 +109,7 @@ export function parseAlert(mail) {
   const text = subject + '\n' + body;
   const bank = bankOf(mail.from);
   if (bank === 'Scotiabank') return parseScotia(mail);
+  if (isStatement(mail)) return null;
   if (NOT_A_TX.test(subject) && !IN_WORDS.test(subject) && !OUT_WORDS.test(subject)) return null;
   const m = AMOUNT.exec(subject) || AMOUNT.exec(body);
   if (!m) return null;
