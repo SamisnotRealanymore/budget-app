@@ -1,19 +1,20 @@
+/* The privacy page. Same colours as the app (src/styles/app.css). */
 :root {
-  --bg: #f3f3f0;
+  --bg: #f4f1ed;
   --surface: #fff;
-  --fg: #141418;
-  --muted: #6b6b73;
-  --line: #e0e0db;
-  --accent: #2440c9;
+  --fg: #2a2522;
+  --muted: #6d655d;
+  --line: #eae3db;
+  --accent: #736456;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e0e11;
-    --surface: #17171b;
-    --fg: #ececef;
-    --muted: #9a9aa4;
-    --line: #2a2a31;
-    --accent: #93a4ff;
+    --bg: #161412;
+    --surface: #211e1b;
+    --fg: #eee8e2;
+    --muted: #a1968c;
+    --line: #2e2a26;
+    --accent: #c9b8a6;
   }
 }
 * {

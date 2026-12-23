@@ -70,7 +70,7 @@ export function apply(p) {
   else root.dataset.theme = p.mode;
   writeSetting(KEY, JSON.stringify(p));
   // the phone's status bar follows the page background
-  const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
+  const bg = getComputedStyle(root).backgroundColor;
   if (bg) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg));
   return p;
 }

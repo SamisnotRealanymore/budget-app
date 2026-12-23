@@ -13,7 +13,7 @@ body.authmode {
   max-width: 420px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--r-xl);
   padding: 26px 22px;
   display: flex;
   flex-direction: column;
@@ -24,14 +24,14 @@ body.authmode {
   font-family: var(--f-display);
   font-weight: 600;
   letter-spacing: -0.03em;
-  font-size: 1.6rem;
+  font-size: var(--text-3xl);
   margin: 0;
   line-height: 1.2;
 }
 .auth p {
   margin: 0;
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: var(--text-md);
 }
 .auth .brand {
   display: flex;
@@ -43,7 +43,7 @@ body.authmode {
 .auth .brand i {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   background: #8b7e72;
   color: #f6f1ea;
   display: grid;
@@ -57,7 +57,7 @@ body.authmode {
   gap: 5px;
 }
 .field label {
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--fg);
 }
@@ -65,7 +65,7 @@ body.authmode {
 .field textarea {
   border: 1px solid var(--line);
   background: var(--bg);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 12px 13px;
   font-size: 16px;
   width: 100%;
@@ -77,23 +77,23 @@ body.authmode {
   border-color: transparent;
 }
 .field .hint {
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 .err {
   background: var(--danger-soft);
   color: var(--danger);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 10px 13px;
-  font-size: 0.88rem;
+  font-size: var(--text-base);
   font-weight: 500;
 }
 .ok {
   background: var(--accent-soft);
   color: var(--fg);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 10px 13px;
-  font-size: 0.88rem;
+  font-size: var(--text-base);
 }
 .alt {
   display: flex;
@@ -105,7 +105,7 @@ body.authmode {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   color: var(--muted);
   border-top: 1px solid var(--line);
   padding-top: 12px;
@@ -117,11 +117,11 @@ body.authmode {
 }
 .rkey {
   font-family: var(--f-num);
-  font-size: 1.02rem;
+  font-size: var(--text-xl);
   line-height: 1.7;
   letter-spacing: 0.04em;
   background: var(--surface-2);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 14px;
   word-break: break-word;
   user-select: all;
@@ -131,7 +131,7 @@ body.authmode {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  font-size: 0.9rem;
+  font-size: var(--text-md);
 }
 .check input {
   width: 20px;
@@ -169,11 +169,11 @@ header.bar .wrap.shell-h {
 }
 .shell-h b {
   font-family: var(--f-display);
-  font-size: 1.15rem;
+  font-size: var(--text-2xl);
   letter-spacing: -0.02em;
 }
 .syncdot {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   display: flex;
   align-items: center;
@@ -221,36 +221,8 @@ header.bar .wrap.shell-h {
   border-top: 0;
 }
 .txl .d {
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   color: var(--muted);
-}
-.menu {
-  position: relative;
-}
-.menu .pop {
-  position: absolute;
-  right: 0;
-  top: 48px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: var(--shadow);
-  min-width: 230px;
-  padding: 6px;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-}
-.menu .pop button {
-  border: 0;
-  background: none;
-  text-align: left;
-  padding: 10px 12px;
-  border-radius: 10px;
-  font-weight: 500;
-}
-.menu .pop button:hover {
-  background: var(--surface-2);
 }
 .modal {
   position: fixed;
@@ -259,13 +231,13 @@ header.bar .wrap.shell-h {
   display: grid;
   place-items: center;
   padding: 16px;
-  z-index: 30;
+  z-index: var(--z-account);
 }
 .modal .panel {
   width: 100%;
   max-width: 420px;
   background: var(--surface);
-  border-radius: 20px;
+  border-radius: var(--r-xl);
   padding: 22px;
   display: flex;
   flex-direction: column;
@@ -273,7 +245,7 @@ header.bar .wrap.shell-h {
 }
 .mh {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--text-xl);
 }
 .row2.mid {
   align-items: center;
@@ -290,7 +262,7 @@ header.bar .wrap.shell-h {
   align-items: center;
   gap: 10px;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
 }
 .or::before,
 .or::after {
@@ -310,4 +282,14 @@ header.bar .wrap.shell-h {
   align-items: center;
   justify-content: center;
   gap: 8px;
+}
+
+/* something that can't be taken back, or is shown only once */
+.warnbox,
+.auth p.warnbox {
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  color: var(--fg);
 }

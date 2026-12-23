@@ -2,6 +2,20 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
+    v: '2026-12-23.1',
+    title: 'Safer, clearer and easier to use',
+    items: [
+      'Editing on two devices at once no longer loses anything: both edits are kept, and if they clash the app tells you.',
+      'Signing out warns you first if something on this device was never saved online.',
+      'Deleting now asks in a proper window, with no time limit. “Keep it” always backs out.',
+      'A stolen login alone can no longer change or lock your saved budget.',
+      'Cents always add up exactly, and an amount that makes no sense is refused instead of saved as something else.',
+      'Text is easier to read in light mode, every field in Add transaction has a label, and the whole app works with a keyboard or a screen reader.',
+      'The page no longer zooms in when you tap a field, and every close button looks the same.',
+      '“New e-Statement” and “Minimum payment due” emails from your bank are no longer added as transactions.',
+    ],
+  },
+  {
     v: '2026-12-08.1',
     title: 'Install the app from the tour',
     items: [

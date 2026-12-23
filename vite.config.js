@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => {
   return {
     build: {
       target: 'es2022',
+      // older phones don't know light-dark(): the build turns it into plain variables for them
+      cssTarget: ['safari15.4', 'chrome107', 'firefox104'],
       sourcemap: false,
       assetsInlineLimit: (f) => (/\.(woff2?|ttf|otf)$/.test(f) ? false : undefined),
     },

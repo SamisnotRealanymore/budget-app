@@ -1,288 +1,96 @@
-/* Colour themes, chosen in Settings. "Classic" is app.css itself.
- * Each theme has a light and a dark version; Appearance (Auto/Light/Dark)
- * picks between them the same way as the classic colours. */
+/* Colour themes, chosen in Settings. "Classic" is app.css itself. Each colour is
+ * light-dark(in light mode, in dark mode); Appearance picks between them. */
 :root[data-palette='indigo'] {
-  --bg: #f3f4f8;
-  --surface: #ffffff;
-  --surface-2: #eceef5;
-  --line: #e0e3ec;
-  --grid: #eaecf2;
-  --accent: #4f5bd5;
-  --accent-ink: #ffffff;
-  --accent-soft: #e6e8fa;
-  --hero-bg: #e8eaf7;
-  --hero-muted: #5d6280;
-  --hero-track: #cdd1ee;
-  --hero-accent: #4f5bd5;
-  --hero-line: #dde0f2;
-  --c1: #4f5bd5;
-  --chart-soft: #b9beeb;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-palette='indigo']:not([data-theme='light']) {
-    --bg: #111218;
-    --surface: #1a1b24;
-    --surface-2: #232532;
-    --line: #2f3242;
-    --grid: #272937;
-    --accent: #8c95f0;
-    --accent-ink: #12132a;
-    --accent-soft: #2a2d4d;
-    --hero-bg: #1c1e2b;
-    --hero-muted: #9ba0bf;
-    --hero-track: #333757;
-    --hero-accent: #8c95f0;
-    --hero-line: #292c3f;
-    --c1: #8c95f0;
-    --chart-soft: #454b7e;
-  }
-}
-:root[data-palette='indigo'][data-theme='dark'] {
-  --bg: #111218;
-  --surface: #1a1b24;
-  --surface-2: #232532;
-  --line: #2f3242;
-  --grid: #272937;
-  --accent: #8c95f0;
-  --accent-ink: #12132a;
-  --accent-soft: #2a2d4d;
-  --hero-bg: #1c1e2b;
-  --hero-muted: #9ba0bf;
-  --hero-track: #333757;
-  --hero-accent: #8c95f0;
-  --hero-line: #292c3f;
-  --c1: #8c95f0;
-  --chart-soft: #454b7e;
+  --bg: light-dark(#f3f4f8, #111218);
+  --surface: light-dark(#ffffff, #1a1b24);
+  --surface-2: light-dark(#eceef5, #232532);
+  --line: light-dark(#e0e3ec, #2f3242);
+  --grid: light-dark(#eaecf2, #272937);
+  --accent: light-dark(#4f5bd5, #8c95f0);
+  --accent-ink: light-dark(#ffffff, #12132a);
+  --accent-soft: light-dark(#e6e8fa, #2a2d4d);
+  --hero-bg: light-dark(#e8eaf7, #1c1e2b);
+  --hero-muted: light-dark(#5d6280, #9ba0bf);
+  --hero-track: light-dark(#cdd1ee, #333757);
+  --hero-accent: light-dark(#4f5bd5, #8c95f0);
+  --hero-line: light-dark(#dde0f2, #292c3f);
+  --c1: light-dark(#4f5bd5, #8c95f0);
+  --chart-soft: light-dark(#b9beeb, #454b7e);
 }
 :root[data-palette='forest'] {
-  --bg: #f1f4f0;
-  --surface: #ffffff;
-  --surface-2: #e5ebe3;
-  --line: #d9e1d6;
-  --grid: #e7ece5;
-  --accent: #2f6b45;
-  --accent-ink: #ffffff;
-  --accent-soft: #ddebdf;
-  --hero-bg: #e3ede4;
-  --hero-muted: #56685b;
-  --hero-track: #c8dccb;
-  --hero-accent: #2f6b45;
-  --hero-line: #d5e4d7;
-  --c1: #2f6b45;
-  --chart-soft: #a9cdb3;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-palette='forest']:not([data-theme='light']) {
-    --bg: #0d110e;
-    --surface: #151b16;
-    --surface-2: #1e261f;
-    --line: #29332a;
-    --grid: #202921;
-    --accent: #7fcb97;
-    --accent-ink: #0b1a10;
-    --accent-soft: #1d3324;
-    --hero-bg: #16201a;
-    --hero-muted: #9db3a3;
-    --hero-track: #2a3d2f;
-    --hero-accent: #7fcb97;
-    --hero-line: #233328;
-    --c1: #7fcb97;
-    --chart-soft: #2f5a3c;
-  }
-}
-:root[data-palette='forest'][data-theme='dark'] {
-  --bg: #0d110e;
-  --surface: #151b16;
-  --surface-2: #1e261f;
-  --line: #29332a;
-  --grid: #202921;
-  --accent: #7fcb97;
-  --accent-ink: #0b1a10;
-  --accent-soft: #1d3324;
-  --hero-bg: #16201a;
-  --hero-muted: #9db3a3;
-  --hero-track: #2a3d2f;
-  --hero-accent: #7fcb97;
-  --hero-line: #233328;
-  --c1: #7fcb97;
-  --chart-soft: #2f5a3c;
+  --bg: light-dark(#f1f4f0, #0d110e);
+  --surface: light-dark(#ffffff, #151b16);
+  --surface-2: light-dark(#e5ebe3, #1e261f);
+  --line: light-dark(#d9e1d6, #29332a);
+  --grid: light-dark(#e7ece5, #202921);
+  --accent: light-dark(#2f6b45, #7fcb97);
+  --accent-ink: light-dark(#ffffff, #0b1a10);
+  --accent-soft: light-dark(#ddebdf, #1d3324);
+  --hero-bg: light-dark(#e3ede4, #16201a);
+  --hero-muted: light-dark(#56685b, #9db3a3);
+  --hero-track: light-dark(#c8dccb, #2a3d2f);
+  --hero-accent: light-dark(#2f6b45, #7fcb97);
+  --hero-line: light-dark(#d5e4d7, #233328);
+  --c1: light-dark(#2f6b45, #7fcb97);
+  --chart-soft: light-dark(#a9cdb3, #2f5a3c);
 }
 :root[data-palette='ocean'] {
-  --bg: #eff4f6;
-  --surface: #ffffff;
-  --surface-2: #e2ebef;
-  --line: #d5e1e6;
-  --grid: #e5edf0;
-  --accent: #1c6e8c;
-  --accent-ink: #ffffff;
-  --accent-soft: #dcecf2;
-  --hero-bg: #e0eef3;
-  --hero-muted: #52666e;
-  --hero-track: #c3dce6;
-  --hero-accent: #1c6e8c;
-  --hero-line: #d2e6ed;
-  --c1: #1c6e8c;
-  --chart-soft: #a3cbdb;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-palette='ocean']:not([data-theme='light']) {
-    --bg: #0b1013;
-    --surface: #131a1e;
-    --surface-2: #1b252b;
-    --line: #263239;
-    --grid: #1d282e;
-    --accent: #6cc4e0;
-    --accent-ink: #06161c;
-    --accent-soft: #143340;
-    --hero-bg: #13202a;
-    --hero-muted: #97adb7;
-    --hero-track: #24404d;
-    --hero-accent: #6cc4e0;
-    --hero-line: #1e3440;
-    --c1: #6cc4e0;
-    --chart-soft: #24546a;
-  }
-}
-:root[data-palette='ocean'][data-theme='dark'] {
-  --bg: #0b1013;
-  --surface: #131a1e;
-  --surface-2: #1b252b;
-  --line: #263239;
-  --grid: #1d282e;
-  --accent: #6cc4e0;
-  --accent-ink: #06161c;
-  --accent-soft: #143340;
-  --hero-bg: #13202a;
-  --hero-muted: #97adb7;
-  --hero-track: #24404d;
-  --hero-accent: #6cc4e0;
-  --hero-line: #1e3440;
-  --c1: #6cc4e0;
-  --chart-soft: #24546a;
+  --bg: light-dark(#eff4f6, #0b1013);
+  --surface: light-dark(#ffffff, #131a1e);
+  --surface-2: light-dark(#e2ebef, #1b252b);
+  --line: light-dark(#d5e1e6, #263239);
+  --grid: light-dark(#e5edf0, #1d282e);
+  --accent: light-dark(#1c6e8c, #6cc4e0);
+  --accent-ink: light-dark(#ffffff, #06161c);
+  --accent-soft: light-dark(#dcecf2, #143340);
+  --hero-bg: light-dark(#e0eef3, #13202a);
+  --hero-muted: light-dark(#52666e, #97adb7);
+  --hero-track: light-dark(#c3dce6, #24404d);
+  --hero-accent: light-dark(#1c6e8c, #6cc4e0);
+  --hero-line: light-dark(#d2e6ed, #1e3440);
+  --c1: light-dark(#1c6e8c, #6cc4e0);
+  --chart-soft: light-dark(#a3cbdb, #24546a);
 }
 :root[data-palette='rose'] {
-  --bg: #f7f1f2;
-  --surface: #ffffff;
-  --surface-2: #efe4e7;
-  --line: #e6d8dc;
-  --grid: #f0e6e9;
-  --accent: #a23e62;
-  --accent-ink: #ffffff;
-  --accent-soft: #f4e0e7;
-  --hero-bg: #f3e3e9;
-  --hero-muted: #74596a;
-  --hero-track: #e6c9d4;
-  --hero-accent: #a23e62;
-  --hero-line: #edd6df;
-  --c1: #a23e62;
-  --chart-soft: #e0afc2;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-palette='rose']:not([data-theme='light']) {
-    --bg: #120d0f;
-    --surface: #1c1518;
-    --surface-2: #261d21;
-    --line: #33282d;
-    --grid: #2a2025;
-    --accent: #f08db0;
-    --accent-ink: #2a0c17;
-    --accent-soft: #3d1f2b;
-    --hero-bg: #22171c;
-    --hero-muted: #b79daa;
-    --hero-track: #44293a;
-    --hero-accent: #f08db0;
-    --hero-line: #33222b;
-    --c1: #f08db0;
-    --chart-soft: #6a3550;
-  }
-}
-:root[data-palette='rose'][data-theme='dark'] {
-  --bg: #120d0f;
-  --surface: #1c1518;
-  --surface-2: #261d21;
-  --line: #33282d;
-  --grid: #2a2025;
-  --accent: #f08db0;
-  --accent-ink: #2a0c17;
-  --accent-soft: #3d1f2b;
-  --hero-bg: #22171c;
-  --hero-muted: #b79daa;
-  --hero-track: #44293a;
-  --hero-accent: #f08db0;
-  --hero-line: #33222b;
-  --c1: #f08db0;
-  --chart-soft: #6a3550;
+  --bg: light-dark(#f7f1f2, #120d0f);
+  --surface: light-dark(#ffffff, #1c1518);
+  --surface-2: light-dark(#efe4e7, #261d21);
+  --line: light-dark(#e6d8dc, #33282d);
+  --grid: light-dark(#f0e6e9, #2a2025);
+  --accent: light-dark(#a23e62, #f08db0);
+  --accent-ink: light-dark(#ffffff, #2a0c17);
+  --accent-soft: light-dark(#f4e0e7, #3d1f2b);
+  --hero-bg: light-dark(#f3e3e9, #22171c);
+  --hero-muted: light-dark(#74596a, #b79daa);
+  --hero-track: light-dark(#e6c9d4, #44293a);
+  --hero-accent: light-dark(#a23e62, #f08db0);
+  --hero-line: light-dark(#edd6df, #33222b);
+  --c1: light-dark(#a23e62, #f08db0);
+  --chart-soft: light-dark(#e0afc2, #6a3550);
 }
 :root[data-palette='contrast'] {
-  --bg: #ffffff;
-  --surface: #ffffff;
-  --surface-2: #efefef;
-  --line: #000000;
-  --grid: #cfcfcf;
-  --accent: #0018c8;
-  --accent-ink: #ffffff;
-  --accent-soft: #e2e5ff;
-  --hero-bg: #ffffff;
-  --hero-muted: #222222;
-  --hero-track: #bdbdbd;
-  --hero-accent: #0018c8;
-  --hero-line: #000000;
-  --c1: #0018c8;
-  --chart-soft: #8a95ff;
-  --fg: #000000;
-  --muted: #2e2e2e;
-  --hero-fg: #000000;
-  --income: #006b35;
-  --danger: #b00000;
-  --warn: #7a4300;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-palette='contrast']:not([data-theme='light']) {
-    --bg: #000000;
-    --surface: #000000;
-    --surface-2: #1a1a1a;
-    --line: #ffffff;
-    --grid: #4a4a4a;
-    --accent: #ffe14d;
-    --accent-ink: #000000;
-    --accent-soft: #3a3300;
-    --hero-bg: #000000;
-    --hero-muted: #dddddd;
-    --hero-track: #555555;
-    --hero-accent: #ffe14d;
-    --hero-line: #ffffff;
-    --c1: #ffe14d;
-    --chart-soft: #8a7a1f;
-    --fg: #ffffff;
-    --muted: #dddddd;
-    --hero-fg: #ffffff;
-    --income: #5cf09a;
-    --danger: #ff8a80;
-    --warn: #ffc266;
-  }
-}
-:root[data-palette='contrast'][data-theme='dark'] {
-  --bg: #000000;
-  --surface: #000000;
-  --surface-2: #1a1a1a;
-  --line: #ffffff;
-  --grid: #4a4a4a;
-  --accent: #ffe14d;
-  --accent-ink: #000000;
-  --accent-soft: #3a3300;
-  --hero-bg: #000000;
-  --hero-muted: #dddddd;
-  --hero-track: #555555;
-  --hero-accent: #ffe14d;
-  --hero-line: #ffffff;
-  --c1: #ffe14d;
-  --chart-soft: #8a7a1f;
-  --fg: #ffffff;
-  --muted: #dddddd;
-  --hero-fg: #ffffff;
-  --income: #5cf09a;
-  --danger: #ff8a80;
-  --warn: #ffc266;
+  --bg: light-dark(#ffffff, #000000);
+  --surface: light-dark(#ffffff, #000000);
+  --surface-2: light-dark(#efefef, #1a1a1a);
+  --line: light-dark(#000000, #ffffff);
+  --grid: light-dark(#cfcfcf, #4a4a4a);
+  --accent: light-dark(#0018c8, #ffe14d);
+  --accent-ink: light-dark(#ffffff, #000000);
+  --accent-soft: light-dark(#e2e5ff, #3a3300);
+  --hero-bg: light-dark(#ffffff, #000000);
+  --hero-muted: light-dark(#222222, #dddddd);
+  --hero-track: light-dark(#bdbdbd, #555555);
+  --hero-accent: light-dark(#0018c8, #ffe14d);
+  --hero-line: light-dark(#000000, #ffffff);
+  --c1: light-dark(#0018c8, #ffe14d);
+  --chart-soft: light-dark(#8a95ff, #8a7a1f);
+  --fg: light-dark(#000000, #ffffff);
+  --muted: light-dark(#2e2e2e, #dddddd);
+  --hero-fg: light-dark(#000000, #ffffff);
+  --income: light-dark(#006b35, #5cf09a);
+  --danger: light-dark(#b00000, #ff8a80);
+  --warn: light-dark(#7a4300, #ffc266);
+  --danger-ink: light-dark(#ffffff, #000000);
 }
 :root[data-palette='contrast'] .card {
   border-width: 2px;
