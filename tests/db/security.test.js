@@ -11,6 +11,8 @@ import * as C from '../../src/crypto.js';
 await C.ready();
 
 const ADMIN_URL = process.env.DATABASE_URL;
+// skipped without a server, except in CI, where skipping security tests must not look like passing
+if (process.env.REQUIRE_SERVERS && !ADMIN_URL) throw new Error('Set DATABASE_URL');
 const run = ADMIN_URL ? describe : describe.skip;
 
 const A = crypto.randomUUID(),

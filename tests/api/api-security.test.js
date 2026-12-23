@@ -10,6 +10,9 @@ import * as C from '../../src/crypto.js';
 const URL_ = process.env.SUPABASE_TEST_URL,
   ANON = process.env.SUPABASE_TEST_ANON_KEY,
   SERVICE = process.env.SUPABASE_TEST_SERVICE_KEY;
+// skipped without a server, except in CI, where skipping security tests must not look like passing
+if (process.env.REQUIRE_SERVERS && !(URL_ && ANON && SERVICE))
+  throw new Error('Set SUPABASE_TEST_URL, SUPABASE_TEST_ANON_KEY and SUPABASE_TEST_SERVICE_KEY');
 const run = URL_ && ANON && SERVICE ? describe : describe.skip;
 const client = () => createClient(URL_, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
 const rid = () => crypto.randomBytes(16).toString('base64url');

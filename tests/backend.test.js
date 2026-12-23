@@ -9,10 +9,14 @@ class MemStore {
     this.items = new Map();
     this.dataKey = new Uint8Array(32).fill(7);
     this.status = 'idle';
+    this.clashes = [];
   }
   async batch(puts = [], removes = []) {
     puts.forEach(({ id, value }) => this.items.set(id, structuredClone(value)));
     removes.forEach((id) => this.items.delete(id));
+  }
+  reportClash(value, clashes) {
+    this.clashes.push(...clashes);
   }
   get(id) {
     const v = this.items.get(id);
@@ -459,5 +463,53 @@ describe('stop using a category', () => {
     expect(d.budgets[ym]?.Nicotine).toBeUndefined();
     await b.archiveCategory('Nicotine', false);
     expect(b.getAll().cats.find((c) => c.name === 'Nicotine').archived).toBe('');
+  });
+});
+
+describe('amounts', () => {
+  const lunch = { date: '2026-12-01', cat: '', desc: 'Lunch', account: 'Chequing' };
+  it.each([NaN, Infinity, 0, 0.001, 'abc', undefined, 1e12])('refuses %s, and saves nothing', async (amount) => {
+    const b = await fresh();
+    await expect((async () => add(b, { ...lunch, amount }))()).rejects.toThrow(/amount/);
+    expect(b.getAll().tx).toHaveLength(0);
+  });
+  it('keeps whole cents', async () => {
+    const b = await fresh();
+    await add(b, { ...lunch, amount: 1.005 });
+    expect(txOf(b, 'Lunch')[4]).toBe(1.01);
+  });
+  it('refuses a transaction without a date', async () => {
+    const b = await fresh();
+    await expect((async () => add(b, { ...lunch, amount: 5, date: '' }))()).rejects.toThrow(/date/);
+  });
+});
+
+describe('an edit that started before another device changed the same transaction', () => {
+  async function editedElsewhere(mine) {
+    const b = await fresh();
+    const before = {
+      date: '2026-12-01',
+      cat: '',
+      desc: 'Lunch',
+      amount: 12,
+      account: 'Chequing',
+      notes: '',
+      source: 'Manual',
+    };
+    await add(b, before);
+    const row = txOf(b, 'Lunch')[0];
+    await b.store.batch([{ id: row, value: { ...b.store.items.get(row), account: 'Savings', amount: 15 } }]);
+    await b.applyChanges([{ ref: { row, ...before }, tx: { ...before, ...mine } }]);
+    return { saved: b.store.get(row), clashes: b.store.clashes };
+  }
+  it('changes only what was edited here', async () => {
+    const { saved, clashes } = await editedElsewhere({ desc: 'Lunch with a friend' });
+    expect(saved).toMatchObject({ desc: 'Lunch with a friend', account: 'Savings', amount: 15 });
+    expect(clashes).toHaveLength(0);
+  });
+  it('reports it when both changed the same thing', async () => {
+    const { saved, clashes } = await editedElsewhere({ amount: 20 });
+    expect(saved).toMatchObject({ amount: 20, account: 'Savings' });
+    expect(clashes).toEqual([{ field: 'amount', kept: 20, other: 15 }]);
   });
 });
