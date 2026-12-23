@@ -30,14 +30,21 @@ function mergeList(base, mine, theirs) {
 
 function mergeFields(base, mine, theirs, path, clashes) {
   const out = {};
-  const take = (key, value) => { if (value !== undefined) out[key] = value; };
+  const take = (key, value) => {
+    if (value !== undefined) out[key] = value;
+  };
   for (const key of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
-    const b = base[key], m = mine[key], t = theirs[key];
+    const b = base[key],
+      m = mine[key],
+      t = theirs[key];
     if (same(m, t) || same(t, b)) take(key, m);
     else if (same(m, b)) take(key, t);
     else if (isObject(m) && isObject(t)) take(key, mergeFields(isObject(b) ? b : {}, m, t, [...path, key], clashes));
     else if (isList(m) && isList(t)) take(key, mergeList(isList(b) ? b : [], m, t));
-    else { take(key, m); clashes.push({ field: [...path, key].join('.'), kept: m, other: t }); }
+    else {
+      take(key, m);
+      clashes.push({ field: [...path, key].join('.'), kept: m, other: t });
+    }
   }
   return out;
 }
@@ -49,7 +56,9 @@ export function mergeRecord(base, mine, theirs) {
   const unit = TOGETHER[mine.kind] || [];
   const changed = (side) => unit.some((k) => !same(side[k], from[k]));
   if (changed(mine) && changed(theirs)) {
-    unit.filter((k) => !same(mine[k], theirs[k])).forEach((k) => clashes.push({ field: k, kept: mine[k], other: theirs[k] }));
+    unit
+      .filter((k) => !same(mine[k], theirs[k]))
+      .forEach((k) => clashes.push({ field: k, kept: mine[k], other: theirs[k] }));
     theirs = { ...theirs, ...Object.fromEntries(unit.map((k) => [k, mine[k]])) };
   }
   return { value: mergeFields(from, mine, theirs, [], clashes), clashes };

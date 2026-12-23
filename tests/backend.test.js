@@ -5,10 +5,26 @@ import { Backend, matchRule, cleanName, isCardPayment } from '../src/budget/back
 
 // A Store stand-in: same methods the backend uses, kept in memory.
 class MemStore {
-  constructor() { this.items = new Map(); this.dataKey = new Uint8Array(32).fill(7); this.status = 'idle'; }
-  async batch(puts = [], removes = []) { puts.forEach(({ id, value }) => this.items.set(id, structuredClone(value))); removes.forEach((id) => this.items.delete(id)); }
-  get(id) { const v = this.items.get(id); return v ? { id, ...v } : null; }
-  all(kind) { const out = []; this.items.forEach((v, id) => { if (!kind || v.kind === kind) out.push({ id, ...v }); }); return out; }
+  constructor() {
+    this.items = new Map();
+    this.dataKey = new Uint8Array(32).fill(7);
+    this.status = 'idle';
+  }
+  async batch(puts = [], removes = []) {
+    puts.forEach(({ id, value }) => this.items.set(id, structuredClone(value)));
+    removes.forEach((id) => this.items.delete(id));
+  }
+  get(id) {
+    const v = this.items.get(id);
+    return v ? { id, ...v } : null;
+  }
+  all(kind) {
+    const out = [];
+    this.items.forEach((v, id) => {
+      if (!kind || v.kind === kind) out.push({ id, ...v });
+    });
+    return out;
+  }
 }
 
 beforeAll(() => C.ready());
@@ -35,7 +51,9 @@ describe('setup', () => {
   });
   it('does not add starter categories when data already exists', async () => {
     const s = new MemStore();
-    await s.batch([{ id: 'x'.repeat(22), value: { kind: 'cat', name: 'Mine', type: 'expense', group: 'G', order: 1 } }]);
+    await s.batch([
+      { id: 'x'.repeat(22), value: { kind: 'cat', name: 'Mine', type: 'expense', group: 'G', order: 1 } },
+    ]);
     const b = new Backend(s);
     await b.ensureSetup();
     expect(b.getAll().cats.map((c) => c.name)).toEqual(['Mine', 'Transfer']);
@@ -63,7 +81,12 @@ describe('transactions', () => {
     await add(b, { date: '2026-12-01', cat: 'Groceries', desc: 'Loblaws', amount: 52.3, account: 'Chequing' });
     const r = txOf(b, 'Loblaws');
     expect(r.slice(1, 6)).toEqual(['2026-12-01', 'Groceries', 'Loblaws', 52.3, 'Chequing']);
-    await b.applyChanges([{ ref: { row: r[0] }, tx: { date: '2026-12-01', cat: 'Eating out', desc: 'Loblaws deli', amount: 12, account: 'Chequing' } }]);
+    await b.applyChanges([
+      {
+        ref: { row: r[0] },
+        tx: { date: '2026-12-01', cat: 'Eating out', desc: 'Loblaws deli', amount: 12, account: 'Chequing' },
+      },
+    ]);
     expect(b.getAll().tx).toHaveLength(1);
     expect(txOf(b, 'Loblaws deli')[2]).toBe('Eating out');
     const r2 = txOf(b, 'Loblaws deli');
@@ -80,21 +103,43 @@ describe('transactions', () => {
     const b = await fresh();
     await add(b, { date: '2026-12-02', cat: '', desc: 'A', amount: 5, account: 'Chequing', bank: 'X' });
     await add(b, { date: '2026-12-02', cat: '', desc: 'B', amount: 5, account: 'Chequing', bank: 'Y' });
-    await b.applyChanges([{ ref: { row: 0, date: '2026-12-02', amount: 5, account: 'Chequing', bank: 'Y', desc: 'B' }, tx: { date: '2026-12-02', cat: 'Gifts', desc: 'B', amount: 5, account: 'Chequing', bank: 'Y' } }]);
+    await b.applyChanges([
+      {
+        ref: { row: 0, date: '2026-12-02', amount: 5, account: 'Chequing', bank: 'Y', desc: 'B' },
+        tx: { date: '2026-12-02', cat: 'Gifts', desc: 'B', amount: 5, account: 'Chequing', bank: 'Y' },
+      },
+    ]);
     expect(txOf(b, 'B')[2]).toBe('Gifts');
     expect(txOf(b, 'A')[2]).toBe('');
   });
   it('refuses a change to a transaction that no longer exists', async () => {
     const b = await fresh();
-    await expect(b.applyChanges([{ ref: { row: 0, date: '2026-01-01', amount: 1, account: '' }, tx: null }])).rejects.toThrow(/NOT_FOUND/);
+    await expect(
+      b.applyChanges([{ ref: { row: 0, date: '2026-01-01', amount: 1, account: '' }, tx: null }]),
+    ).rejects.toThrow(/NOT_FOUND/);
   });
   it('learns a rule and files matching rows with it', async () => {
     const b = await fresh();
-    await add(b, { date: '2026-12-03', cat: 'Eating out', desc: 'Tims', amount: 3, account: 'Chequing', bank: 'TIM HORTONS #123' });
+    await add(b, {
+      date: '2026-12-03',
+      cat: 'Eating out',
+      desc: 'Tims',
+      amount: 3,
+      account: 'Chequing',
+      bank: 'TIM HORTONS #123',
+    });
     await b.applyChanges([], { kw: 'tim hortons', cat: 'Eating out', rename: 'Tims' });
-    await b.applyChanges([], { kw: 'TIM HORTONS', cat: 'Groceries' });   // duplicate keyword ignored
+    await b.applyChanges([], { kw: 'TIM HORTONS', cat: 'Groceries' }); // duplicate keyword ignored
     expect(b.getAll().rules).toHaveLength(1);
-    await add(b, { date: '2026-12-04', cat: '', desc: 'Tim Hortons', amount: 2.5, account: 'Chequing', bank: 'TIM  HORTONS* 456', notes: '' });
+    await add(b, {
+      date: '2026-12-04',
+      cat: '',
+      desc: 'Tim Hortons',
+      amount: 2.5,
+      account: 'Chequing',
+      bank: 'TIM  HORTONS* 456',
+      notes: '',
+    });
     expect(await b.reapplyRulesApp()).toBe(1);
     expect(b.getAll().tx.filter((r) => r[2] === 'Eating out')).toHaveLength(2);
   });
@@ -146,7 +191,12 @@ describe('budgets and categories', () => {
     await b.saveGoal(null, { name: 'Trip', target: 2000, monthly: 150, due: '2027-06-01', start: 100 });
     let d = b.getAll();
     expect(d.cats.find((c) => c.name === 'Trip').kind).toBe('savings');
-    expect(d.goals.find((g) => g.name === 'Trip')).toMatchObject({ target: 2000, monthly: 150, due: '2027-06', start: 100 });
+    expect(d.goals.find((g) => g.name === 'Trip')).toMatchObject({
+      target: 2000,
+      monthly: 150,
+      due: '2027-06',
+      start: 100,
+    });
     await b.saveGoal('Trip', { name: 'Japan trip', target: 2500, monthly: 150, due: '', start: 100 });
     d = b.getAll();
     expect(d.goals.filter((g) => /trip/i.test(g.name)).map((g) => g.name)).toEqual(['Japan trip']);
@@ -163,7 +213,15 @@ describe('statement import (never counted twice)', () => {
     const b = await fresh();
     await b.applyChanges([], { kw: 'LOBLAWS', cat: 'Groceries', rename: 'Loblaws' });
     // a bank alert already logged this purchase two days earlier, with no store name
-    await add(b, { date: '2026-11-03', cat: '', desc: 'Debit purchase', amount: 40, account: 'Chequing', source: 'Alert', bank: '' });
+    await add(b, {
+      date: '2026-11-03',
+      cat: '',
+      desc: 'Debit purchase',
+      amount: 40,
+      account: 'Chequing',
+      source: 'Alert',
+      bank: '',
+    });
     const rows = [
       { date: '2026-11-05', desc: 'LOBLAWS #1234 TORONTO', amount: 40 },
       { date: '2026-11-06', desc: 'NETFLIX.COM', amount: 16.99 },
@@ -175,7 +233,13 @@ describe('statement import (never counted twice)', () => {
     const d = b.getAll();
     const alert = d.tx.find((t) => t[7] === 'Alert ✓');
     expect(alert.slice(2, 5)).toEqual(['Groceries', 'Loblaws', 40]);
-    expect(d.tx.find((t) => t[8] === 'MB-CREDIT CARD/LOC PAY.').slice(2, 7)).toEqual(['Transfer', 'Mb-Credit Card/Loc Pay.', 300, 'Chequing', 'Card payment']);
+    expect(d.tx.find((t) => t[8] === 'MB-CREDIT CARD/LOC PAY.').slice(2, 7)).toEqual([
+      'Transfer',
+      'Mb-Credit Card/Loc Pay.',
+      300,
+      'Chequing',
+      'Card payment',
+    ]);
     expect(d.tx.find((t) => t[8] === 'E-TRANSFER FROM SAM')[6]).toBe('Money in');
     // the same statement again adds nothing
     r = await b.importTransactions({ account: 'Chequing', rows: rows.slice(1) });
@@ -184,10 +248,28 @@ describe('statement import (never counted twice)', () => {
   it('treats something typed in by hand as already logged', async () => {
     const b = await fresh();
     await add(b, { date: '2026-11-01', cat: 'Groceries', desc: 'Loblaws', amount: 52.3, account: 'Chequing' });
-    const r = await b.importTransactions({ account: 'Chequing', rows: [{ date: '2026-11-02', desc: 'LOBLAWS #1', amount: 52.3 }] });
+    const r = await b.importTransactions({
+      account: 'Chequing',
+      rows: [{ date: '2026-11-02', desc: 'LOBLAWS #1', amount: 52.3 }],
+    });
     expect(r).toEqual({ added: 0, dupes: 1, uncat: 0 });
-    expect(txOf(b, 'Loblaws').slice(2, 9)).toEqual(['Groceries', 'Loblaws', 52.3, 'Chequing', '', 'Manual', 'LOBLAWS #1']);
-    expect((await b.importTransactions({ account: 'Chequing', rows: [{ date: '2026-11-02', desc: 'LOBLAWS #1', amount: 52.3 }] })).added).toBe(0);
+    expect(txOf(b, 'Loblaws').slice(2, 9)).toEqual([
+      'Groceries',
+      'Loblaws',
+      52.3,
+      'Chequing',
+      '',
+      'Manual',
+      'LOBLAWS #1',
+    ]);
+    expect(
+      (
+        await b.importTransactions({
+          account: 'Chequing',
+          rows: [{ date: '2026-11-02', desc: 'LOBLAWS #1', amount: 52.3 }],
+        })
+      ).added,
+    ).toBe(0);
   });
   it('helpers behave like the Sheet', () => {
     expect(matchRule('UBER* EATS TORONTO', [{ kw: 'UBER EATS', cat: 'Eating out' }])?.cat).toBe('Eating out');
@@ -201,7 +283,12 @@ describe('settings', () => {
   it('saves theme, accounts and budget start; renaming an account updates its transactions', async () => {
     const b = await fresh();
     await add(b, { date: '2026-12-01', cat: 'Groceries', desc: 'Food', amount: 10, account: 'Chequing' });
-    await b.saveSettings({ prefs: { theme: 'forest', mode: 'dark' }, budgetStart: '2026-01', accounts: ['Chequing', ' Visa ', ''], junk: 1 });
+    await b.saveSettings({
+      prefs: { theme: 'forest', mode: 'dark' },
+      budgetStart: '2026-01',
+      accounts: ['Chequing', ' Visa ', ''],
+      junk: 1,
+    });
     let d = b.getAll();
     expect(d.prefs).toMatchObject({ theme: 'forest', mode: 'dark', currency: 'CAD', lockMin: 15 });
     expect(d.budgetStart).toBe('2026-01');
@@ -230,7 +317,9 @@ describe('dates use the device clock, not UTC', () => {
       const evening = new Date('2026-12-02T05:30:00Z');   // 11:30 PM on Dec 1 in Saskatchewan (UTC-6 all year)
       console.log(JSON.stringify([localDay(evening), localStamp(evening), localDay(new Date(2026, 0, 5))]));
     })`;
-    const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, TZ: 'America/Regina' } }).toString();
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], {
+      env: { ...process.env, TZ: 'America/Regina' },
+    }).toString();
     expect(JSON.parse(out)).toEqual(['2026-12-01', '2026-12-01T23:30', '2026-01-05']);
   });
 });
@@ -267,7 +356,14 @@ describe('debts', () => {
     await b.saveDebt(null, { name: 'Student loan', balance: 12000, rate: 6.5, min: 140, due: 15, cat: '+' });
     const d = b.getAll();
     expect(d.debts).toHaveLength(1);
-    expect(d.debts[0]).toMatchObject({ name: 'Student loan', balance: 12000, rate: 6.5, min: 140, due: 15, cat: 'Student loan' });
+    expect(d.debts[0]).toMatchObject({
+      name: 'Student loan',
+      balance: 12000,
+      rate: 6.5,
+      min: 140,
+      due: 15,
+      cat: 'Student loan',
+    });
     expect(d.cats.find((c) => c.name === 'Student loan')).toMatchObject({ kind: 'expense', group: 'Debt' });
     expect(d.defaults['Student loan']).toBe(140);
   });
@@ -298,15 +394,21 @@ describe('first-time setup', () => {
   it('keeps what you picked, drops starters you did not, and remembers it is done', async () => {
     const b = await fresh();
     expect(b.getAll().setupDone).toBe(false);
-    await b.applySetup({ cats: [
-      { name: 'Groceries', group: 'Essentials', def: 400, fixed: false },
-      { name: 'Rent', group: 'Essentials', def: 900, fixed: true },
-      { name: 'Tuition', group: 'School', side: true, fixed: true },
-      { name: 'Gym', group: 'Non-essentials', def: 40 },
-    ], income: ['Paycheque'] });
+    await b.applySetup({
+      cats: [
+        { name: 'Groceries', group: 'Essentials', def: 400, fixed: false },
+        { name: 'Rent', group: 'Essentials', def: 900, fixed: true },
+        { name: 'Tuition', group: 'School', side: true, fixed: true },
+        { name: 'Gym', group: 'Non-essentials', def: 40 },
+      ],
+      income: ['Paycheque'],
+    });
     const d = b.getAll();
     expect(d.setupDone).toBe(true);
-    const exp = d.cats.filter((c) => c.kind === 'expense').map((c) => c.name).sort();
+    const exp = d.cats
+      .filter((c) => c.kind === 'expense')
+      .map((c) => c.name)
+      .sort();
     expect(exp).toEqual(['Groceries', 'Gym', 'Rent', 'Tuition']);
     expect(d.cats.find((c) => c.name === 'Rent')).toMatchObject({ fixed: true, side: false });
     expect(d.cats.find((c) => c.name === 'Tuition')).toMatchObject({ side: true, group: 'School' });
@@ -350,7 +452,7 @@ describe('stop using a category', () => {
     await b.saveBudgetApp?.('2025-03', { Nicotine: 60 });
     await b.saveBudgetApp?.(ym, { Nicotine: 60 });
     await b.archiveCategory('Nicotine', true);
-    let d = b.getAll();
+    const d = b.getAll();
     expect(d.cats.find((c) => c.name === 'Nicotine').archived).toBe(ym);
     expect(txOf(b, 'Vape shop')[2]).toBe('Nicotine');
     expect(d.budgets['2025-03']?.Nicotine).toBe(60);

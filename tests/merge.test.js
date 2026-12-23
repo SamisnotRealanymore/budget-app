@@ -21,26 +21,42 @@ describe('mergeRecord', () => {
   });
   it('never mixes an amount from one device with a category from the other', () => {
     // there: filed as income, which flips the sign; here: only the amount changed
-    const { value, clashes } = mergeRecord({ ...tx, amount: -50, notes: 'Refund' }, { ...tx, amount: -55, notes: 'Refund' }, { ...tx, cat: 'Paycheque', amount: 50, notes: 'Money in' });
+    const { value, clashes } = mergeRecord(
+      { ...tx, amount: -50, notes: 'Refund' },
+      { ...tx, amount: -55, notes: 'Refund' },
+      { ...tx, cat: 'Paycheque', amount: 50, notes: 'Money in' },
+    );
     expect(value).toMatchObject({ cat: 'Groceries', amount: -55, notes: 'Refund' });
     expect(clashes.map((c) => c.field)).toEqual(['cat', 'amount', 'notes']);
   });
   it("combines a month's budgets category by category", () => {
     const b = (values) => ({ kind: 'budget', month: '2026-12', values });
-    const { value, clashes } = mergeRecord(b({ Rent: 900, Food: 300 }), b({ Rent: 950, Food: 300 }), b({ Rent: 900, Food: 350, Gym: 40 }));
+    const { value, clashes } = mergeRecord(
+      b({ Rent: 900, Food: 300 }),
+      b({ Rent: 950, Food: 300 }),
+      b({ Rent: 900, Food: 350, Gym: 40 }),
+    );
     expect(value.values).toEqual({ Rent: 950, Food: 350, Gym: 40 });
     expect(clashes).toEqual([]);
   });
   it('keeps a field that was removed on one device removed', () => {
     const cat = { kind: 'cat', name: 'Gym', archived: '2026-12' };
-    expect(mergeRecord(cat, { kind: 'cat', name: 'Gym' }, { ...cat, def: 40 }).value).toEqual({ kind: 'cat', name: 'Gym', def: 40 });
+    expect(mergeRecord(cat, { kind: 'cat', name: 'Gym' }, { ...cat, def: 40 }).value).toEqual({
+      kind: 'cat',
+      name: 'Gym',
+      def: 40,
+    });
   });
   it('keeps accounts added and removed on both devices', () => {
     const s = (accounts) => ({ kind: 'settings', accounts });
     expect(mergeRecord(s(['A', 'B']), s(['A', 'B', 'C']), s(['B', 'D'])).value.accounts).toEqual(['B', 'C', 'D']);
   });
   it('works when both devices created the record', () => {
-    const { value } = mergeRecord(null, { kind: 'budget', values: { Rent: 900 } }, { kind: 'budget', values: { Food: 300 } });
+    const { value } = mergeRecord(
+      null,
+      { kind: 'budget', values: { Rent: 900 } },
+      { kind: 'budget', values: { Food: 300 } },
+    );
     expect(value).toEqual({ kind: 'budget', values: { Rent: 900, Food: 300 } });
   });
 });

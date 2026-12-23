@@ -1,0 +1,7 @@
+dist/
+supabase/
+package-lock.json
+*.md
+*.svg
+tests/fixtures/
+.github/

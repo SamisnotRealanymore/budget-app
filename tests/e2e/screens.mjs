@@ -17,11 +17,21 @@ const problems = [];
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await ctx.newPage();
-page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('console', (m) => {
+  if (m.type() === 'error') problems.push('console: ' + m.text());
+});
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 let n = 0;
-const shot = async (name) => { if (SHOTS) await page.waitForTimeout(450); if (SHOTS) await page.screenshot({ path: `${SHOTS}/s${String(++n).padStart(2, '0')}-${name}.png` }); };
-const settled = () => page.waitForFunction(() => !/Saving|Updating/.test(document.querySelector('#mlabel small')?.textContent || ''), null, { timeout: 15000 });
+const shot = async (name) => {
+  if (SHOTS) await page.waitForTimeout(450);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/s${String(++n).padStart(2, '0')}-${name}.png` });
+};
+const settled = () =>
+  page.waitForFunction(
+    () => !/Saving|Updating/.test(document.querySelector('#mlabel small')?.textContent || ''),
+    null,
+    { timeout: 15000 },
+  );
 const tab = (name) => page.locator('#nav').getByRole('button', { name, exact: true }).click();
 const ym = new Date().toLocaleDateString('en-CA').slice(0, 7);
 const day = (d) => `${ym}-${String(d).padStart(2, '0')}`;
@@ -30,13 +40,17 @@ async function latestMail(to) {
   for (let i = 0; i < 40; i++) {
     const list = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent('to:' + to)}`)).json();
     const m = (list.messages || [])[0];
-    if (m) { const f = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json(); return (f.HTML || f.Text).match(/href="([^"]+)"/)[1].replace(/&amp;/g, '&'); }
+    if (m) {
+      const f = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
+      return (f.HTML || f.Text).match(/href="([^"]+)"/)[1].replace(/&amp;/g, '&');
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error('no email');
 }
 async function addTx(amount, desc, cat, date) {
-  await page.getByRole('button', { name: 'Menu', exact: true }).first().click(); await page.locator('#layer [data-a=add]').click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
+  await page.locator('#layer [data-a=add]').click();
   await page.fill('#e-amt', amount);
   await page.fill('#e-desc', desc);
   if (cat) await page.selectOption('#e-cat', cat);
@@ -55,7 +69,9 @@ async function unlockAfterReload() {
 // sign up and open the app
 await page.goto(APP);
 await page.getByRole('button', { name: 'Create an account' }).click();
-await page.fill('#email', email); await page.fill('#password', PW); await page.fill('#password2', PW);
+await page.fill('#email', email);
+await page.fill('#password', PW);
+await page.fill('#password2', PW);
 await page.getByRole('button', { name: 'Create account' }).click();
 await page.getByText('Check your email').waitFor();
 await page.goto(await latestMail(email));
@@ -64,7 +80,15 @@ await page.getByRole('button', { name: 'Unlock' }).click();
 const rk = (await page.locator('#rkey').innerText({ timeout: 15000 })).trim();
 await page.fill('#last4', rk.slice(-4));
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
-await page.locator('[data-a=tourskip]').click({ timeout: 20000 }).catch(() => {}); for (let k = 0; k < 2; k++) await page.locator('[data-a=suskip]').click({ timeout: 3000 }).catch(() => {});   // skip the first-time setup
+await page
+  .locator('[data-a=tourskip]')
+  .click({ timeout: 20000 })
+  .catch(() => {});
+for (let k = 0; k < 2; k++)
+  await page
+    .locator('[data-a=suskip]')
+    .click({ timeout: 3000 })
+    .catch(() => {}); // skip the first-time setup
 await page.locator('#nav').waitFor({ timeout: 15000 });
 await settled();
 await shot('overview-empty');
@@ -94,7 +118,13 @@ await shot('activity');
 
 // 3b. money in / money out can always be flipped
 await page.locator('[data-a=row]', { hasText: 'Loblaws' }).first().click();
-await page.locator('[data-a=edir][data-v=in]').click({ timeout: 8000 }).catch(async (e) => { console.log(problems, await page.locator('#layer').innerHTML()); throw e; });
+await page
+  .locator('[data-a=edir][data-v=in]')
+  .click({ timeout: 8000 })
+  .catch(async (e) => {
+    console.log(problems, await page.locator('#layer').innerHTML());
+    throw e;
+  });
 await page.getByText('Money back: takes it off Groceries').waitFor();
 await shot('edit-money-in');
 await page.locator('[data-a=esave]').click();
@@ -107,7 +137,13 @@ await settled();
 assert.match(await page.locator('[data-a=row]', { hasText: 'Loblaws' }).first().innerText(), /−\$52\.30/);
 // an uncategorized row can be flipped too
 await page.locator('[data-a=row]', { hasText: 'Mystery charge' }).first().click();
-await page.locator('[data-a=edir][data-v=in]').click({ timeout: 8000 }).catch(async (e) => { console.log(problems, await page.locator('#layer').innerHTML()); throw e; });
+await page
+  .locator('[data-a=edir][data-v=in]')
+  .click({ timeout: 8000 })
+  .catch(async (e) => {
+    console.log(problems, await page.locator('#layer').innerHTML());
+    throw e;
+  });
 await page.locator('[data-a=esave]').click();
 await settled();
 assert.match(await page.locator('[data-a=row]', { hasText: 'Mystery charge' }).first().innerText(), /\+\$18/);
@@ -115,7 +151,9 @@ assert.match(await page.locator('[data-a=row]', { hasText: 'Mystery charge' }).f
 // 3c. a category on Overview shows only this month's transactions in it
 await tab('Overview');
 await page.locator('#main [data-a=catdetail][data-c=Groceries]').first().click();
-await page.locator('#ov h3', { hasText: new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }) }).waitFor();
+await page
+  .locator('#ov h3', { hasText: new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }) })
+  .waitFor();
 assert.equal(await page.locator('#ov [data-a=row]').count(), 1);
 await shot('category-month');
 await page.locator('#ov [data-a=closeov]').first().click();
@@ -162,7 +200,7 @@ await settled();
 await tab('Activity');
 await page.locator('[data-a=row]', { hasText: 'Mystery charge' }).first().click();
 await page.locator('[data-a=edel]').click();
-await page.locator('[data-a=edel]').click();   // tap again to confirm
+await page.locator('[data-a=edel]').click(); // tap again to confirm
 await settled();
 assert.equal(await page.locator('#main').getByText('Mystery charge').count(), 0);
 await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
@@ -175,7 +213,10 @@ await settled();
 // 6. import a statement (CSV), skipping what's already logged
 const dir = mkdtempSync(join(tmpdir(), 'stmt-'));
 const csv = join(dir, 'statement.csv');
-writeFileSync(csv, `Date,Description,Amount\n${day(2)},LOBLAWS #1234,-52.30\n${day(3)},NETFLIX.COM,-16.99\n${day(4)},PAYMENT - THANK YOU,300.00\n`);
+writeFileSync(
+  csv,
+  `Date,Description,Amount\n${day(2)},LOBLAWS #1234,-52.30\n${day(3)},NETFLIX.COM,-16.99\n${day(4)},PAYMENT - THANK YOU,300.00\n`,
+);
 await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
 await page.locator('#layer [data-t=settings]').click();
 await page.locator('#main [data-a=import]').click();
@@ -190,7 +231,8 @@ await settled();
 // 7. everything is still there after locking and unlocking (it came back from the encrypted copy)
 await unlockAfterReload();
 await tab('Activity');
-for (const t of ['Pay day', 'Loblaws', 'Mystery charge', 'Netflix.com']) await page.getByText(t, { exact: false }).first().waitFor();
+for (const t of ['Pay day', 'Loblaws', 'Mystery charge', 'Netflix.com'])
+  await page.getByText(t, { exact: false }).first().waitFor();
 await tab('Budget');
 assert.match(await page.locator('#main').innerText(), /400/);
 await tab('Goals');
@@ -202,7 +244,10 @@ await page.locator('#layer [data-t=settings]').click();
 await page.getByRole('heading', { name: 'Settings' }).waitFor();
 await page.locator('[data-a=ptheme][data-v=forest]').click();
 await page.locator('[data-a=pmode][data-v=dark]').click();
-assert.equal(await page.evaluate(() => document.documentElement.dataset.palette + '/' + document.documentElement.dataset.theme), 'forest/dark');
+assert.equal(
+  await page.evaluate(() => document.documentElement.dataset.palette + '/' + document.documentElement.dataset.theme),
+  'forest/dark',
+);
 await shot('settings-forest-dark');
 await page.fill('#acct-new', 'Visa');
 await page.locator('form[data-a=acctadd] button').click();
@@ -224,7 +269,8 @@ const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 860 } }
 const p2 = await ctx2.newPage();
 p2.on('pageerror', (e) => problems.push('p2 pageerror: ' + e.message));
 await p2.goto(APP);
-await p2.fill('#email', email); await p2.fill('#password', PW);
+await p2.fill('#email', email);
+await p2.fill('#password', PW);
 await p2.getByRole('button', { name: 'Sign in' }).click();
 await p2.locator('#main').getByText('Netflix.com').first().waitFor({ timeout: 20000 });
 await p2.waitForFunction(() => document.documentElement.dataset.palette === 'forest', null, { timeout: 10000 });
@@ -258,5 +304,8 @@ await tab('Goals');
 await page.getByText('Trip & fun').first().waitFor();
 
 await browser.close();
-if (problems.length) { console.error('Problems:\n' + problems.join('\n')); process.exit(1); }
+if (problems.length) {
+  console.error('Problems:\n' + problems.join('\n'));
+  process.exit(1);
+}
 console.log('Screens OK for', email);

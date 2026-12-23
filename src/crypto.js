@@ -26,7 +26,10 @@ const KDF_PARAMS = { 1: { ops: 3, mem: 64 * 1024 * 1024 } };
 
 let sodium;
 export async function ready() {
-  if (!sodium) { await sodiumLib.ready; sodium = sodiumLib; }
+  if (!sodium) {
+    await sodiumLib.ready;
+    sodium = sodiumLib;
+  }
   return sodium;
 }
 function s() {
@@ -40,7 +43,9 @@ export const fromB64 = (str) => s().from_base64(str, B64());
 const utf8 = (str) => s().from_string(str);
 
 export function normalizeEmail(email) {
-  return String(email || '').trim().toLowerCase();
+  return String(email || '')
+    .trim()
+    .toLowerCase();
 }
 
 /** Salt is derived from the email so the client can compute keys before login. */
@@ -75,11 +80,14 @@ export function newRecoveryKey() {
   return out.join('').match(/.{4}/g).join('-');
 }
 export function cleanRecoveryKey(text) {
-  return String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return String(text || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
 }
 function recoveryWrapKey(recoveryKey) {
   const clean = cleanRecoveryKey(recoveryKey);
-  if (clean.length !== 52 || [...clean].some((c) => !ALPHA.includes(c))) throw new Error('That recovery key doesn\'t look right. It has 52 letters and numbers.');
+  if (clean.length !== 52 || [...clean].some((c) => !ALPHA.includes(c)))
+    throw new Error("That recovery key doesn't look right. It has 52 letters and numbers.");
   // The recovery key is already high-entropy, so a fast keyed hash is enough.
   return s().crypto_generichash(32, utf8(clean), utf8('budget-app/v1/recovery-wrap'));
 }
@@ -102,7 +110,7 @@ export function open(key, sealedB64, ad) {
   const ct = buf.slice(1 + n);
   try {
     return s().crypto_aead_xchacha20poly1305_ietf_decrypt(null, ct, utf8(ad), nonce, key);
-  } catch (e) {
+  } catch {
     throw new Error('Could not unlock: wrong key or the data was tampered with');
   }
 }
@@ -141,8 +149,11 @@ export function unlockWithWrapKey(stored, wrapKey) {
 
 export function unlockWithPassword(stored, email, password) {
   const { wrapKey } = deriveFromPassword(email, password, stored.kdf_version);
-  try { return open(wrapKey, stored.wrapped_key_pw, 'keyring/pw'); }
-  finally { s().memzero(wrapKey); }
+  try {
+    return open(wrapKey, stored.wrapped_key_pw, 'keyring/pw');
+  } finally {
+    s().memzero(wrapKey);
+  }
 }
 
 export function unlockWithRecovery(stored, recoveryKey) {
@@ -179,8 +190,11 @@ export function sealAlert(publicKeyB64, text) {
 export function openAlert(stored, dataKey, sealedB64) {
   const secret = open(dataKey, stored.alert_secret_enc, 'keyring/alert-secret');
   const pub = fromB64(stored.alert_public_key);
-  try { return s().to_string(s().crypto_box_seal_open(fromB64(sealedB64), pub, secret)); }
-  finally { s().memzero(secret); }
+  try {
+    return s().to_string(s().crypto_box_seal_open(fromB64(sealedB64), pub, secret));
+  } finally {
+    s().memzero(secret);
+  }
 }
 
 // The Gmail script can't run libsodium, so it uses TweetNaCl's box (the same
@@ -192,8 +206,12 @@ export function openDrop(stored, dataKey, dropB64) {
   if (bytes.length < 32 + 24 + 16) throw new Error('bad drop');
   const secret = open(dataKey, stored.alert_secret_enc, 'keyring/alert-secret');
   try {
-    return s().to_string(s().crypto_box_open_easy(bytes.subarray(56), bytes.subarray(32, 56), bytes.subarray(0, 32), secret));
-  } finally { s().memzero(secret); }
+    return s().to_string(
+      s().crypto_box_open_easy(bytes.subarray(56), bytes.subarray(32, 56), bytes.subarray(0, 32), secret),
+    );
+  } finally {
+    s().memzero(secret);
+  }
 }
 
 /**
@@ -224,26 +242,43 @@ function passkeyWrapKey(prfOutput) {
 }
 export function wrapForPasskey(dataKey, prfOutput) {
   const k = passkeyWrapKey(prfOutput);
-  try { return seal(k, dataKey, 'keyring/passkey'); } finally { s().memzero(k); }
+  try {
+    return seal(k, dataKey, 'keyring/passkey');
+  } finally {
+    s().memzero(k);
+  }
 }
 export function unwrapWithPasskey(wrapped, prfOutput) {
   const k = passkeyWrapKey(prfOutput);
-  try { return open(k, wrapped, 'keyring/passkey'); } finally { s().memzero(k); }
+  try {
+    return open(k, wrapped, 'keyring/passkey');
+  } finally {
+    s().memzero(k);
+  }
 }
 /** True when this data key is the account's (checked against the stored keyring). */
 export function keyMatchesKeyring(dataKey, stored) {
-  try { s().memzero(open(dataKey, stored.alert_secret_enc, 'keyring/alert-secret')); return true; } catch { return false; }
+  try {
+    s().memzero(open(dataKey, stored.alert_secret_enc, 'keyring/alert-secret'));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export function wipe(bytes) { if (bytes && sodium) s().memzero(bytes); }
+export function wipe(bytes) {
+  if (bytes && sodium) s().memzero(bytes);
+}
 
 /** Basic strength rule; the password is the only thing protecting the data. */
 export function passwordProblem(pw, email) {
   if (!pw || pw.length < 12) return 'Use at least 12 characters. A short sentence works well.';
   if (pw.length > 256) return 'That password is too long.';
   const lower = pw.toLowerCase();
-  if (email && lower.includes(normalizeEmail(email).split('@')[0])) return 'Don\'t use your email name in your password.';
-  if (/^(.)\1+$/.test(pw) || /^(?:0123456789|1234567890|password|qwerty)/i.test(pw)) return 'That password is too easy to guess.';
+  if (email && lower.includes(normalizeEmail(email).split('@')[0]))
+    return "Don't use your email name in your password.";
+  if (/^(.)\1+$/.test(pw) || /^(?:0123456789|1234567890|password|qwerty)/i.test(pw))
+    return 'That password is too easy to guess.';
   if (new Set(pw).size < 6) return 'Use more different characters.';
   return null;
 }

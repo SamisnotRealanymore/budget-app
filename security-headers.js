@@ -7,8 +7,13 @@
 export function securityHeaders(supabaseUrl) {
   let sb = '';
   try {
-    if (supabaseUrl) { const u = new URL(supabaseUrl); sb = ` ${u.origin} wss://${u.host}`; }
-  } catch { /* leave empty: the app shows its setup screen */ }
+    if (supabaseUrl) {
+      const u = new URL(supabaseUrl);
+      sb = ` ${u.origin} wss://${u.host}`;
+    }
+  } catch {
+    /* leave empty: the app shows its setup screen */
+  }
   const csp = [
     "default-src 'none'",
     "script-src 'self' 'wasm-unsafe-eval'", // libsodium runs as WebAssembly

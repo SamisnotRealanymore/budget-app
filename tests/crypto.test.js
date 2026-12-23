@@ -4,7 +4,9 @@ import * as C from '../src/crypto.js';
 const EMAIL = 'Friend@Example.com ';
 const PW = 'correct horse battery staple';
 
-beforeAll(async () => { await C.ready(); });
+beforeAll(async () => {
+  await C.ready();
+});
 
 describe('password-derived keys', () => {
   it('is deterministic per email + password and ignores email case/spaces', () => {
@@ -60,7 +62,8 @@ describe('keyring', () => {
     expect(() => C.unlockWithRecovery(stored, k.recoveryKey)).toThrow();
   });
   it('recovery keys are 52 symbols from the unambiguous alphabet and unique', () => {
-    const a = C.newRecoveryKey(), b = C.newRecoveryKey();
+    const a = C.newRecoveryKey(),
+      b = C.newRecoveryKey();
     expect(C.cleanRecoveryKey(a)).toMatch(/^[A-HJKMNP-Z2-9]{52}$/);
     expect(a).not.toBe(b);
   });
@@ -88,11 +91,13 @@ describe('records', () => {
   it('any tampering is detected', () => {
     const k = C.createKeyring(EMAIL, PW);
     const ct = C.encryptRecord(k.dataKey, user, 'r1', { a: 1 });
-    const bytes = C.fromB64(ct); bytes[bytes.length - 1] ^= 1;
+    const bytes = C.fromB64(ct);
+    bytes[bytes.length - 1] ^= 1;
     expect(() => C.decryptRecord(k.dataKey, user, 'r1', C.toB64(bytes))).toThrow(/tampered/);
   });
   it("another user's key can't open it", () => {
-    const a = C.createKeyring(EMAIL, PW), b = C.createKeyring('b@example.com', PW);
+    const a = C.createKeyring(EMAIL, PW),
+      b = C.createKeyring('b@example.com', PW);
     const ct = C.encryptRecord(a.dataKey, user, 'r1', { a: 1 });
     expect(() => C.decryptRecord(b.dataKey, user, 'r1', ct)).toThrow();
   });
@@ -100,7 +105,8 @@ describe('records', () => {
 
 describe('bank alerts', () => {
   it('anyone with the public key can lock, only the owner can open', () => {
-    const a = C.createKeyring(EMAIL, PW), b = C.createKeyring('b@example.com', PW);
+    const a = C.createKeyring(EMAIL, PW),
+      b = C.createKeyring('b@example.com', PW);
     const sealed = C.sealAlert(a.stored.alert_public_key, 'TD: purchase of $12.50 at COSTCO');
     expect(C.openAlert(a.stored, a.dataKey, sealed)).toBe('TD: purchase of $12.50 at COSTCO');
     expect(() => C.openAlert(b.stored, b.dataKey, sealed)).toThrow();
