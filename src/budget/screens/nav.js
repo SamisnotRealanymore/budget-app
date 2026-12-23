@@ -1,5 +1,6 @@
 // Going back and forward, keyboard shortcuts, and peeking at the sidebar.
-import { $, isDesk } from './dom.js';
+import { closeConfirm, isAsking } from './confirm.js';
+import { $, closest, isDesk } from './dom.js';
 import { openEdit } from './editor.js';
 import { drawFind, find, openFind } from './find.js';
 import { STANDALONE } from './install.js';
@@ -75,6 +76,10 @@ export function noteNav(pre) {
 
 let pushedStates = 0;
 function doBack() {
+  if (isAsking()) {
+    closeConfirm();
+    return;
+  }
   if ($('#layer').innerHTML) {
     closeLayer();
     return;
@@ -160,7 +165,7 @@ export function listen() {
   document.addEventListener(
     'click',
     (e) => {
-      const el = e.target.closest && e.target.closest('[data-a]');
+      const el = closest(e, '[data-a]');
       navPre = el && !['back', 'fwd'].includes(el.dataset.a) && ui.loaded ? snapNav() : null;
     },
     true,
@@ -172,9 +177,10 @@ export function listen() {
     }
   });
   document.addEventListener('keydown', (e) => {
-    const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
+    const target = /** @type {HTMLElement} */ (e.target);
+    const typing = /INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable;
     const mod = e.metaKey || e.ctrlKey;
-    if (e.target.id === 'findq') {
+    if (target.id === 'findq') {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const n = find.res.length;
@@ -194,7 +200,7 @@ export function listen() {
         return;
       }
     }
-    if (!ui.loaded) return;
+    if (!ui.loaded || isAsking()) return;
     if (mod && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault();
       if ($('#findq')) closeLayer();
@@ -206,7 +212,7 @@ export function listen() {
     }
     if (mod && e.key === '\\') {
       e.preventDefault();
-      const b = document.querySelector('[data-a=pin]');
+      const b = $('[data-a=pin]');
       if (isDesk() && b) b.click();
       return;
     }

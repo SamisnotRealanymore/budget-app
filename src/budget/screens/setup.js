@@ -1,8 +1,9 @@
 // First time: a short tour, then picking categories step by step.
 import { openAlertSetup } from './alerts.js';
 import { catBy, groupOf, isLive } from './calc.js';
-import { armOnce } from './confirm.js';
-import { $, esc, toast } from './dom.js';
+import { parseMoneyOr0 } from '../money.js';
+import { askConfirm } from './confirm.js';
+import { $, esc, focusField, toast } from './dom.js';
 import { money } from './format.js';
 import { installHTML } from './install.js';
 import { closeLayer } from './overlays.js';
@@ -10,6 +11,7 @@ import { refresh } from './shell.js';
 import { clearUndo, data, ui } from './state.js';
 import { enqueue, scheduleSync } from './sync.js';
 
+/** @type {[group: string, about: string, list: [name: string, picked: 0 | 1, fixed: 0 | 1][]][]} */
 const CATALOG = [
   [
     'Housing',
@@ -68,11 +70,12 @@ const CATALOG = [
     ],
   ],
 ];
+/** @type {[name: string, picked: 0 | 1, fixed: 0 | 1, onTheSide: 0 | 1][]} */
 const SCHOOL = [
   ['Tuition', 1, 1, 1],
   ['Books & supplies', 1, 0, 0],
   ['School fees', 0, 1, 0],
-]; /* name, picked, fixed, on the side */
+];
 const SIDE_IDEAS = [
   ['Work expenses (paid back)', 'Things your job pays you back for'],
   ['Money lent to others', 'So you remember who owes you'],
@@ -134,6 +137,7 @@ function setupState() {
   };
 }
 
+/** @type {[title: string, text: string, emoji: string, draw?: () => string][]} */
 const TOUR = [
   [
     'Your budget, private',
@@ -181,13 +185,13 @@ export function openSetup() {
 }
 
 const SETUP_STEPS = ['cats', 'school', 'side', 'fixed', 'money', 'finish'];
-export function suList() {
+function suList() {
   return Object.values(setup.picks)
     .filter((p) => p.on)
     .concat(setup.schoolOn ? Object.values(setup.school).filter((p) => p.on) : []);
 }
 
-export function drawSetup() {
+function drawSetup() {
   const st = SETUP_STEPS[setup.step];
   let body = '',
     title = '',
@@ -271,12 +275,19 @@ export function drawSetup() {
    <div class="onbbtns">${setup.step ? `<button class="btn" data-a="suback">Back</button>` : '<span></span>'}<button class="btn primary" data-a="${last ? 'sudone' : 'sunext'}">${last ? 'Start using the app' : 'Next'}</button></div></div></div>`;
 }
 
-export function sutot(tot) {
+function drawSetupTotal() {
+  const total = suList()
+    .filter((p) => !p.side)
+    .reduce((sum, p) => sum + (+p.def || 0), 0);
+  $('#su-tot').innerHTML = sutot(total);
+}
+
+function sutot(tot) {
   const inc = +setup.inc || 0;
   return `Total ${money(tot, false)} a month${inc ? ` · ${tot <= inc ? `${money(inc - tot, false)} left over from your income` : `<span class="over">${money(tot - inc, false)} more than your income</span>`}` : ''}`;
 }
 
-export function suFind(n) {
+function suFind(n) {
   return setup.picks[n] || setup.school[n];
 }
 
@@ -353,12 +364,22 @@ export const actions = {
     setup.step = Math.max(0, setup.step - 1);
     drawSetup();
   },
-  suskip({ el }) {
-    if (!armOnce(el, 'Tap again to skip')) return;
-    closeLayer();
-    data.setupDone = true;
-    enqueue('applySetup', [null]);
-    setup = null;
+  suskip() {
+    askConfirm({
+      title: 'Skip setup?',
+      lines: [
+        'You start with a simple set of categories, and what you picked here is not saved. You can run setup again from Help.',
+      ],
+      keep: 'Keep going',
+      button: 'Skip setup',
+      canUndo: true,
+      run() {
+        closeLayer();
+        data.setupDone = true;
+        enqueue('applySetup', [null]);
+        setup = null;
+      },
+    });
   },
   sudone({ el }) {
     finishSetup(el.dataset.then || '');
@@ -380,6 +401,37 @@ export const forms = {
     }
     setup.picks[n] = { name: n, group: $('#su-newg').value, on: true, fixed: false, side: false, def: 0 };
     drawSetup();
-    setTimeout(() => $('#su-new')?.focus(), 30);
+    focusField('#su-new');
+  },
+};
+
+/** What each data-a field, or #id field, does while typing. */
+export const inputs = {
+  suinc({ el }) {
+    setup.inc = parseMoneyOr0(el.value);
+    drawSetupTotal();
+  },
+  sudef({ el }) {
+    const p = suFind(el.dataset.n);
+    if (p) p.def = parseMoneyOr0(el.value);
+    drawSetupTotal();
+  },
+};
+
+/** What each data-a field, or #id field, does when changed. */
+export const changes = {
+  supick({ el }) {
+    const p = (el.dataset.w === 'school' ? setup.school : setup.picks)[el.dataset.n];
+    if (!p) return;
+    p.on = el.checked;
+    el.closest('.pick')?.classList.toggle('on', el.checked);
+  },
+  suschool({ el }) {
+    setup.schoolOn = el.checked;
+    drawSetup();
+  },
+  suflag({ el }) {
+    const p = suFind(el.dataset.n);
+    if (p) p[el.dataset.f] = el.checked;
   },
 };

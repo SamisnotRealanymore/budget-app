@@ -1,7 +1,8 @@
 // Debt: what is owed, what is due and when it will be paid off.
+import { parseMoneyOr0 } from '../money.js';
 import { budgetFor, catBy, catSpent, curYm, expGroups } from './calc.js';
-import { askGone, reclick } from './confirm.js';
-import { $, esc, sheetHTML, toast } from './dom.js';
+import { askConfirm } from './confirm.js';
+import { $, esc, focusField, sheetHTML, toast } from './dom.js';
 import { mName, mShort, money, monthDiff, shiftMonth } from './format.js';
 import { closeLayer } from './overlays.js';
 import { refresh } from './shell.js';
@@ -148,11 +149,11 @@ function openDebtSheet(row) {
    <div class="actions">${row ? `<button type="button" class="btn danger" data-a="debtdel" data-r="${esc(row)}">Delete</button>` : ''}<div class="grow"><button class="btn" type="button" data-a="close">Cancel</button><button class="btn primary" type="submit">${row ? 'Save' : 'Add debt'}</button></div></div>`,
     'debtform',
   );
-  setTimeout(() => $('#d-name')?.focus(), 30);
+  focusField('#d-name');
 }
 
 function saveDebtForm() {
-  const n = (v) => Math.max(0, parseFloat(String(v).replace(/[$,%\s]/g, '')) || 0);
+  const n = (v) => parseMoneyOr0(String(v).replace('%', ''));
   const row = $('#d-row').value || null;
   const d = {
     name: $('#d-name').value.trim(),
@@ -222,22 +223,21 @@ export const actions = {
   debtdel({ el }) {
     const r = el.dataset.r;
     const dd = data.debts.find((x) => x.row === r);
-    if (!el.dataset.ok) {
-      askGone({
-        title: 'Delete this debt?',
-        lines: [
-          `<b>${esc(dd?.name || 'This debt')}</b> and its balance, rate and due date will be deleted. Its budget category and payments stay.`,
-        ],
-        button: 'Delete debt',
-        run: () => reclick(el),
-      });
-      return;
-    }
-    data.debts = data.debts.filter((x) => x.row !== r);
-    clearUndo();
-    refresh();
-    toast('Debt deleted. Its category and payments stay.');
-    enqueue('deleteDebt', [r], () => scheduleSync(300));
+    askConfirm({
+      title: 'Delete this debt?',
+      lines: [
+        `<b>${esc(dd?.name || 'This debt')}</b> and its balance, rate and due date will be deleted. Its budget category and payments stay.`,
+      ],
+      button: 'Delete debt',
+      run() {
+        closeLayer();
+        data.debts = data.debts.filter((x) => x.row !== r);
+        clearUndo();
+        refresh();
+        toast('Debt deleted. Its category and payments stay.');
+        enqueue('deleteDebt', [r], () => scheduleSync(300));
+      },
+    });
   },
 };
 

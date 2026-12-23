@@ -73,6 +73,9 @@ export class Store {
   get unsaved() {
     return this.outbox.size;
   }
+  reportClash(value, clashes) {
+    this.clashes.push({ value, clashes });
+  }
   /** Clashes since the last call: [{ value, clashes: [{ field, kept, other }] }]. */
   takeClashes() {
     return this.clashes.splice(0);
@@ -230,7 +233,7 @@ export class Store {
     this.items.set(id, value);
     if (same(value, theirValue)) this.outbox.delete(id);
     else this.outbox.set(id, { id, data: C.encryptRecord(this.dataKey, this.userId, id, value), deleted: false });
-    if (clashes.length) this.clashes.push({ value, clashes });
+    if (clashes.length) this.reportClash(value, clashes);
   }
 
   /** Write the current server versions and unsaved edits of these records to the device's cache. */
@@ -360,6 +363,13 @@ export class Store {
     this.dataKey = null;
     this.proof = null;
   }
+}
+
+/** How many changes this device still has to save, for an account that isn't unlocked. */
+export async function countUnsaved(userId) {
+  const db = await openIdb();
+  if (!db) return 0;
+  return (await tx(db, ['outbox'], 'readonly', (t) => getAll(t.objectStore('outbox'), userId))).length;
 }
 
 /** Remove this device's encrypted copy (used on sign-out). */

@@ -1,14 +1,16 @@
 // Saving and refreshing. Changes show right away, then go one at a time to the backend
 // (src/budget/backend.js); undo and trash live here too.
+import { newId } from '../../store.js';
 import { localStamp } from '../dates.js';
 import { LATEST } from '../whatsnew.js';
 import { catBy, curYm, invalidate } from './calc.js';
-import { $, toast } from './dom.js';
+import { isAsking } from './confirm.js';
+import { $, toast, toastError } from './dom.js';
 import { setFormat } from './format.js';
 import { seenVersion, showWhatsNew } from './news.js';
 import { openSetup } from './setup.js';
 import { refresh, showLoadError } from './shell.js';
-import { GPAL, SIDE, clearUndo, ctx, data, pushUndo, ui, undoStack } from './state.js';
+import { GPAL, SIDE, clearUndo, ctx, data, numberOf, pushUndo, ui, undoStack } from './state.js';
 
 let NEWS_SHOWN = false;
 let SETUP_OFFERED = false;
@@ -29,14 +31,13 @@ function ingest(d) {
   d.cats.forEach((c) => {
     if (c.kind === 'expense' && !isSide(c) && !eg.includes(c.group)) eg.push(c.group);
   });
-  data.groups = eg
-    .map((g, i) => ({ g, k: 'expense', color: GPAL[i % GPAL.length] }))
-    .concat([
-      { g: SIDE, k: 'side' },
-      { g: 'Savings goals', k: 'savings' },
-      { g: 'Income', k: 'income' },
-      { g: 'Transfers', k: 'transfer' },
-    ]);
+  data.groups = [
+    ...eg.map((g, i) => ({ g, k: 'expense', color: GPAL[i % GPAL.length] })),
+    { g: SIDE, k: 'side' },
+    { g: 'Savings goals', k: 'savings' },
+    { g: 'Income', k: 'income' },
+    { g: 'Transfers', k: 'transfer' },
+  ];
   data.debts = d.debts || [];
   data.setupDone = d.setupDone !== false;
   data.cats = d.cats.map((c, i) => ({
@@ -72,9 +73,8 @@ function ingest(d) {
       if (!data.goals.find((g) => g.name === c.name))
         data.goals.push({ name: c.name, target: 0, monthly: 0, due: '', start: 0 });
     });
-  data.nextId = 1;
   data.txns = d.tx.map((r) => ({
-    id: data.nextId++,
+    id: numberOf(r[0]),
     row: r[0],
     date: r[1],
     cat: r[2],
@@ -99,7 +99,9 @@ function ingest(d) {
   }));
   data.slots = d.slots || {};
   if (!ui.month) ui.month = data.today.slice(0, 7);
-  ui.sel.clear();
+  // keep what's ticked, minus anything that's gone
+  const present = new Set(data.txns.map((t) => t.id));
+  ui.sel.forEach((id) => present.has(id) || ui.sel.delete(id));
 }
 
 export const queue = [];
@@ -144,7 +146,7 @@ function pump() {
       busy = false;
       queue.length = 0;
       const m = String((e && e.message) || e).replace(/^.*?NOT_FOUND:\s*/, '');
-      toast("Couldn't save: " + m);
+      toastError("Couldn't save: " + m);
       clearUndo();
       resync(true);
     });
@@ -160,7 +162,7 @@ let scrollT = null;
 const scrolling = () => Date.now() - lastScroll < 900;
 export function busyUI() {
   const a = document.activeElement;
-  return !!$('#layer').innerHTML || (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || scrolling();
+  return isAsking() || !!$('#layer').innerHTML || (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || scrolling();
 }
 
 export function resync(force) {
@@ -235,12 +237,15 @@ export function tryPending() {
     }, 0);
 }
 
-function refOf(t) {
-  return { row: t.row || 0, date: t.date, amount: t.amount, account: t.account, bank: t.bank, desc: t.desc };
+/** Identity for a transaction made on this device: its record id is chosen here, not by the backend. */
+export function newRecord() {
+  const row = newId();
+  return { id: numberOf(row), row };
 }
 
 function payload(t) {
   return {
+    row: t.row,
     date: t.date,
     cat: t.cat,
     desc: t.desc,
@@ -269,7 +274,7 @@ export function commit(changes, msg, learn, noUndo) {
     }
   });
   const list = changes.map((c) => ({
-    ref: c.before ? refOf(c.before) : null,
+    ref: c.before ? payload(c.before) : null,
     tx: c.after ? payload(c.after) : null,
     tid: c.tid || null,
   }));
@@ -293,8 +298,7 @@ export function restoreTrash(tids, msg) {
   data.trash = data.trash.filter((t) => !set.has(t.tid));
   back.forEach((t) =>
     data.txns.push({
-      id: data.nextId++,
-      row: 0,
+      ...newRecord(),
       date: t.date,
       cat: t.cat,
       desc: t.desc,

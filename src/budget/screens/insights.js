@@ -39,7 +39,7 @@ const isEssential = (n) => {
   );
 };
 let changesCache = null;
-function changes() {
+function spendingChanges() {
   if (changesCache && changesCache.at === totals) return changesCache;
   const R = curYm(),
     F = fullMonthsBefore(R, 6),
@@ -242,7 +242,7 @@ function flagHTML(f) {
 }
 
 function insChanges() {
-  const r = changes();
+  const r = spendingChanges();
   if (r.n < 4)
     return `<div class="card empty">This needs about 4 months of history to spot patterns. You have ${r.n} so far.</div>`;
   let h = `<p class="sub" style="margin:0">${mShort(r.F[3])} – ${mShort(r.F[5])} compared with the 3 months before, plus ${mName(curYm())} so far. The $/yr is how much more each one costs you if it keeps going. Rent, groceries, bills, debt, transport and health aren't flagged.</p>`;
@@ -550,6 +550,24 @@ export const actions = {
   },
   range({ el }) {
     ui.range = el.dataset.r === 'all' ? 'all' : +el.dataset.r;
+    refresh();
+  },
+};
+
+/** What each data-a field, or #id field, does when changed. */
+export const changes = {
+  '#cmpyear'({ el }) {
+    ui.cmpYear = +el.value;
+    refresh();
+  },
+  '#cmpa'({ el }) {
+    if (!el.value) return;
+    ui.cmpA = el.value;
+    refresh();
+  },
+  '#cmpb'({ el }) {
+    if (!el.value) return;
+    ui.cmpB = el.value;
     refresh();
   },
 };

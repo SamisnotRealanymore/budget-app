@@ -1,7 +1,7 @@
 // Interactive line and bar charts, drawn as SVG.
 import { expCats, firstYm } from './calc.js';
 import { CHARTS } from './chartCards.js';
-import { $, esc } from './dom.js';
+import { $, closest, esc } from './dom.js';
 import { kfmt, mName, money, shiftMonth } from './format.js';
 import { EXPAND } from './icons.js';
 import { closeOv, openOv } from './overlays.js';
@@ -242,6 +242,7 @@ export function chartCard(name) {
 }
 
 export function redrawCharts() {
+  /** @type {NodeListOf<HTMLElement>} */
   const bodies = document.querySelectorAll('.chbody[data-ch]');
   if (!bodies.length) {
     refresh();
@@ -249,7 +250,9 @@ export function redrawCharts() {
   }
   ui.activeChart = null;
   bodies.forEach((b) => {
-    b.querySelectorAll('.ichart[data-id]').forEach((w) => delete charts[w.dataset.id]);
+    /** @type {NodeListOf<HTMLElement>} */ (b.querySelectorAll('.ichart[data-id]')).forEach(
+      (w) => delete charts[w.dataset.id],
+    );
     b.innerHTML = CHARTS[b.dataset.ch].render(b.dataset.big === '1');
   });
 }
@@ -336,7 +339,7 @@ export function listen() {
   document.addEventListener(
     'pointermove',
     (e) => {
-      const w = e.target.closest && e.target.closest('.ichart');
+      const w = closest(e, '.ichart');
       if (w) showTip(w, e);
       else if (ui.activeChart) {
         hideTip(ui.activeChart);
@@ -347,28 +350,31 @@ export function listen() {
   );
   document.addEventListener('pointerdown', (e) => {
     lastPtr = e.pointerType || 'mouse';
-    const w = e.target.closest && e.target.closest('.ichart');
+    const w = closest(e, '.ichart');
     if (w) showTip(w, e);
     else if (ui.activeChart) {
       hideTip(ui.activeChart);
       ui.activeChart = null;
     }
   });
-  document.addEventListener('pointerover', (e) => {
-    const b = e.target.closest && e.target.closest('.lg button[data-s]');
-    if (!b) return;
-    const card = b.closest('.chart');
-    const svg = card && card.querySelector('.ichart svg');
-    if (!svg) return;
-    svg.querySelectorAll('[data-s]').forEach((p) => {
-      p.style.opacity = p.dataset.s !== b.dataset.s ? '.18' : '';
+  /** Pointing at a name in the legend fades the other lines. */
+  const highlight = (e, on) => {
+    const button = closest(e, '.lg button[data-s]');
+    const chart = button?.closest('.chart');
+    /** @type {NodeListOf<SVGElement> | undefined} */
+    const lines = chart?.querySelectorAll('.ichart svg [data-s]');
+    lines?.forEach((line) => {
+      line.style.opacity = on && line.dataset.s !== button.dataset.s ? '.18' : '';
     });
-  });
-  document.addEventListener('pointerout', (e) => {
-    const b = e.target.closest && e.target.closest('.lg button[data-s]');
-    if (!b) return;
-    const card = b.closest('.chart');
-    const svg = card && card.querySelector('.ichart svg');
-    if (svg) svg.querySelectorAll('[data-s]').forEach((p) => (p.style.opacity = ''));
-  });
+  };
+  document.addEventListener('pointerover', (e) => highlight(e, true));
+  document.addEventListener('pointerout', (e) => highlight(e, false));
 }
+
+/** What each data-a field, or #id field, does when changed. */
+export const changes = {
+  overlay({ el }) {
+    ui.overlay[el.dataset.ch] = +el.value || 0;
+    redrawCharts();
+  },
+};

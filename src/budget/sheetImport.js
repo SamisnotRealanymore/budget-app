@@ -7,15 +7,11 @@
 //   Rules: from row 6, columns B..D = keyword, category, rename
 //   Goals: Goal, Target, Monthly plan, Target month, Saved before tracking
 //   Trash: Trash ID, Deleted at, then the 8 transaction columns
+import { parseMoney, roundCents as money } from './money.js';
 import { readWorkbook, serialToISO } from './xlsx.js';
 
 const str = (v) => (v == null ? '' : typeof v === 'boolean' ? String(v).toUpperCase() : String(v)).trim();
-const num = (v) => {
-  if (typeof v === 'number') return v;
-  const n = parseFloat(String(v ?? '').replace(/[$,\s]/g, ''));
-  return Number.isFinite(n) ? n : 0;
-};
-const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const num = (v) => parseMoney(v) || 0;
 function dateOf(v) {
   if (typeof v === 'number') return serialToISO(v);
   const s = str(v);
@@ -77,7 +73,7 @@ export function readBudgetSheet(bytes) {
       name,
       type: 'expense',
       group: str(exp.sh.get(row, exp.c1 + 2)) || 'Other',
-      def: money(num(exp.sh.get(row, exp.c1 + 1))),
+      def: Math.max(0, money(num(exp.sh.get(row, exp.c1 + 1)))),
     });
   }
   for (const [list, type] of [
@@ -106,7 +102,7 @@ export function readBudgetSheet(bytes) {
         if (!name) return;
         const v = bs.get(6 + i, 4 + k);
         if (typeof v === 'number') b[name] = money(v);
-        else if (v != null && str(v) !== '' && Number.isFinite(num(v))) b[name] = money(num(v));
+        else if (v != null && str(v) !== '' && !Number.isNaN(parseMoney(v))) b[name] = money(num(v));
       });
     }
   } else warnings.push("No Budget tab, so monthly budgets weren't found.");

@@ -13,15 +13,17 @@ import {
   storeKey,
   topCats,
   transferHint,
+  txTitle,
 } from './calc.js';
-import { armOnce } from './confirm.js';
-import { $, esc } from './dom.js';
-import { money } from './format.js';
+import { parseMoney, roundCents } from '../money.js';
+import { askConfirm } from './confirm.js';
+import { $, esc, focusField } from './dom.js';
+import { dName, money } from './format.js';
 import { CLOSE } from './icons.js';
 import { closeLayer } from './overlays.js';
 import { closeSideOverlay } from './shell.js';
 import { ctx, data, ui } from './state.js';
-import { commit } from './sync.js';
+import { commit, newRecord } from './sync.js';
 
 export function openEdit(id, focusCat) {
   const t = id ? data.txns.find((x) => x.id === id) : null;
@@ -42,7 +44,7 @@ export function openEdit(id, focusCat) {
       };
   ui.draft._rule = false;
   drawEdit(focusCat);
-  if (!t) setTimeout(() => $('#e-amt')?.focus(), 60);
+  if (!t) focusField('#e-amt');
 }
 
 /* money in or out, whatever the category: the person can always flip it */
@@ -54,7 +56,7 @@ function dirOf(t) {
   return t.amount < 0 || t.notes === 'Refund' ? 'in' : 'out';
 }
 
-export function setDraftCat(c) {
+function setDraftCat(c) {
   const was = ui.draft.cat ? kindOfCat(ui.draft.cat) : '';
   ui.draft.cat = c;
   const k = c ? kindOfCat(c) : '';
@@ -74,6 +76,12 @@ function catOptions(sel) {
       })
       .join('')
   );
+}
+
+/** What's in the amount box. Something unreadable stays as typed, so the person can fix it. */
+function amountText(abs) {
+  const n = parseMoney(abs);
+  return Number.isNaN(n) ? abs : n.toFixed(2);
 }
 
 export function drawEdit(focusCat) {
@@ -106,28 +114,28 @@ export function drawEdit(focusCat) {
     `<div class="scrim lite" data-a="close"></div><div class="sheetwrap peekwrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="${t.id ? 'Edit' : 'Add'} transaction">
    <div class="sheethead"><h2>${t.id ? 'Edit transaction' : 'Add transaction'}</h2><button class="x" data-a="close" aria-label="Close">${CLOSE}</button></div>
    <div class="seg dirseg" role="group" aria-label="Money in or out"><button type="button" class="${inn ? '' : 'on'}" data-a="edir" data-v="out" aria-pressed="${!inn}">Money out</button><button type="button" class="${inn ? 'on' : ''}" data-a="edir" data-v="in" aria-pressed="${inn}">Money in</button></div>
-   <div class="amountbox"><span class="sign">${sign}</span><input id="e-amt" inputmode="decimal" placeholder="0.00" value="${t.abs === '' ? '' : Number(t.abs).toFixed(2)}" aria-label="Amount"></div>
-   <input class="in" id="e-desc" list="descs" value="${esc(genericBank(t.desc) ? '' : t.desc)}" placeholder="${t.bank ? esc(t.bank) + ' — what was it?' : 'Description, e.g. Coffee at Tims'}" autocomplete="off" aria-label="Description"><datalist id="descs">${descs.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
-   <select class="in ${t.cat ? '' : 'need'}" id="e-cat" aria-label="Category">${catOptions(t.cat)}</select>
+   <div class="amountbox"><span class="sign">${sign}</span><input id="e-amt" inputmode="decimal" placeholder="0.00" value="${esc(amountText(t.abs))}" aria-label="Amount"></div>
+   <div class="field"><label for="e-desc">Description</label><input class="in" id="e-desc" list="descs" value="${esc(genericBank(t.desc) ? '' : t.desc)}" placeholder="${t.bank ? esc(t.bank) + ' — what was it?' : 'Description, e.g. Coffee at Tims'}" autocomplete="off"><datalist id="descs">${descs.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></div>
+   <div class="field"><label for="e-cat">Category</label><select class="in ${t.cat ? '' : 'need'}" id="e-cat">${catOptions(t.cat)}</select></div>
    ${sugg.length ? `<div class="sugg">${sugg.map((n) => `<button class="qchip ${n === t.cat ? 'on' : ''}" data-a="ecat" data-c="${esc(n)}"><i class="dot" style="background:${catBy(n).color}"></i>${esc(n)}</button>`).join('')}</div>` : ''}
    ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}
-   <div class="two"><input class="in" id="e-date" type="date" value="${t.date}" aria-label="Date"><select class="in" id="e-acct" aria-label="Account"><option value="">No account</option>${data.accounts.map((a) => `<option ${a === t.account ? 'selected' : ''}>${esc(a)}</option>`).join('')}${t.account && !data.accounts.includes(t.account) ? `<option selected>${esc(t.account)}</option>` : ''}</select></div>
-   <input class="in" id="e-notes" value="${esc(['Money in', 'Refund', 'Card payment'].includes(t.notes) ? '' : t.notes)}" placeholder="Note (optional)" aria-label="Note">
+   <div class="two"><div class="field"><label for="e-date">Date</label><input class="in" id="e-date" type="date" value="${t.date}"></div><div class="field"><label for="e-acct">Account</label><select class="in" id="e-acct"><option value="">No account</option>${data.accounts.map((a) => `<option ${a === t.account ? 'selected' : ''}>${esc(a)}</option>`).join('')}${t.account && !data.accounts.includes(t.account) ? `<option selected>${esc(t.account)}</option>` : ''}</select></div></div>
+   <div class="field"><label for="e-notes">Note (optional)</label><input class="in" id="e-notes" value="${esc(['Money in', 'Refund', 'Card payment'].includes(t.notes) ? '' : t.notes)}"></div>
    ${dirHelp ? `<p class="hint">${dirHelp}</p>` : ''}
    ${showRule ? `<label class="checkline rule"><input type="checkbox" id="e-rule" ${t._rule ? 'checked' : ''}><span>Always file <b>${esc(storeKey(t.bank))}</b> as <b>${esc(t.cat)}</b></span></label>` : ''}
    ${t.bank ? `<div class="bankline">From ${/Import/.test(t.source) ? 'statement' : 'bank alert'}: <code>${esc(t.bank)}</code></div>` : ''}
-   <p id="e-err" class="over" style="margin:0" hidden></p>
+   <p id="e-err" class="over" role="alert"></p>
    <div class="actions">${t.id ? `<button class="btn danger" data-a="edel">Delete</button>` : ''}
      <div class="grow"><button class="btn" data-a="close">Cancel</button><button class="btn primary" data-a="esave">${t.id ? 'Save' : 'Add'}</button></div></div>
   </div></div>`;
   if (focusCat) {
     const s = $('#e-cat');
     s.classList.add('pulse');
-    s.focus();
+    focusField('#e-cat');
   }
 }
 
-export function readDraft() {
+function readDraft() {
   if (!$('#e-amt')) return;
   const typed = $('#e-desc').value.trim();
   ui.draft.abs = $('#e-amt').value;
@@ -143,17 +151,15 @@ export function readDraft() {
 export function saveDraft() {
   readDraft();
   const unreadId = ui.draft._unread;
-  const amt = parseFloat(String(ui.draft.abs).replace(/[$,\s]/g, ''));
+  const amt = roundCents(parseMoney(ui.draft.abs));
   const err = $('#e-err');
   if (!(amt > 0)) {
     err.textContent = 'Enter an amount above zero, like 12.50.';
-    err.hidden = false;
     $('#e-amt').focus();
     return;
   }
   if (!ui.draft.date) {
     err.textContent = 'Pick a date.';
-    err.hidden = false;
     return;
   }
   const k = ui.draft.cat ? kindOfCat(ui.draft.cat) : '';
@@ -172,12 +178,11 @@ export function saveDraft() {
   } else if (inn && notes !== 'Card payment') notes = notes || 'Money in';
   else if (inn) notes = 'Money in';
   const after = {
-    id: ui.draft.id || data.nextId++,
-    row: ui.draft.orig ? ui.draft.orig.row : 0,
+    ...(ui.draft.orig ? { id: ui.draft.id, row: ui.draft.orig.row } : newRecord()),
     date: ui.draft.date,
     cat: ui.draft.cat,
     desc: ui.draft.desc,
-    amount: Math.round(amount * 100) / 100,
+    amount,
     account: ui.draft.account,
     notes,
     source: ui.draft.source || 'Manual',
@@ -263,12 +268,29 @@ export const actions = {
   esave() {
     saveDraft();
   },
-  edel({ el }) {
-    if (!armOnce(el, 'Tap again to delete')) return;
-    {
-      const o = ui.draft.orig;
-      closeLayer();
-      commit([{ before: o, after: null }], 'Deleted');
-    }
+  edel() {
+    const t = ui.draft.orig;
+    askConfirm({
+      title: 'Delete this transaction?',
+      lines: [
+        `<b>${esc(txTitle(t))}</b> · ${money(Math.abs(t.amount))} on ${dName(t.date)}.`,
+        'It moves to Trash, where you can restore it.',
+      ],
+      button: 'Delete',
+      canUndo: true,
+      run() {
+        closeLayer();
+        commit([{ before: t, after: null }], 'Deleted');
+      },
+    });
+  },
+};
+
+/** What each data-a field, or #id field, does when changed. */
+export const changes = {
+  '#e-cat'({ el }) {
+    readDraft();
+    setDraftCat(el.value);
+    drawEdit();
   },
 };

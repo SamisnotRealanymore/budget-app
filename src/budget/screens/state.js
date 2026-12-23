@@ -25,7 +25,6 @@ export const data = {
   defaults: {},
   rules: [],
   goals: [],
-  nextId: 1,
   trash: [],
   slots: {},
 };
@@ -50,6 +49,7 @@ export const ui = {
   ovr: 'm',
   ins: 'trends',
   bview: 'budget',
+  /** @type {number | 'all'} months shown on Insights */
   range: 12,
   cmp: 'year',
   cmpYear: 0,
@@ -78,3 +78,14 @@ export const pushUndo = (u) => {
   undoStack.push(u);
   if (undoStack.length > 20) undoStack.shift();
 };
+
+/**
+ * A number for each transaction, for data-id attributes and for sorting same-day rows. The same record
+ * keeps its number for as long as the app is open, so undo and selections still point at the right
+ * transaction after new ones arrive.
+ */
+const numbers = new Map();
+export function numberOf(recordId) {
+  if (!numbers.has(recordId)) numbers.set(recordId, numbers.size + 1);
+  return numbers.get(recordId);
+}

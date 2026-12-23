@@ -135,7 +135,7 @@ function parseScotia(mail) {
 
 /**
  * @param {{id:string, at:number, from:string, subject:string, body:string}} mail
- * @returns {{mid,date,amount,moneyIn,bank,desc,account,source}|null}
+ * @returns {{ mid: string, date: string, amount: number, moneyIn: boolean, bank: string, desc: string, account: string, kind?: string, source: string } | null}
  */
 export function parseAlert(mail) {
   if (!mail || !mail.id) return null;
@@ -165,7 +165,7 @@ export function parseAlert(mail) {
     bank: merchant || `${bank || 'Bank'} ${moneyIn ? 'deposit' : 'purchase'}`,
     desc: merchant,
     account: '',
-    kind: bank === 'Amex' || bank === 'Capital One' ? 'Credit' : undefined,
+    kind: bank === 'Amex' ? 'Credit' : undefined,
     source: bank,
   };
 }

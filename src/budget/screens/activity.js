@@ -1,6 +1,6 @@
 // Activity: the list of transactions, its filters, and picking several at once.
 import { catBy, genericBank, isIn, kindOfTx, quickFor, transferHint, txTitle } from './calc.js';
-import { armOnce } from './confirm.js';
+import { askConfirm } from './confirm.js';
 import { $, esc, tile } from './dom.js';
 import { setCats } from './editor.js';
 import { dName, mName, mShort, money, shiftMonth } from './format.js';
@@ -279,16 +279,47 @@ export const actions = {
       setCats(ids, c, `${ids.length} filed as ${c}`);
     });
   },
-  bulkdel({ el }) {
-    if (!armOnce(el, `Delete ${ui.sel.size}?`)) return;
-    {
-      const ids = new Set(ui.sel);
-      ui.sel.clear();
-      ui.selecting = false;
-      commit(
-        data.txns.filter((t) => ids.has(t.id)).map((t) => ({ before: t, after: null })),
-        `Deleted ${ids.size}`,
-      );
-    }
+  bulkdel() {
+    const ids = new Set(ui.sel);
+    const what = `${ids.size} transaction${ids.size === 1 ? '' : 's'}`;
+    askConfirm({
+      title: `Delete ${what}?`,
+      lines: [
+        `${ids.size === 1 ? 'It moves' : 'They move'} to Trash, where you can restore ${ids.size === 1 ? 'it' : 'them'}.`,
+      ],
+      keep: 'Keep them',
+      button: 'Delete',
+      canUndo: true,
+      run() {
+        ui.sel.clear();
+        ui.selecting = false;
+        commit(
+          data.txns.filter((t) => ids.has(t.id)).map((t) => ({ before: t, after: null })),
+          `Deleted ${ids.size}`,
+        );
+      },
+    });
+  },
+};
+
+/** What each data-a field, or #id field, does while typing. */
+export const inputs = {
+  '#q'({ el }) {
+    ui.act.q = el.value;
+    ui.shown = PAGE_SIZE;
+    drawActList();
+  },
+};
+
+/** What each data-a field, or #id field, does when changed. */
+export const changes = {
+  '#fcat'({ el }) {
+    ui.act.cat = el.value;
+    ui.shown = PAGE_SIZE;
+    drawActList();
+  },
+  '#fsort'({ el }) {
+    ui.act.sort = el.value;
+    drawActList();
   },
 };

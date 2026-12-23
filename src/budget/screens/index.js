@@ -7,7 +7,9 @@ import * as nav from './nav.js';
 import * as find from './find.js';
 import { alertStatus, loadUnread, pullAlerts } from './alerts.js';
 import { freshDay } from './calc.js';
-import { isDesk } from './dom.js';
+import { showClashes } from './clashes.js';
+import { isAsking } from './confirm.js';
+import { $, isDesk } from './dom.js';
 import { closeSideOverlay, refresh } from './shell.js';
 import { ctx, setContext, ui } from './state.js';
 import { busy, busyUI, queue, resync, scheduleSync } from './sync.js';
@@ -60,6 +62,19 @@ export function mountBudget(context) {
     }
   });
   resync(true);
-  ctx.onStoreChange(() => scheduleSync(600));
-  return { refresh: () => scheduleSync(50) };
+  ctx.onStoreChange(() => {
+    scheduleSync(600);
+    showClashes();
+  });
+  setInterval(showClashes, 5000); // one that arrived while a window was open
+  return {
+    /** Run something once nothing else is open over the budget, like the first-time tour. */
+    whenClear(fn) {
+      const timer = setInterval(() => {
+        if (!ui.loaded || isAsking() || $('#layer').innerHTML) return;
+        clearInterval(timer);
+        fn();
+      }, 400);
+    },
+  };
 }

@@ -1,54 +1,54 @@
-// The "are you sure" step before anything is lost.
+// The "are you sure" step before anything is lost. It opens above whatever is on screen, so choosing
+// to keep things goes straight back to where the person was.
 import { $, esc, sheetHTML } from './dom.js';
-import { closeLayer } from './overlays.js';
-import { ui } from './state.js';
 
-/* Anything that deletes for good: a clear warning, then an extra step. The big ones also need a tick. */
 let pending = null;
-export function askGone(o) {
-  pending = o;
-  ui.draft = null;
-  $('#layer').innerHTML = sheetHTML(
-    o.title,
-    `<div class="gone"><p class="gonewarn">⚠️ <b>This can't be undone.</b></p>${o.lines.map((l) => `<p>${l}</p>`).join('')}
-   ${o.sure ? `<label class="gonesure"><input type="checkbox" id="gone-sure"> ${esc(o.sure)}</label>` : ''}</div>
-   <div class="btnrow"><button class="btn" type="button" data-a="close">Keep it</button><button class="btn danger" type="button" data-a="gonego" ${o.sure ? 'disabled' : ''}>${esc(o.button)}</button></div>`,
-    'goneform',
+
+/**
+ * Ask before a change that removes something.
+ * @param {object} ask
+ * @param {string} ask.title
+ * @param {string[]} ask.lines what will happen, as safe HTML
+ * @param {string} ask.button the button that goes ahead
+ * @param {() => void} ask.run
+ * @param {string} [ask.keep] the button that doesn't
+ * @param {string} [ask.sure] for the big ones: a sentence to tick first
+ * @param {boolean} [ask.canUndo] true when it can be brought back, so the warning isn't overstated
+ */
+export function askConfirm(ask) {
+  pending = ask;
+  $('#ask').innerHTML = sheetHTML(
+    ask.title,
+    `<div class="gone">${ask.canUndo ? '' : `<p class="gonewarn"><span aria-hidden="true">⚠️</span> <b>This can't be undone.</b></p>`}${ask.lines.map((l) => `<p>${l}</p>`).join('')}
+   ${ask.sure ? `<label class="gonesure"><input type="checkbox" id="gone-sure"> ${esc(ask.sure)}</label>` : ''}</div>
+   <div class="btnrow"><button class="btn" type="button" data-a="keep">${esc(ask.keep || 'Keep it')}</button><button class="btn danger" type="button" data-a="confirm" ${ask.sure ? 'disabled' : ''}>${esc(ask.button)}</button></div>`,
+    'confirmform',
+    'keep',
   );
 }
 
-export function reclick(el) {
-  el.dataset.ok = '1';
-  const away = !el.isConnected;
-  if (away) {
-    el.hidden = true;
-    document.body.appendChild(el);
-  }
-  el.click();
-  if (away) el.remove();
-  else delete el.dataset.ok;
-}
+export const isAsking = () => !!pending;
 
-export function armOnce(el, label) {
-  if (el.classList.contains('armed')) return true;
-  el.classList.add('armed');
-  const old = el.textContent;
-  el.textContent = label;
-  setTimeout(() => {
-    if (el.isConnected) {
-      el.classList.remove('armed');
-      el.textContent = old;
-    }
-  }, 4000);
-  return false;
+export function closeConfirm() {
+  pending = null;
+  $('#ask').innerHTML = '';
 }
 
 /** What each data-a button does. */
 export const actions = {
-  gonego() {
-    const o = pending;
-    pending = null;
-    closeLayer();
-    if (o) o.run();
+  keep() {
+    closeConfirm();
+  },
+  confirm() {
+    const ask = pending;
+    closeConfirm();
+    ask?.run();
+  },
+};
+
+/** What each data-a field, or #id field, does when changed. */
+export const changes = {
+  '#gone-sure'({ el }) {
+    $('#ask [data-a=confirm]').disabled = !el.checked;
   },
 };

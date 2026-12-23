@@ -1,7 +1,7 @@
 // Quick search (Ctrl+K): transactions, months, categories and commands.
 import { agg, curYm, expGroups, hasData, stats, txTitle } from './calc.js';
 import { openCatSheet } from './categories.js';
-import { $, KEYMOD, esc } from './dom.js';
+import { $, closest, esc, focusField, KEYMOD } from './dom.js';
 import { openEdit } from './editor.js';
 import { dName, mName, money } from './format.js';
 import { CLOSE } from './icons.js';
@@ -30,6 +30,7 @@ function findResults(q) {
     ['goals', 'Goals'],
     ['trash', 'Trash' + (data.trash.length ? ` (${data.trash.length})` : '')],
   ];
+  /** @type {[label: string, hint: string, run: () => void][]} */
   const acts = [
     ['New transaction', 'N', () => openEdit(null)],
     ['New category', '', () => openCatSheet(expGroups()[0]?.g || '', 'expense')],
@@ -52,16 +53,14 @@ function findResults(q) {
       'Import a statement',
       '',
       () => {
-        const b = document.querySelector('[data-a=import]');
-        b && b.click();
+        openOv('import');
       },
     ],
     [
       ui.pinned ? 'Hide sidebar' : 'Keep sidebar open',
       KEYMOD + '\\',
       () => {
-        const b = document.querySelector('[data-a=pin]');
-        b && b.click();
+        $('[data-a=pin]')?.click();
       },
     ],
     [
@@ -185,8 +184,7 @@ export function openFind() {
   $('#layer').innerHTML =
     `<div class="scrim lite" data-a="close"></div><div class="palwrap"><div class="pal" role="dialog" aria-modal="true" aria-label="Search"><div class="palin"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><input id="findq" placeholder="Search transactions, months, categories, or jump anywhere…" autocomplete="off" spellcheck="false"><kbd>esc</kbd><button class="x" type="button" data-a="close" aria-label="Close">${CLOSE}</button></div><div class="palres" id="palres"></div><div class="palfoot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>N</kbd> new</span><span><kbd>${KEYMOD}[</kbd> back</span><span><kbd>${KEYMOD}\\</kbd> sidebar</span></div></div></div>`;
   drawFind();
-  const q = $('#findq');
-  if (q) q.focus();
+  focusField('#findq');
 }
 
 export function drawFind() {
@@ -223,21 +221,23 @@ export const actions = {
   },
 };
 
+/** What each data-a field, or #id field, does while typing. */
+export const inputs = {
+  '#findq'({ el }) {
+    find.q = el.value;
+    find.i = 0;
+    drawFind();
+  },
+};
+
 export function listen() {
-  document.addEventListener('input', (e) => {
-    if (e.target.id === 'findq') {
-      find.q = e.target.value;
-      find.i = 0;
-      drawFind();
-    }
-  });
   document.addEventListener(
     'mousemove',
     (e) => {
-      const r = e.target.closest && e.target.closest('.palr');
+      const r = closest(e, '.palr');
       if (r && +r.dataset.i !== find.i) {
         find.i = +r.dataset.i;
-        document.querySelectorAll('.palr').forEach((x) => x.setAttribute('aria-selected', +x.dataset.i === find.i));
+        document.querySelectorAll('.palr').forEach((x, i) => x.setAttribute('aria-selected', String(i === find.i)));
       }
     },
     { passive: true },

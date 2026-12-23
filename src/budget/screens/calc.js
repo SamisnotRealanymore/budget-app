@@ -1,6 +1,7 @@
 // Budget math: totals, budgets, goals and guesses. Reads the shared data and draws nothing,
 // so tests/calc.test.js can check it without a browser.
 import { localDay } from '../dates.js';
+import { roundCents } from '../money.js';
 import { dName, dayNum, mName, money, monthDiff, monthsBack, shiftMonth } from './format.js';
 import { data, ui } from './state.js';
 
@@ -43,7 +44,7 @@ export const isIn = (t) => {
   const k = kindOfTx(t);
   return k === 'income' || t.amount < 0 || (!t.cat && t.notes === 'Money in');
 };
-export const isNeedGroup = (g) => /essential|debt|school|need/i.test(g);
+export const isNeedGroup = (g) => /essential|debt|school|need/i.test(g) && !/^non\b|^non-?ess/i.test(g);
 export const isFixedCat = (n) =>
   !!catBy(n)?.fixed; /* each category's own "fixed bill" setting (rent, insurance, loan payments) */
 export const SMALL = 10;
@@ -63,6 +64,8 @@ export function agg() {
       o.cnt[t.cat] = (o.cnt[t.cat] || 0) + 1;
     }
   }
+  // cents added up as fractions drift (0.1 + 0.2), so every total is rounded once here
+  for (const o of Object.values(m)) for (const name in o.cat) o.cat[name] = roundCents(o.cat[name]);
   return (totals = m);
 }
 
@@ -93,7 +96,8 @@ export function stats(ym) {
     if (k === 'income') st.income += v;
     else if (k === 'savings') st.saved += v;
   });
-  st.budget = Object.values(st.cats).reduce((s, c) => s + c.budget, 0);
+  st.budget = roundCents(Object.values(st.cats).reduce((s, c) => s + c.budget, 0));
+  for (const k of ['spent', 'income', 'saved']) st[k] = roundCents(st[k]);
   const [y, m] = ym.split('-').map(Number);
   st.dim = new Date(y, m, 0).getDate();
   st.isCurrent = ym === curYm();
@@ -188,7 +192,7 @@ export function quickFor(t) {
 /* goals */
 export const goalBy = (n) => data.goals.find((g) => g.name === n);
 export const goalTx = (g) => data.txns.filter((t) => t.cat === g.name);
-export const goalBal = (g) => g.start + goalTx(g).reduce((s, t) => s + t.amount, 0);
+export const goalBal = (g) => roundCents(goalTx(g).reduce((s, t) => s + t.amount, g.start));
 export const goalAdded = (g, ym) => catSpent(ym, g.name);
 export function goalPlan(g) {
   const bal = goalBal(g),

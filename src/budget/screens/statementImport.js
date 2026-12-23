@@ -1,4 +1,5 @@
 // Importing a bank statement (CSV).
+import { roundCents } from '../money.js';
 import { catBy, matchRule } from './calc.js';
 import { parseAmount, parseCSV, parseDate } from './csv.js';
 import { $, esc, toast } from './dom.js';
@@ -7,7 +8,7 @@ import { closeOv, drawOv, openOv } from './overlays.js';
 import { data } from './state.js';
 import { enqueue, scheduleSync } from './sync.js';
 
-export let statement = { raw: [], cols: 0, acct: '__pick__', header: true, d: 0, s: 1, a: 2, sign: 'neg' };
+let statement = { raw: [], cols: 0, acct: '__pick__', header: true, d: 0, s: 1, a: 2, sign: 'neg' };
 export function importHTML() {
   let h = `<div class="field"><label for="iacct">Account this statement is from</label><select class="in" id="iacct"><option value="__pick__">Choose the account…</option>${data.accounts.map((a) => `<option ${statement.acct === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}<option value="" ${statement.acct === '' ? 'selected' : ''}>(none)</option></select></div>
    <label class="filebtn" for="ifile">${statement.raw.length ? 'Choose a different CSV file' : 'Tap to choose a CSV file'}<input type="file" id="ifile" accept=".csv,.txt,text/csv"></label>`;
@@ -98,7 +99,7 @@ function importPlan() {
       bad++;
       return;
     }
-    const amount = Math.round((statement.sign === 'neg' ? -n : n) * 100) / 100;
+    const amount = roundCents(statement.sign === 'neg' ? -n : n);
     const desc = String(r[statement.s] || '').trim();
     if (amount > 0) out += amount;
     else inn -= amount;
@@ -147,14 +148,14 @@ function doImport() {
 
 export function bindImport() {
   const f = $('#ifile');
-  f &&
-    f.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const rd = new FileReader();
-      rd.onload = () => loadCSV(rd.result);
-      rd.readAsText(file);
-    });
+  f?.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const rd = new FileReader();
+    rd.onload = () => loadCSV(rd.result);
+    rd.onerror = () => toast("That file couldn't be read. Try downloading it again.");
+    rd.readAsText(file);
+  });
 }
 
 /** What each data-a button does. */
@@ -165,4 +166,20 @@ export const actions = {
   doimport() {
     doImport();
   },
+};
+
+/** One of the import choices changed: remember it and redraw the preview. */
+const choose = (key, read) => (event) => {
+  statement[key] = read(event.el);
+  drawOv();
+};
+
+/** What each data-a field, or #id field, does when changed. */
+export const changes = {
+  '#iacct': choose('acct', (el) => el.value),
+  '#ihead': choose('header', (el) => el.checked),
+  '#id': choose('d', (el) => +el.value),
+  '#is': choose('s', (el) => +el.value),
+  '#ia': choose('a', (el) => +el.value),
+  '#isign': choose('sign', (el) => el.value),
 };

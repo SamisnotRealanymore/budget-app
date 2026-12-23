@@ -1,6 +1,8 @@
 // Builds the personal Gmail script and its manifest. Loaded only when someone
 // opens the bank-alert setup, so TweetNaCl isn't in the main bundle.
 import template from './gmail-script.gs.txt?raw';
+// Not a duplicate of libsodium: this source is pasted into the person's Google script, which can't run
+// WebAssembly. The app itself never runs it.
 import nacl from 'tweetnacl/nacl.min.js?raw';
 
 /** Common Canadian banks and cards, by the domains their alert emails come from. */

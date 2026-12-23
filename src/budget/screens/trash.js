@@ -1,7 +1,7 @@
 // Trash: deleted transactions wait here until restored or deleted for good.
 import { amtHTML } from './activity.js';
 import { catBy } from './calc.js';
-import { askGone } from './confirm.js';
+import { askConfirm } from './confirm.js';
 import { esc } from './dom.js';
 import { dName, money } from './format.js';
 import { ICONS } from './icons.js';
@@ -48,7 +48,7 @@ export const actions = {
   purge({ el }) {
     const tid = el.dataset.tid;
     const t = data.trash.find((x) => x.tid === tid);
-    askGone({
+    askConfirm({
       title: 'Delete forever?',
       lines: [
         `<b>${esc(t?.desc || t?.bank || 'This transaction')}</b>${t ? ` · ${money(t.amount)}` : ''} will be gone for good. It won't be in Trash any more.`,
@@ -59,7 +59,7 @@ export const actions = {
   },
   emptytrash() {
     const n = data.trash.length;
-    askGone({
+    askConfirm({
       title: 'Empty the trash?',
       lines: [`All ${n} transaction${n === 1 ? '' : 's'} in Trash will be gone for good.`],
       sure: `Yes, delete all ${n} for good`,

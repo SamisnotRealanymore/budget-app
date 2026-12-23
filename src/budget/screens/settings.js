@@ -1,13 +1,14 @@
 // Settings, and downloading your data.
 import { alertHealth, alerts } from './alerts.js';
-import { armOnce } from './confirm.js';
+import { askConfirm } from './confirm.js';
 import { saveFile } from '../../device.js';
-import { $, esc, toast } from './dom.js';
-import { mName } from './format.js';
+import { toCSV } from './csv.js';
+import { $, esc, focusField, toast } from './dom.js';
+import { mName, setFormat } from './format.js';
 import { closeLayer } from './overlays.js';
 import { closeSideOverlay, refresh } from './shell.js';
 import { ctx, data, ui } from './state.js';
-import { enqueue } from './sync.js';
+import { enqueue, scheduleSync } from './sync.js';
 
 export function renderSettings() {
   const p = ctx.prefs();
@@ -65,10 +66,6 @@ export const actions = {
     ctx.openAccount();
   },
   expcsv({ action }) {
-    const q = (v) => {
-      v = String(v ?? '');
-      return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-    };
     const one = action === 'expcsvm';
     const list = one ? data.txns.filter((t) => t.date.slice(0, 7) === ui.month) : data.txns;
     const rows = [
@@ -81,7 +78,7 @@ export const actions = {
     );
     saveFile(
       one ? `budget-transactions-${ui.month}.csv` : `budget-transactions-${data.today}.csv`,
-      rows.map((r) => r.map(q).join(',')).join('\n'),
+      toCSV(rows),
       'text/csv',
     );
     toast(`Downloaded ${list.length.toLocaleString()} transactions`);
@@ -108,12 +105,21 @@ export const actions = {
     actions.pmode(args);
   },
   acctdel({ el }) {
-    if (!armOnce(el, 'Tap again to remove')) return;
-    const v = el.dataset.v;
-    data.accounts = data.accounts.filter((x) => x !== v);
-    enqueue('saveSettings', [{ accounts: data.accounts }]);
-    refresh();
-    toast(`Removed ${v}. Its transactions keep their account name.`);
+    const name = el.dataset.v;
+    askConfirm({
+      title: `Remove ${name}?`,
+      lines: [
+        "It won't be offered for new transactions any more. Transactions already in it keep the name, and you can add it back at any time.",
+      ],
+      button: 'Remove account',
+      canUndo: true,
+      run() {
+        data.accounts = data.accounts.filter((a) => a !== name);
+        enqueue('saveSettings', [{ accounts: data.accounts }]);
+        refresh();
+        toast(`Removed ${name}. Its transactions keep their account name.`);
+      },
+    });
   },
 };
 
@@ -130,6 +136,42 @@ export const forms = {
     enqueue('saveSettings', [{ accounts: data.accounts }]);
     refresh();
     toast(`Added ${v}`);
-    setTimeout(() => $('#acct-new')?.focus(), 30);
+    focusField('#acct-new');
+  },
+};
+
+/** What each data-a field, or #id field, does when changed. */
+export const changes = {
+  pset({ el }) {
+    const key = el.dataset.k;
+    const value = key === 'lockMin' ? Number(el.value) : el.value;
+    data.prefs = ctx.applyPrefs({ ...ctx.prefs(), [key]: value });
+    setFormat(data.prefs);
+    if (key === 'lockMin') ctx.rearmLock();
+    enqueue('saveSettings', [{ prefs: data.prefs }]);
+    refresh();
+    toast('Saved');
+  },
+  acctren({ el }) {
+    const from = el.dataset.old;
+    const to = el.value.trim();
+    if (!to || to === from || data.accounts.includes(to)) {
+      if (to && to !== from) toast(`${to} is already there`);
+      el.value = from;
+      return;
+    }
+    data.accounts = data.accounts.map((a) => (a === from ? to : a));
+    enqueue('renameAccount', [from, to], () => scheduleSync(200));
+    refresh();
+    toast(`Renamed to ${to}`);
+  },
+  '#set-start'({ el }) {
+    if (!/^\d{4}-\d{2}$/.test(el.value)) {
+      el.value = data.budgetStart;
+      return;
+    }
+    data.budgetStart = el.value;
+    enqueue('saveSettings', [{ budgetStart: el.value }], () => scheduleSync(200));
+    toast('Saved');
   },
 };

@@ -1,9 +1,10 @@
 // Bringing over the old Google Sheet: pick the file, check the preview, import.
 import { readBudgetSheet } from '../sheetImport.js';
 import { curYm } from './calc.js';
-import { askGone } from './confirm.js';
+import { askConfirm } from './confirm.js';
 import { $, esc, toast } from './dom.js';
 import { CLOSE } from './icons.js';
+import { closeLayer } from './overlays.js';
 import { closeSideOverlay } from './shell.js';
 import { data, ui } from './state.js';
 import { enqueue, scheduleSync } from './sync.js';
@@ -56,15 +57,16 @@ export const actions = {
   sheetgo() {
     if (!sheet) return;
     const plan = sheet;
-    askGone({
+    askConfirm({
       title: 'Replace everything?',
       lines: [
         `All ${data.txns.length.toLocaleString()} transactions, your categories, budgets, rules and goals in the app are <b>deleted</b> and replaced with the ${plan.tx.length.toLocaleString()} from your sheet.`,
-        'If you might want them back, download each month as a CSV first (Menu → Monthly report).',
+        'If you might want them back, download a full backup first (Settings → Your data).',
       ],
       sure: 'I understand everything in the app now will be deleted',
       button: 'Delete and replace',
       run: () => {
+        closeLayer();
         sheet = null;
         toast(`Importing ${plan.tx.length.toLocaleString()} transactions…`);
         enqueue('replaceWithSheet', [plan], () => {

@@ -1,16 +1,17 @@
 // Budget: planning each month, and what is kept on the side.
+import { parseMoney, parseMoneyOr0, roundCents } from '../money.js';
 import { txRowHTML } from './activity.js';
 import { budgetFor, catBy, catSpent, expCats, expGroups, fullMonthsBefore, groupOf, stats } from './calc.js';
 import { renderCategories } from './categories.js';
 import { debtBudgetCard } from './debts.js';
-import { bar, esc, toast } from './dom.js';
-import { mName, mShort, money, shiftMonth } from './format.js';
+import { $, bar, esc, toast } from './dom.js';
+import { mName, money, shiftMonth } from './format.js';
 import { catRowHTML } from './overview.js';
 import { refresh, renderSide } from './shell.js';
 import { GPAL, SIDE, data, pushUndo, ui } from './state.js';
 import { catOp, enqueue } from './sync.js';
 
-export const bval = (ym, c) => {
+const bval = (ym, c) => {
   const d = ui.bdraft[ym];
   return d && c in d ? d[c] : budgetFor(ym, c);
 };
@@ -18,7 +19,6 @@ export const bdirty = (ym) => {
   const d = ui.bdraft[ym];
   return !!d && Object.keys(d).some((c) => d[c] !== budgetFor(ym, c));
 };
-const inWindow = () => true;
 function budgetSeg() {
   return `<div class="seg" role="tablist">${[
     ['budget', `${mName(ui.month)} budget`],
@@ -31,16 +31,13 @@ function budgetSeg() {
 export function renderBudget() {
   if (ui.bview === 'cats') return budgetSeg() + renderCategories();
   const st = stats(ui.month);
-  const ok = inWindow(ui.month);
-  const ed = ui.bedit && ok;
+  const ed = ui.bedit;
   const total = expCats().reduce((s, c) => s + bval(ui.month, c.name), 0);
   const left = total - st.spent;
   let h =
     budgetSeg() +
-    `<div class="h4"><h3>${mName(ui.month)}</h3>${ok ? `<button class="btn ${ed ? 'on' : ''}" data-a="bedit">${ed ? 'Done editing' : 'Edit budgets'}</button>` : ''}</div>`;
+    `<div class="h4"><h3>${mName(ui.month)}</h3><button class="btn ${ed ? 'on' : ''}" data-a="bedit">${ed ? 'Done editing' : 'Edit budgets'}</button></div>`;
   h += `<div class="card trio"><div><span class="l">Budget</span><span class="v num" id="btotal">${money(total, false)}</span></div><div><span class="l">Spent</span><span class="v num">${money(st.spent, false)}</span></div><div><span class="l">${left >= 0 ? 'Left' : 'Over'}</span><span class="v num ${left < 0 ? 'over' : ''}">${money(Math.abs(left), false)}</span></div></div>`;
-  if (!ok)
-    h += `<div class="notebox">${mName(ui.month)} is outside your 12-month budget planner${data.months.length ? ` (${mShort(data.months[0])} – ${mShort(data.months[data.months.length - 1])})` : ''}, so it uses your default budgets. To plan it, move "Budget year starts" on the Setup tab.</div>`;
   if (ed)
     h += `<div class="row2"><button class="btn on" data-a="estimate">Estimate from previous months</button><button class="btn" data-a="copy-budget">Copy ${mName(shiftMonth(ui.month, -1), true)}</button><button class="btn" data-a="default-budget" ${bdirty(ui.month) ? 'disabled title="Save first"' : ''}>Make these my defaults</button></div>${ui.bnote && ui.bnote.m === ui.month ? `<div class="notebox">${ui.bnote.t}</div>` : ''}`;
   h += debtBudgetCard();
@@ -128,6 +125,14 @@ export function renderSaveBar() {
   el.className = 'bulkbar savebar';
   el.innerHTML = `<b>${n} unsaved change${n > 1 ? 's' : ''}</b><button data-a="bdiscard">Discard</button><button class="solid" data-a="bsave">Save budget</button>`;
   document.body.appendChild(el);
+}
+
+/** A budget typed into a field, or null (with a message) when it isn't a usable amount. */
+export function readBudgetField(el) {
+  const amount = roundCents(parseMoney(el.value));
+  if (!Number.isNaN(parseMoney(el.value)) && amount >= 0) return amount;
+  toast('Budgets need a number, like 250');
+  return null;
 }
 
 function estimate() {
@@ -246,5 +251,30 @@ export const actions = {
       },
       'Saved as your default budgets',
     );
+  },
+};
+
+/** What each data-a field, or #id field, does while typing. */
+export const inputs = {
+  budget() {
+    /** @type {NodeListOf<HTMLInputElement>} */
+    const boxes = document.querySelectorAll('input[data-a=budget]');
+    $('#btotal').textContent = money(
+      [...boxes].reduce((sum, box) => sum + parseMoneyOr0(box.value), 0),
+      false,
+    );
+  },
+};
+
+/** What each data-a field, or #id field, does when changed. */
+export const changes = {
+  budget({ el }) {
+    const amount = readBudgetField(el);
+    if (amount == null) {
+      el.value = Math.round(bval(ui.month, el.dataset.c));
+      return;
+    }
+    (ui.bdraft[ui.month] = ui.bdraft[ui.month] || {})[el.dataset.c] = amount;
+    refresh();
   },
 };

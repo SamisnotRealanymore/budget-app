@@ -17,6 +17,7 @@ import {
   txTitle,
 } from './calc.js';
 import { saveFile } from '../../device.js';
+import { toCSV } from './csv.js';
 import { $, esc, toast } from './dom.js';
 import { MON, dName, kfmt, mName, money, pct, shiftMonth } from './format.js';
 import { closeLayer, drawOv, openOv } from './overlays.js';
@@ -281,10 +282,6 @@ function reportFile(ym) {
 
 function reportCSV(ym) {
   const R = reportData(ym);
-  const q = (v) => {
-    v = String(v ?? '');
-    return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-  };
   const rows = [
     ['Month', 'Category', 'Group', 'Budget', 'Spent', 'Left', 'Status', 'Last month', '3-month average', 'Purchases'],
     ...R.rows.map((r) => [
@@ -305,7 +302,7 @@ function reportCSV(ym) {
     ['Month', 'Total spent', 'Budget', 'Income', 'Net'],
     [ym, R.st.spent.toFixed(2), R.st.budget.toFixed(2), R.st.income.toFixed(2), R.net.toFixed(2)],
   );
-  return rows.map((r) => r.map(q).join(',')).join('\n');
+  return toCSV(rows);
 }
 
 /** What each data-a button does. */

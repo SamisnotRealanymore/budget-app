@@ -1,7 +1,7 @@
 // Full-screen pages. They stack: going back returns to the page before.
 import { unreadHTML } from './alerts.js';
 import { curYm } from './calc.js';
-import { catDetailHTML, manageHTML } from './categories.js';
+import { catDetailHTML } from './categories.js';
 import { CHARTS } from './chartCards.js';
 import { $, esc } from './dom.js';
 import { drillHTML, drillTitle } from './drill.js';
@@ -51,10 +51,6 @@ export function drawOv() {
   if (o.type === 'cat') {
     title = o.arg;
     body = catDetailHTML(o.arg);
-  }
-  if (o.type === 'manage') {
-    title = 'Categories & rules';
-    body = manageHTML();
   }
   if (o.type === 'import') {
     title = 'Import statement';

@@ -1,15 +1,16 @@
 // Goals: savings targets and moving money in or out of them.
+import { parseMoney, parseMoneyOr0, roundCents } from '../money.js';
 import { txRowHTML } from './activity.js';
 import { catBy, curYm, goalAdded, goalBal, goalBy, goalPlan, goalTx, savingsAcct } from './calc.js';
 import { lineChart, tickLabel } from './charts.js';
-import { askGone, reclick } from './confirm.js';
-import { $, esc, toast } from './dom.js';
+import { askConfirm } from './confirm.js';
+import { $, esc, focusField, toast } from './dom.js';
 import { mName, mShort, money, monthDiff, monthsBack, pct } from './format.js';
 import { CLOSE } from './icons.js';
 import { closeLayer, closeOv, openOv } from './overlays.js';
 import { refresh } from './shell.js';
 import { clearUndo, data, ui } from './state.js';
-import { catOp, commit, enqueue, scheduleSync } from './sync.js';
+import { catOp, commit, newRecord, enqueue, scheduleSync } from './sync.js';
 
 export function renderGoals() {
   const tot = data.goals.reduce((s, g) => s + goalBal(g), 0),
@@ -90,7 +91,7 @@ function goalFields(g) {
 }
 
 function readGoalFields() {
-  const n = (v) => Math.max(0, parseFloat(String(v).replace(/[$,\s]/g, '')) || 0);
+  const n = (v) => roundCents(parseMoneyOr0(v));
   return {
     name: $('#g-name').value.trim(),
     target: n($('#g-target').value),
@@ -142,8 +143,7 @@ function goalMove(name, amount, dir, date, account) {
     }
   }
   const t = {
-    id: data.nextId++,
-    row: 0,
+    ...newRecord(),
     date: date || data.today,
     cat: g.name,
     desc: dir === 'out' ? `Took from ${g.name}` : `Saved to ${g.name}`,
@@ -171,10 +171,7 @@ function openGoalMove(name, dir) {
    <div class="two"><input class="in" id="m-date" type="date" value="${data.today}" aria-label="Date"><select class="in" id="m-acct" aria-label="Account">${data.accounts.map((a) => `<option ${a === savingsAcct() ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
    <p class="sub" style="margin:0">${dir === 'out' ? "Taking money out lowers the goal's balance. Log what you spend it on as a normal purchase." : "This isn't counted as spending — it shows up as saved."}</p>
    <div class="actions"><div class="grow"><button type="button" class="btn" data-a="close">Cancel</button><button class="btn primary" type="submit">${dir === 'out' ? 'Take out' : 'Put in'}</button></div></div></form></div>`;
-  setTimeout(() => {
-    const i = $('#m-amt');
-    i && i.focus();
-  }, 60);
+  focusField('#m-amt');
 }
 
 function openNewGoal() {
@@ -184,7 +181,7 @@ function openNewGoal() {
   <div class="sheethead"><h2>New goal</h2><button type="button" class="x" data-a="close" aria-label="Close">${CLOSE}</button></div>${goalFields(null)}
   <p class="sub" style="margin:0">Even $5–10 a month adds up. The app shows when you'll get there and nudges you each month.</p>
   <div class="actions"><div class="grow"><button type="button" class="btn" data-a="close">Cancel</button><button class="btn primary" type="submit">Create goal</button></div></div></form></div>`;
-  setTimeout(() => $('#g-name')?.focus(), 60);
+  focusField('#g-name');
 }
 
 /** What each data-a button does. */
@@ -211,32 +208,30 @@ export const actions = {
   gdel({ el }) {
     const g = goalBy(el.dataset.g);
     const n = g ? goalTx(g).length : 0;
-    if (!el.dataset.ok) {
-      askGone({
-        title: 'Delete this goal?',
-        lines: [
-          `<b>${esc(el.dataset.g)}</b> and its target will be deleted.`,
-          n
-            ? `Its ${n} entr${n === 1 ? 'y' : 'ies'} stay, but lose their category and will need one again.`
-            : 'Nothing has been put in it yet.',
-        ],
-        button: 'Delete goal',
-        run: () => reclick(el),
-      });
-      return;
-    }
-    closeOv();
-    catOp(
-      'deleteGoal',
-      [el.dataset.g],
-      () => {
-        const nm = el.dataset.g;
-        data.goals = data.goals.filter((x) => x.name !== nm);
-        data.cats = data.cats.filter((c) => c.name !== nm);
-        data.txns = data.txns.map((t) => (t.cat === nm ? { ...t, cat: '' } : t));
+    askConfirm({
+      title: 'Delete this goal?',
+      lines: [
+        `<b>${esc(el.dataset.g)}</b> and its target will be deleted.`,
+        n
+          ? `Its ${n} entr${n === 1 ? 'y' : 'ies'} stay, but lose their category and will need one again.`
+          : 'Nothing has been put in it yet.',
+      ],
+      button: 'Delete goal',
+      run() {
+        closeOv();
+        catOp(
+          'deleteGoal',
+          [el.dataset.g],
+          () => {
+            const nm = el.dataset.g;
+            data.goals = data.goals.filter((x) => x.name !== nm);
+            data.cats = data.cats.filter((c) => c.name !== nm);
+            data.txns = data.txns.map((t) => (t.cat === nm ? { ...t, cat: '' } : t));
+          },
+          'Goal deleted',
+        );
       },
-      'Goal deleted',
-    );
+    });
   },
 };
 
@@ -245,11 +240,11 @@ export const forms = {
   newgoalform() {
     if (saveGoalFrom(null)) closeLayer();
   },
-  goalform(form) {
+  goalform({ form }) {
     saveGoalFrom(form.dataset.g);
   },
-  gmoveform(form) {
-    const v = parseFloat(($('#m-amt').value || '').replace(/[$,\s]/g, ''));
+  gmoveform({ form }) {
+    const v = roundCents(parseMoney($('#m-amt').value));
     if (!(v > 0)) {
       toast('Enter an amount above zero');
       return;

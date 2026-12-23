@@ -14,13 +14,10 @@ function deviceKind() {
   return 'desktop-chrome';
 }
 
-const installed = () => {
-  try {
-    return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  } catch {
-    return false;
-  }
-};
+/** Opened from the home screen, with no browser around it. (navigator.standalone is iOS only.) */
+const installed = () =>
+  matchMedia('(display-mode: standalone)').matches ||
+  /** @type {{ standalone?: boolean }} */ (navigator).standalone === true;
 export const INSTALL_STEPS = {
   ios: '<b>iPhone or iPad (Safari):</b> tap the Share button <span aria-hidden="true">(the square with an arrow)</span>, scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>.',
   'ios-other':
@@ -46,7 +43,7 @@ export function installHTML() {
 
 /* going back: the browser's own back (Safari edge swipe, Android back button) and, when the app is
    opened from the home screen (no browser back there), a swipe from the left edge */
-export const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+export const STANDALONE = installed();
 
 /** What each data-a button does. */
 export const actions = {

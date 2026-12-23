@@ -12,7 +12,9 @@
 //   goal     { name, target, monthly, due, start }
 //   debt     { name, balance, asOf: 'YYYY-MM-DD', rate, min, due: day of month, cat }  (cat: the budget category its payments go to)
 //   settings { accounts: [], budgetStart: 'YYYY-MM' }           (id derived)
+import { MAX_AMOUNT, roundCents as money } from './money.js';
 import { derivedId } from '../crypto.js';
+import { mergeRecord } from '../merge.js';
 import { newId } from '../store.js';
 import { clean as cleanPrefs } from '../theme.js';
 
@@ -27,7 +29,8 @@ const addMonths = (ym, n) => {
   return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
 };
 const clean = (s) => String(s ?? '').trim();
-const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
+/** Budgets and balances are never below zero. */
+const budgetAmount = (n) => Math.max(0, money(n));
 // Older accounts (from the Sheet) kept tuition on the side by its name; now it's a setting on each category.
 // Fixed bills cost the same every month (rent, insurance, loan payments). Everything else is flexible.
 // It's a setting on each category; this guess only fills in categories that never had it set.
@@ -176,6 +179,7 @@ export class Backend {
       ]);
       return false;
     }
+    /** @type {{ id: string, value: object }[]} */
     const puts = [
       { id: this.id('settings'), value: { kind: 'settings', accounts: STARTER.accounts, budgetStart: ymOf(today()) } },
     ];
@@ -240,16 +244,14 @@ export class Backend {
         String(r.bank || ''),
       ]);
     const rules = this.rules().map((r) => ({ row: r.id, kw: r.kw, cat: r.cat, rename: r.rename || '' }));
-    const goals = this.store
-      .all('goal')
-      .map((g) => ({
-        row: g.id,
-        name: g.name,
-        target: +g.target || 0,
-        monthly: +g.monthly || 0,
-        due: g.due || '',
-        start: +g.start || 0,
-      }));
+    const goals = this.store.all('goal').map((g) => ({
+      row: g.id,
+      name: g.name,
+      target: +g.target || 0,
+      monthly: +g.monthly || 0,
+      due: g.due || '',
+      start: +g.start || 0,
+    }));
     const trash = this.store
       .all('trash')
       .sort((a, b) => String(b.at).localeCompare(String(a.at)))
@@ -300,7 +302,8 @@ export class Backend {
   }
 
   // ------------------------------------------------------------ transactions
-  // list: [{ ref: {row,date,amount,account,bank,desc} | null, tx: {...} | null, tid }]
+  // list: [{ ref: {row,date,amount,account,bank,desc} | null, tx: {row,...} | null, tid }]
+  // `row` is the record id. For a new transaction the screen picks it, so it can be undone right away.
   async applyChanges(list, learn) {
     const txs = this.txs();
     const used = new Set();
@@ -327,6 +330,14 @@ export class Backend {
       used.add(pick.id);
       return pick;
     };
+    const checkTx = (t, before) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.date))) fail('A transaction needs a date.');
+      const amount = Number(t.amount);
+      // zero-dollar rows can come in from the Google Sheet; those can still be edited
+      const wasZero = before && Number(before.amount) === 0;
+      if (!Number.isFinite(amount) || Math.abs(amount) > MAX_AMOUNT || (money(amount) === 0 && !wasZero))
+        fail('A transaction needs an amount, like 12.50.');
+    };
     const toTx = (t) => ({
       kind: 'tx',
       date: String(t.date),
@@ -339,14 +350,26 @@ export class Backend {
       bank: String(t.bank || ''),
       at: Date.now(),
     });
+    // The edit may have started before another device's change arrived, so only what this edit
+    // changed is taken from it; the rest of the record stays as it is now.
+    const applyEdit = ({ id, ...current }, before, after) => {
+      const kept = { at: current.at || 0, ...(current.aid ? { aid: current.aid } : {}) };
+      const { value, clashes } = mergeRecord(
+        { ...toTx({ ...current, ...before }), ...kept },
+        { ...toTx(after), ...kept },
+        { ...current, ...kept },
+      );
+      if (clashes.length) this.store.reportClash(value, clashes);
+      return value;
+    };
     const puts = [],
       removes = [];
     const now = localStamp();
     list.forEach((c) => {
-      if (c.tx && !/^\d{4}-\d{2}-\d{2}$/.test(String(c.tx.date))) fail('A transaction needs a date.');
+      if (c.tx) checkTx(c.tx, c.ref);
       if (c.ref) {
         const r = find(c.ref);
-        if (c.tx) puts.push({ id: r.id, value: { ...toTx(c.tx), at: r.at || 0, ...(r.aid ? { aid: r.aid } : {}) } });
+        if (c.tx) puts.push({ id: r.id, value: applyEdit(r, c.ref, c.tx) });
         else {
           removes.push(r.id);
           const { id, kind, ...fields } = r;
@@ -360,7 +383,7 @@ export class Backend {
             },
           });
         }
-      } else if (c.tx) puts.push({ id: newId(), value: toTx(c.tx) });
+      } else if (c.tx) puts.push({ id: c.tx.row || newId(), value: toTx(c.tx) });
     });
     if (learn && learn.kw && learn.cat) {
       const r = this.ruleFor(learn.kw, learn.cat, learn.rename);
@@ -436,7 +459,7 @@ export class Backend {
     const values = { ...(cur?.values || {}) };
     Object.entries(categories || {}).forEach(([k, v]) => {
       const n = Number(v);
-      if (!isNaN(n)) values[k] = money(n);
+      if (Number.isFinite(n)) values[k] = budgetAmount(n);
     });
     await this.store.batch([{ id, value: { kind: 'budget', month, values } }]);
     return true;
@@ -447,7 +470,7 @@ export class Backend {
     this.cats().forEach((c) => {
       if (c.type === 'expense' && Object.prototype.hasOwnProperty.call(map, c.name)) {
         const { id, ...v } = c;
-        puts.push({ id, value: { ...v, def: money(map[c.name]) } });
+        puts.push({ id, value: { ...v, def: budgetAmount(map[c.name]) } });
       }
     });
     await this.store.batch(puts);
@@ -625,7 +648,7 @@ export class Backend {
               value: {
                 ...v,
                 group: clean(w.group) || v.group || 'Other',
-                def: Math.max(0, money(w.def)),
+                def: budgetAmount(w.def),
                 side: !!w.side,
                 fixed: !!w.fixed,
               },
@@ -645,7 +668,7 @@ export class Backend {
             name: clean(w.name),
             type: 'expense',
             group: clean(w.group) || 'Other',
-            def: Math.max(0, money(w.def)),
+            def: budgetAmount(w.def),
             side: !!w.side,
             fixed: !!w.fixed,
             order: order++,
@@ -693,10 +716,10 @@ export class Backend {
     const value = {
       kind: 'debt',
       name,
-      balance: Math.max(0, money(d.balance)),
+      balance: budgetAmount(d.balance),
       asOf: /^\d{4}-\d{2}-\d{2}$/.test(d.asOf || '') ? d.asOf : today(),
       rate: Math.min(100, Math.max(0, Number(d.rate) || 0)),
-      min: Math.max(0, money(d.min)),
+      min: budgetAmount(d.min),
       due: day >= 1 && day <= 31 ? day : 0,
       cat,
     };
@@ -733,8 +756,8 @@ export class Backend {
     const value = {
       kind: 'goal',
       name,
-      target: Math.max(0, money(g.target)),
-      monthly: Math.max(0, money(g.monthly)),
+      target: budgetAmount(g.target),
+      monthly: budgetAmount(g.monthly),
       due: g.due ? String(g.due).slice(0, 7) : '',
       start: money(g.start),
     };

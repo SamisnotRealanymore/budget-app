@@ -1,10 +1,12 @@
 // Categories, groups and auto-file rules.
+import { parseMoneyOr0, roundCents } from '../money.js';
+import { readBudgetField } from './budget.js';
 import { readSetting, writeSetting } from '../../device.js';
 import { txRowHTML } from './activity.js';
 import { avg, budgetFor, catBy, catSpent, curYm, expGroups, groupOf, isLive } from './calc.js';
 import { barChart, tickLabel } from './charts.js';
-import { askGone, reclick } from './confirm.js';
-import { $, esc, sheetHTML, toast } from './dom.js';
+import { askConfirm } from './confirm.js';
+import { $, esc, focusField, sheetHTML, toast } from './dom.js';
 import { openDrill } from './drill.js';
 import { mName, mShort, money, monthsBack, shiftMonth } from './format.js';
 import { closeLayer, closeOv, openOv } from './overlays.js';
@@ -74,37 +76,6 @@ export function catDetailHTML(name) {
   return h;
 }
 
-export function manageHTML() {
-  const groupOpts = (sel) =>
-    expGroups()
-      .map((g) => `<option ${g.g === sel ? 'selected' : ''}>${esc(g.g)}</option>`)
-      .join('');
-  let h = `<div class="h4"><h3>Categories</h3><span class="note">Renaming updates every transaction and rule</span></div><div class="card" style="overflow:hidden">`;
-  data.cats.forEach((c, i) => {
-    const k = groupOf(c.group).k;
-    if (k === 'savings') return;
-    const n = data.txns.filter((t) => t.cat === c.name).length;
-    const fixed = c.name === 'Transfer';
-    h += `<div class="mrow"><i class="dot" style="background:${c.color}"></i><input id="cn-${i}" value="${esc(c.name)}" data-a="rename" data-i="${i}" aria-label="Category name" ${fixed ? 'disabled' : ''}>
-      ${k === 'expense' ? `<select id="cg-${i}" data-a="regroup" data-i="${i}" aria-label="Group">${groupOpts(c.group)}</select>` : `<span class="sub" style="padding:0 8px">${esc(c.group)}</span>`}
-      <span class="count">${n} txn${n === 1 ? '' : 's'}</span>${fixed ? '<span></span>' : `<button class="minibtn" data-a="delcat" data-i="${i}">Remove</button>`}</div>`;
-  });
-  h += `<form class="addcat" data-a="addcat"><input id="newcat" placeholder="New category, e.g. Studio gear" aria-label="New category name"><select id="newgroup" aria-label="Group">${expGroups()
-    .map((g) => `<option value="expense|${esc(g.g)}">${esc(g.g)}</option>`)
-    .join(
-      '',
-    )}<option value="income|">Income</option></select><button class="btn primary" type="submit">Add</button></form></div>`;
-  h += `<p class="sub" style="margin:-8px 0 0">Savings goals are managed in the Goals tab.</p>`;
-  h += `<div class="h4"><h3>Auto-file rules</h3><span class="note">Bank alerts and statement rows containing the text get that category</span></div><div class="card" style="overflow:hidden">`;
-  if (!data.rules.length)
-    h += `<div class="empty">No rules yet. Tick “always file” when you categorize a transaction.</div>`;
-  data.rules.forEach((r, i) => {
-    h += `<div class="mrow" style="grid-template-columns:1fr auto auto"><span><code class="num">${esc(r.kw)}</code>${r.rename ? ` <span class="sub">→ ${esc(r.rename)}</span>` : ''}</span><span class="pill"><i class="dot" style="background:${catBy(r.cat)?.color || 'var(--c9)'}"></i><span>${esc(r.cat)}</span></span><button class="minibtn" data-a="delrule" data-i="${i}">Remove</button></div>`;
-  });
-  h += `</div><button class="btn wide" data-a="reapply">Re-apply rules to uncategorized rows</button>`;
-  return h;
-}
-
 const slotFull = (k) => data.slots[k] && data.slots[k].used >= data.slots[k].total;
 const FULL_NOTE = "You have a lot of categories here. Merge or remove ones you don't use.";
 function catUsage() {
@@ -128,16 +99,15 @@ export function renderCategories() {
       .join('') + `<option value="__new">+ New group…</option>`;
   const others = (c) => data.cats.filter((x) => x.name !== c.name && groupOf(x.group).k !== 'savings');
   const row = (c) => {
-    const i = data.cats.indexOf(c);
     const k = groupOf(c.group).k;
     const u = use[c.name] || { n: 0, yr: 0 };
     const fixed = c.name === 'Transfer';
     const def = data.defaults[c.name] || 0;
     return `<div class="crow2"><i class="dot" style="background:${c.color}"></i>
-      <input class="cname" value="${esc(c.name)}" data-a="rename" data-i="${i}" aria-label="Name of ${esc(c.name)}" ${fixed ? 'disabled' : ''}>
+      <input class="cname" value="${esc(c.name)}" data-a="rename" data-c="${esc(c.name)}" aria-label="Name of ${esc(c.name)}" ${fixed ? 'disabled' : ''}>
       ${k === 'expense' ? `<label class="cdef"><span>$</span><input inputmode="decimal" value="${def ? Math.round(def * 100) / 100 : ''}" placeholder="0" data-a="cdef" data-c="${esc(c.name)}" aria-label="Default monthly budget for ${esc(c.name)}"><small>/mo</small></label>` : `<span></span>`}
       <button class="cuse" data-a="catdetail" data-c="${esc(c.name)}" title="Open ${esc(c.name)}">${u.n} txn${u.n === 1 ? '' : 's'}${u.yr ? ` · ${money(u.yr, false)}/yr` : ''}</button>
-      <span class="cmore">${k === 'expense' ? `<select data-a="regroup" data-i="${i}" aria-label="Group for ${esc(c.name)}">${groupOpts(c.group)}</select><button class="minibtn ${c.fixed ? 'on' : ''}" data-a="cfixed" data-c="${esc(c.name)}" aria-pressed="${!!c.fixed}" title="Fixed bills cost about the same every month (rent, insurance, loan payments)">${c.fixed ? '✓ Fixed bill' : 'Fixed bill?'}</button><button class="minibtn" data-a="cside" data-c="${esc(c.name)}" data-v="1" title="Track it, but leave it out of spending totals (like tuition)">Keep on the side</button>` : k === 'side' ? `<button class="minibtn" data-a="cside" data-c="${esc(c.name)}" data-v="0">Count in spending</button>` : ''}
+      <span class="cmore">${k === 'expense' ? `<select data-a="regroup" data-c="${esc(c.name)}" aria-label="Group for ${esc(c.name)}">${groupOpts(c.group)}</select><button class="minibtn ${c.fixed ? 'on' : ''}" data-a="cfixed" data-c="${esc(c.name)}" aria-pressed="${!!c.fixed}" title="Fixed bills cost about the same every month (rent, insurance, loan payments)">${c.fixed ? '✓ Fixed bill' : 'Fixed bill?'}</button><button class="minibtn" data-a="cside" data-c="${esc(c.name)}" data-v="1" title="Track it, but leave it out of spending totals (like tuition)">Keep on the side</button>` : k === 'side' ? `<button class="minibtn" data-a="cside" data-c="${esc(c.name)}" data-v="0">Count in spending</button>` : ''}
       ${
         fixed
           ? ''
@@ -147,7 +117,7 @@ export function renderCategories() {
               .map((o) => `<option>${esc(o.name)}</option>`)
               .join(
                 '',
-              )}</select><button class="minibtn" data-a="delcat" data-i="${i}">${u.n && (k === 'expense' || k === 'side') ? 'Stop using' : 'Remove'}</button>`
+              )}</select><button class="minibtn" data-a="delcat" data-c="${esc(c.name)}">${u.n && (k === 'expense' || k === 'side') ? 'Stop using' : 'Remove'}</button>`
       }</span></div>`;
   };
   let h = `<div class="pagehead"><div><p class="sub">Rename, regroup, merge or add. Every change applies everywhere: past transactions, budgets, rules and charts. The $ amount is each category's default monthly budget.</p></div><button class="btn primary" data-a="newcatin" data-g="${esc(expGroups()[0]?.g || '')}" data-k="expense">+ New category</button></div>`;
@@ -188,8 +158,8 @@ export function renderCategories() {
   h += `<section class="cgroup"><div class="cgh"><h3>Auto-file rules</h3><span class="sub">Statement rows containing the text get that category</span><span class="sp"></span><button class="minibtn acc" data-a="reapply">Re-apply to uncategorized</button></div><div class="card flushcard">`;
   if (!data.rules.length)
     h += `<div class="empty">No rules yet. Tick “always file” when you categorize a transaction.</div>`;
-  data.rules.forEach((r, i) => {
-    h += `<div class="mrow" style="grid-template-columns:1fr auto auto"><span><code class="num">${esc(r.kw)}</code>${r.rename ? ` <span class="sub">→ ${esc(r.rename)}</span>` : ''}</span><button class="pill" data-a="catdetail" data-c="${esc(r.cat)}"><i class="dot" style="background:${catBy(r.cat)?.color || 'var(--c9)'}"></i><span>${esc(r.cat)}</span></button><button class="minibtn" data-a="delrule" data-i="${i}">Remove</button></div>`;
+  data.rules.forEach((r) => {
+    h += `<div class="mrow" style="grid-template-columns:1fr auto auto"><span><code class="num">${esc(r.kw)}</code>${r.rename ? ` <span class="sub">→ ${esc(r.rename)}</span>` : ''}</span><button class="pill" data-a="catdetail" data-c="${esc(r.cat)}"><i class="dot" style="background:${catBy(r.cat)?.color || 'var(--c9)'}"></i><span>${esc(r.cat)}</span></button><button class="minibtn" data-a="delrule" data-r="${esc(r.row)}">Remove</button></div>`;
   });
   return h + `</div></section>`;
 }
@@ -211,7 +181,7 @@ export function openCatSheet(group, kind) {
    <div class="btnrow"><button class="btn" type="button" data-a="close">Cancel</button><button class="btn primary" type="submit">Add category</button></div>`,
     'newcatform',
   );
-  setTimeout(() => $('#nc-name')?.focus(), 30);
+  focusField('#nc-name');
 }
 
 function openGroupRemove(g) {
@@ -232,17 +202,31 @@ function openGroupSheet(g) {
     `<div class="field"><label for="gr-name">Group name</label><input class="in" id="gr-name" value="${esc(g)}" data-old="${esc(g)}" autocomplete="off"></div><p class="sub" style="margin:0">All ${data.cats.filter((c) => c.group === g).length} categories in it move with it.</p><div class="btnrow"><button class="btn" type="button" data-a="close">Cancel</button><button class="btn primary" type="submit">Save</button></div>`,
     'groupform',
   );
-  setTimeout(() => $('#gr-name')?.select(), 30);
+  focusField('#gr-name');
 }
 
-export function askMerge(from, to) {
-  const n = data.txns.filter((t) => t.cat === from).length;
+function openNewGroup(c) {
   ui.draft = null;
   $('#layer').innerHTML = sheetHTML(
-    'Merge categories',
-    `<p style="margin:0">Move ${n} transaction${n === 1 ? '' : 's'} from <b>${esc(from)}</b> into <b>${esc(to)}</b>, then remove ${esc(from)}?</p><p class="sub" style="margin:0">Rules that used ${esc(from)} will use ${esc(to)}. Budgets set for ${esc(from)} are dropped.</p><div class="btnrow"><button class="btn" type="button" data-a="close">Cancel</button><button class="btn primary" type="button" data-a="domerge" data-f="${esc(from)}" data-to="${esc(to)}">Merge</button></div>`,
-    'mergeform',
+    'New group',
+    `<div class="field"><label for="ng-name">Group name</label><input class="in" id="ng-name" autocomplete="off" placeholder="e.g. Creative"></div><input type="hidden" id="ng-cat" value="${esc(c.name)}"><div class="btnrow"><button class="btn" type="button" data-a="close">Cancel</button><button class="btn primary" type="submit">Move ${esc(c.name)} there</button></div>`,
+    'newgroupform',
   );
+  focusField('#ng-name');
+}
+
+function askMerge(from, to) {
+  const n = data.txns.filter((t) => t.cat === from).length;
+  askConfirm({
+    title: 'Merge categories?',
+    lines: [
+      `${n} transaction${n === 1 ? '' : 's'} move${n === 1 ? 's' : ''} from <b>${esc(from)}</b> into <b>${esc(to)}</b>, then ${esc(from)} is removed.`,
+      `Rules and month budgets for ${esc(from)} move to ${esc(to)} too. Its default budget is dropped.`,
+    ],
+    keep: 'Keep both',
+    button: 'Merge',
+    run: () => doMerge(from, to),
+  });
 }
 
 function doMerge(from, to) {
@@ -350,40 +334,34 @@ export const actions = {
       on ? `${c.name} is a fixed bill now` : `${c.name} is flexible now`,
     );
   },
-  domerge({ el }) {
-    const from = el.dataset.f,
-      to = el.dataset.to;
-    closeLayer();
-    doMerge(from, to);
-  },
   delcat({ el }) {
-    const i = Number(el.dataset.i);
-    const c = data.cats[i];
+    const c = catBy(el.dataset.c);
+    if (!c) return;
     const n = data.txns.filter((t) => t.cat === c.name).length;
     const k = groupOf(c.group).k;
     if (k !== 'expense' && k !== 'side') {
-      if (n && !el.dataset.ok) {
-        askGone({
-          title: `Remove ${c.name}?`,
-          lines: [
-            `Its ${n} transaction${n === 1 ? '' : 's'} stay, but lose this category and will need one again.`,
-            `To keep them labelled, use “Merge into…” instead.`,
-          ],
-          button: 'Remove',
-          run: () => reclick(el),
-        });
-        return;
-      }
-      catOp(
-        'deleteCategory',
-        [c.name],
-        () => {
-          data.txns = data.txns.map((t) => (t.cat === c.name ? { ...t, cat: '' } : t));
-          data.rules = data.rules.filter((r) => r.cat !== c.name);
-          data.cats.splice(i, 1);
-        },
-        `Removed ${c.name}`,
-      );
+      const remove = () =>
+        catOp(
+          'deleteCategory',
+          [c.name],
+          () => {
+            data.txns = data.txns.map((t) => (t.cat === c.name ? { ...t, cat: '' } : t));
+            data.rules = data.rules.filter((r) => r.cat !== c.name);
+            data.cats = data.cats.filter((x) => x !== c);
+          },
+          `Removed ${c.name}`,
+        );
+      askConfirm({
+        title: `Remove ${c.name}?`,
+        lines: n
+          ? [
+              `Its ${n} transaction${n === 1 ? '' : 's'} stay, but lose this category and will need one again.`,
+              'To keep them labelled, use “Merge into…” instead.',
+            ]
+          : ['Nothing is filed under it. Any auto-file rules for it are removed too.'],
+        button: 'Remove',
+        run: remove,
+      });
       return;
     }
     if (n) {
@@ -401,7 +379,7 @@ export const actions = {
       color: c.color,
       def: data.defaults[c.name] || 0,
     };
-    data.cats.splice(i, 1);
+    data.cats = data.cats.filter((x) => x !== c);
     delete data.defaults[c.name];
     refresh();
     pushUndo({ readd: snap, msg: `remove ${c.name}` });
@@ -421,19 +399,27 @@ export const actions = {
     );
   },
   delrule({ el }) {
-    const r = data.rules[Number(el.dataset.i)];
-    if (!r.row) {
+    const r = data.rules.find((x) => x.row === el.dataset.r);
+    if (!r) {
       toast('Still saving that rule — try again in a moment.');
       return;
     }
-    catOp(
-      'deleteRule',
-      [r.row, r.kw],
-      () => {
-        data.rules = data.rules.filter((x) => x !== r);
-      },
-      'Rule removed',
-    );
+    askConfirm({
+      title: 'Remove this rule?',
+      lines: [
+        `New transactions with <b>${esc(r.kw)}</b> won't be filed under ${esc(r.cat)} by themselves any more. Ones already filed stay as they are.`,
+      ],
+      button: 'Remove rule',
+      run: () =>
+        catOp(
+          'deleteRule',
+          [r.row, r.kw],
+          () => {
+            data.rules = data.rules.filter((x) => x !== r);
+          },
+          'Rule removed',
+        ),
+    });
   },
   reapply() {
     enqueue('reapplyRulesApp', [], (n) => {
@@ -446,28 +432,6 @@ export const actions = {
 
 /** What each data-a form does when submitted. */
 export const forms = {
-  addcat() {
-    const name = $('#newcat').value.trim();
-    if (!name) return;
-    if (catBy(name)) {
-      toast(`${name} already exists`);
-      return;
-    }
-    const [kind, group] = $('#newgroup').value.split('|');
-    catOp(
-      'addCategory',
-      [name, kind, group],
-      () => {
-        data.cats.push({
-          name,
-          group: kind === 'expense' ? group : 'Income',
-          color: 'var(--c' + ((data.cats.length % 10) + 1) + ')',
-        });
-      },
-      `Added ${name}`,
-    );
-    setTimeout(() => $('#newcat')?.focus(), 30);
-  },
   gremoveform() {
     const from = $('#gx-old').value,
       to = $('#gx-to').value;
@@ -493,7 +457,7 @@ export const forms = {
     const kind = $('#nc-kind').value;
     let group = $('#nc-group').value;
     if (group === '__new') group = $('#nc-newgroup').value.trim();
-    const budget = parseFloat(($('#nc-budget').value || '').replace(/[$,\s]/g, '')) || 0;
+    const budget = roundCents(parseMoneyOr0($('#nc-budget').value));
     if (!name) {
       toast('Give the category a name');
       $('#nc-name').focus();
@@ -511,14 +475,14 @@ export const forms = {
     addCatLocal(name, kind, group, budget);
   },
   newgroupform() {
-    const i = +$('#ng-i').value;
+    const c = catBy($('#ng-cat').value);
     const g = $('#ng-name').value.trim();
     if (!g) {
       toast('Give the group a name');
       return;
     }
     closeLayer();
-    const c = data.cats[i];
+    if (!c) return;
     catOp(
       'setCategoryGroup',
       [c.name, g],
@@ -559,5 +523,88 @@ export const forms = {
       },
       `Group renamed to ${nn}`,
     );
+  },
+};
+
+/** What each data-a field, or #id field, does when changed. */
+export const changes = {
+  rename({ el }) {
+    const c = catBy(el.dataset.c);
+    if (!c) return;
+    const old = c.name;
+    const nn = el.value.trim();
+    if (!nn || nn === old || catBy(nn)) {
+      if (nn && nn !== old) toast(`${nn} already exists`);
+      el.value = old;
+      return;
+    }
+    catOp(
+      'renameCategory',
+      [old, nn],
+      () => {
+        c.name = nn;
+        data.txns = data.txns.map((t) => (t.cat === old ? { ...t, cat: nn } : t));
+        data.rules.forEach((r) => {
+          if (r.cat === old) r.cat = nn;
+        });
+        [...Object.values(data.budgets), data.defaults].forEach((b) => {
+          if (old in b) {
+            b[nn] = b[old];
+            delete b[old];
+          }
+        });
+      },
+      `Renamed to ${nn}`,
+    );
+  },
+  cdef({ el }) {
+    const name = el.dataset.c;
+    const amount = el.value.trim() === '' ? 0 : readBudgetField(el);
+    if (amount == null) {
+      el.value = data.defaults[name] || '';
+      return;
+    }
+    if ((data.defaults[name] || 0) === amount) return;
+    catOp(
+      'setDefaultBudgets',
+      [{ [name]: amount }],
+      () => {
+        data.defaults[name] = amount;
+      },
+      `${name}: ${money(amount, false)}/mo default`,
+    );
+  },
+  merge({ el }) {
+    const to = el.value;
+    el.value = '';
+    if (to) askMerge(el.dataset.c, to);
+  },
+  regroup({ el }) {
+    const c = catBy(el.dataset.c);
+    if (!c) return;
+    const group = el.value;
+    if (group === '__new') {
+      el.value = c.group;
+      openNewGroup(c);
+      return;
+    }
+    catOp(
+      'setCategoryGroup',
+      [c.name, group],
+      () => {
+        c.group = group;
+      },
+      `Moved to ${group}`,
+    );
+  },
+  '#nc-kind'({ el }) {
+    const income = el.value === 'income';
+    $('#nc-gwrap').hidden = income;
+    $('#nc-bwrap').hidden = income;
+  },
+  '#nc-group'({ el }) {
+    const field = $('#nc-newgroup');
+    field.hidden = el.value !== '__new';
+    if (!field.hidden) field.focus();
   },
 };

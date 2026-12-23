@@ -36,20 +36,28 @@ export async function available() {
   }
 }
 
+/** @param {BufferSource} source an ArrayBuffer, or a view on one */
+const bytesOf = (source) =>
+  source instanceof ArrayBuffer
+    ? new Uint8Array(source)
+    : new Uint8Array(source.buffer, source.byteOffset, source.byteLength).slice();
+
 async function prfFrom(credentialId, salt) {
-  const cred = await navigator.credentials.get({
-    publicKey: {
-      challenge: rand(32),
-      rpId: location.hostname,
-      allowCredentials: [{ type: 'public-key', id: credentialId }],
-      userVerification: 'required',
-      timeout: 60000,
-      extensions: { prf: { eval: { first: salt } } },
-    },
-  });
+  const cred = /** @type {PublicKeyCredential | null} */ (
+    await navigator.credentials.get({
+      publicKey: {
+        challenge: rand(32),
+        rpId: location.hostname,
+        allowCredentials: [{ type: 'public-key', id: credentialId }],
+        userVerification: 'required',
+        timeout: 60000,
+        extensions: { prf: { eval: { first: salt } } },
+      },
+    })
+  );
   const out = cred?.getClientExtensionResults?.().prf?.results?.first;
   if (!out) throw new Error("This device's passkeys can't unlock the app yet. Keep using your password.");
-  return new Uint8Array(out);
+  return bytesOf(out);
 }
 
 const friendly = (e) => {
@@ -65,30 +73,32 @@ export async function setUp(email, dataKey) {
   await C.ready();
   const salt = rand(32);
   try {
-    const cred = await navigator.credentials.create({
-      publicKey: {
-        challenge: rand(32),
-        rp: { name: 'Budget', id: location.hostname },
-        user: { id: rand(16), name: C.normalizeEmail(email), displayName: C.normalizeEmail(email) },
-        pubKeyCredParams: [
-          { type: 'public-key', alg: -7 },
-          { type: 'public-key', alg: -257 },
-        ],
-        authenticatorSelection: {
-          authenticatorAttachment: 'platform',
-          residentKey: 'preferred',
-          userVerification: 'required',
+    const cred = /** @type {PublicKeyCredential} */ (
+      await navigator.credentials.create({
+        publicKey: {
+          challenge: rand(32),
+          rp: { name: 'Budget', id: location.hostname },
+          user: { id: rand(16), name: C.normalizeEmail(email), displayName: C.normalizeEmail(email) },
+          pubKeyCredParams: [
+            { type: 'public-key', alg: -7 },
+            { type: 'public-key', alg: -257 },
+          ],
+          authenticatorSelection: {
+            authenticatorAttachment: 'platform',
+            residentKey: 'preferred',
+            userVerification: 'required',
+          },
+          timeout: 60000,
+          extensions: { prf: { eval: { first: salt } } },
         },
-        timeout: 60000,
-        extensions: { prf: { eval: { first: salt } } },
-      },
-    });
+      })
+    );
     const ext = cred.getClientExtensionResults?.().prf;
     if (ext && ext.enabled === false)
       throw new Error("This device's passkeys can't unlock the app yet. Keep using your password.");
     const id = new Uint8Array(cred.rawId);
     // some devices only return the secret on a sign-in, not when the passkey is made
-    const out = ext?.results?.first ? new Uint8Array(ext.results.first) : await prfFrom(id, salt);
+    const out = ext?.results?.first ? bytesOf(ext.results.first) : await prfFrom(id, salt);
     localStorage.setItem(
       KEY(email),
       JSON.stringify({ id: b64(id), salt: b64(salt), wrapped: C.wrapForPasskey(dataKey, out) }),

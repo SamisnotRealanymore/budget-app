@@ -1,7 +1,7 @@
 // Bank alerts from Gmail: setup, status, and emails that couldn't be read.
-import { askGone, reclick } from './confirm.js';
+import { askConfirm } from './confirm.js';
 import { saveFile } from '../../device.js';
-import { $, copyText, esc, toast } from './dom.js';
+import { $, copyText, esc, toast, toastError } from './dom.js';
 import { drawEdit, openEdit } from './editor.js';
 import { dName, localDayOf, locale } from './format.js';
 import { CLOSE } from './icons.js';
@@ -210,25 +210,23 @@ export const actions = {
     ui.draft._unread = m.id;
     drawEdit();
   },
-  alertoff({ el }) {
-    if (!el.dataset.ok) {
-      askGone({
-        title: 'Turn off bank alerts?',
-        lines: [
-          'Your Gmail script stops working right away, and its key is deleted. Setting up again later means pasting a new script into Google.',
-        ],
-        button: 'Turn off',
-        run: () => reclick(el),
-      });
-      return;
-    }
-    ctx.alerts
-      .disconnect()
-      .then(() => {
-        alerts.connected = false;
-        toast('Bank alerts turned off. You can delete the script in Google too.');
-        refresh();
-      })
-      .catch((e) => toast(e.message || String(e)));
+  alertoff() {
+    askConfirm({
+      title: 'Turn off bank alerts?',
+      lines: [
+        'Your Gmail script stops working right away, and its key is deleted. Setting up again later means pasting a new script into Google.',
+      ],
+      button: 'Turn off',
+      run() {
+        ctx.alerts
+          .disconnect()
+          .then(() => {
+            alerts.connected = false;
+            toast('Bank alerts turned off. You can delete the script in Google too.');
+            refresh();
+          })
+          .catch((e) => toastError(e.message || String(e)));
+      },
+    });
   },
 };

@@ -1,5 +1,7 @@
 // Reading bank statement files: CSV rows, and the many ways banks write dates and amounts.
 
+import { parseMoney } from '../money.js';
+
 export function parseCSV(text) {
   text = text.replace(/^\uFEFF/, '');
   const first = text.split(/\r?\n/)[0] || '';
@@ -56,7 +58,8 @@ const imk = (y, m, d) => {
   if (y < 100) y += 2000;
   m = +m;
   d = +d;
-  if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31 && y > 1990)) return null;
+  const lastDay = new Date(y, m, 0).getDate();
+  if (!(m >= 1 && m <= 12 && d >= 1 && d <= lastDay && y > 1990)) return null;
   return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
 };
 export function parseDate(s) {
@@ -81,6 +84,16 @@ export function parseAmount(s) {
   s = String(s ?? '').trim();
   if (!s) return NaN;
   const neg = /^\(.*\)$/.test(s) || /^-/.test(s) || /-$/.test(s) || /^\$?\s*-/.test(s) || /CR$/i.test(s);
-  const n = parseFloat(s.replace(/[^0-9.]/g, ''));
-  return isNaN(n) ? NaN : neg ? -n : n;
+  const n = parseMoney(s.replace(/[^0-9.,]/g, ''));
+  return neg ? -n : n;
+}
+
+/** Rows as a CSV file. A leading = + - @ gets a quote mark, so a spreadsheet shows it instead of running it. */
+export function toCSV(rows) {
+  const cell = (value) => {
+    let text = String(value ?? '');
+    if (typeof value !== 'number' && /^[-=+@\t\r]/.test(text)) text = "'" + text;
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  return rows.map((row) => row.map(cell).join(',')).join('\n');
 }
