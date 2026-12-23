@@ -8,6 +8,9 @@ describe("what's new", () => {
     expect(new Set(vs).size).toBe(vs.length);
     expect([...vs].sort().reverse()).toEqual(vs);
     expect(LATEST).toBe(vs[0]);
-    WHATS_NEW.forEach((n) => { expect(n.title).toBeTruthy(); expect(n.items.length).toBeGreaterThan(0); });
+    WHATS_NEW.forEach((n) => {
+      expect(n.title).toBeTruthy();
+      expect(n.items.length).toBeGreaterThan(0);
+    });
   });
 });

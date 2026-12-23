@@ -1,30 +1,68 @@
 // What's new, shown once to everyone after an update. Newest first.
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
-  { v: '2026-12-08.1', title: 'Install the app from the tour', items: [
-    'The welcome tour now shows how to put the app on your home screen or computer, with the steps for the device you’re using.',
-    'Help → Install now covers computers too (Chrome, Edge and Mac Safari).',
-  ] },
-  { v: '2026-12-07.5', title: 'A warning before anything is deleted for good', items: [
-    'Emptying the trash, deleting from the trash, replacing everything with a Google Sheet, deleting a goal or a debt, and turning off bank alerts now show what will be lost and ask you to confirm. The biggest ones also need a tick first.',
-  ] },
-  { v: '2026-12-07.4', title: 'Stopping a category keeps your history, and Undo', items: [
-    'Categories you have used now say “Stop using” instead of Remove. The category disappears from your budget and pickers from this month on, but old transactions and past months keep it. Find it under “No longer used” in Categories & rules, with a “Use again” button.',
-    'Undo works more often: after removing or stopping a category, deleting transactions or saving a budget. Tap Undo again to go back further, or use Menu → Undo.',
-  ] },
-  { v: '2026-12-07.3', title: 'Bills, fixed bills and update notes', items: [
-    'You get a short note like this one whenever the app is updated.',
-    'Bills can have their own group, apart from housing. If you have utilities or phone in another group, Budget → Categories & rules offers to move them (only if you say yes).',
-    'Rent, utilities, phone, insurance, subscriptions and loan payments count as fixed bills unless you change them. Tap “Fixed bill” on any category to change it.',
-  ] },
-  { v: '2026-12-07.2', title: 'A guided start', items: [
-    'New accounts get a short tour and a step-by-step setup: pick your categories, turn on School if you need it, and choose what to track without counting.',
-    'Help → Replay the tour shows the tour again.',
-  ] },
-  { v: '2026-12-07.1', title: 'New look and a Debt page', items: [
-    'The main page has a dark “Left to spend” card at the top, with Income and Saved under it.',
-    'Menu → Debt shows what you owe, what’s due this month and when you’ll be debt-free.',
-    'Any category can be kept “on the side”: tracked, but not counted as spending.',
-  ] },
+  {
+    v: '2026-12-23.1',
+    title: 'Safer, clearer and easier to use',
+    items: [
+      'Editing on two devices at once no longer loses anything: both edits are kept, and if they clash the app tells you.',
+      'Signing out warns you first if something on this device was never saved online.',
+      'Deleting now asks in a proper window, with no time limit. “Keep it” always backs out.',
+      'A stolen login alone can no longer change or lock your saved budget.',
+      'Cents always add up exactly, and an amount that makes no sense is refused instead of saved as something else.',
+      'Text is easier to read in light mode, every field in Add transaction has a label, and the whole app works with a keyboard or a screen reader.',
+      'The page no longer zooms in when you tap a field, and every close button looks the same.',
+      '“New e-Statement” and “Minimum payment due” emails from your bank are no longer added as transactions.',
+    ],
+  },
+  {
+    v: '2026-12-08.1',
+    title: 'Install the app from the tour',
+    items: [
+      'The welcome tour now shows how to put the app on your home screen or computer, with the steps for the device you’re using.',
+      'Help → Install now covers computers too (Chrome, Edge and Mac Safari).',
+    ],
+  },
+  {
+    v: '2026-12-07.5',
+    title: 'A warning before anything is deleted for good',
+    items: [
+      'Emptying the trash, deleting from the trash, replacing everything with a Google Sheet, deleting a goal or a debt, and turning off bank alerts now show what will be lost and ask you to confirm. The biggest ones also need a tick first.',
+    ],
+  },
+  {
+    v: '2026-12-07.4',
+    title: 'Stopping a category keeps your history, and Undo',
+    items: [
+      'Categories you have used now say “Stop using” instead of Remove. The category disappears from your budget and pickers from this month on, but old transactions and past months keep it. Find it under “No longer used” in Categories & rules, with a “Use again” button.',
+      'Undo works more often: after removing or stopping a category, deleting transactions or saving a budget. Tap Undo again to go back further, or use Menu → Undo.',
+    ],
+  },
+  {
+    v: '2026-12-07.3',
+    title: 'Bills, fixed bills and update notes',
+    items: [
+      'You get a short note like this one whenever the app is updated.',
+      'Bills can have their own group, apart from housing. If you have utilities or phone in another group, Budget → Categories & rules offers to move them (only if you say yes).',
+      'Rent, utilities, phone, insurance, subscriptions and loan payments count as fixed bills unless you change them. Tap “Fixed bill” on any category to change it.',
+    ],
+  },
+  {
+    v: '2026-12-07.2',
+    title: 'A guided start',
+    items: [
+      'New accounts get a short tour and a step-by-step setup: pick your categories, turn on School if you need it, and choose what to track without counting.',
+      'Help → Replay the tour shows the tour again.',
+    ],
+  },
+  {
+    v: '2026-12-07.1',
+    title: 'New look and a Debt page',
+    items: [
+      'The main page has a dark “Left to spend” card at the top, with Income and Saved under it.',
+      'Menu → Debt shows what you owe, what’s due this month and when you’ll be debt-free.',
+      'Any category can be kept “on the side”: tracked, but not counted as spending.',
+    ],
+  },
 ];
 export const LATEST = WHATS_NEW[0].v;

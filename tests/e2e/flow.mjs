@@ -1,6 +1,7 @@
-// Full browser walk-through against a LOCAL Supabase (`npx supabase start`)
-// and the built app (`npm run build && npx vite preview --port 4173`).
-// Usage: node tests/e2e/flow.mjs [screenshotDir]
+// The account from start to end: sign up, confirm the email, recovery key, a second device, lock, reset
+// the password and change it.
+// Usage: npm run test:e2e -- flow
+import { skipSetup } from './helpers.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
@@ -15,16 +16,23 @@ const problems = [];
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await ctx.newPage();
-page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('console', (m) => {
+  if (m.type() === 'error') problems.push('console: ' + m.text());
+});
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 let n = 0;
-const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++n).padStart(2, '0')}-${name}.png` }); };
+const shot = async (name) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++n).padStart(2, '0')}-${name}.png` });
+};
 
 // The Account & security window, from Settings (the sidebar on a wide screen, the menu on a phone).
 async function account(p) {
   const direct = p.locator('#side [data-t=settings]');
   if (await direct.isVisible()) await direct.click();
-  else { await p.getByRole('button', { name: 'Menu', exact: true }).first().click(); await p.locator('#layer [data-t=settings]').click(); }
+  else {
+    await p.getByRole('button', { name: 'Menu', exact: true }).first().click();
+    await p.locator('#layer [data-t=settings]').click();
+  }
   await p.locator('#main [data-a=acct]').click();
   await p.locator('#acctmodal').getByRole('heading', { name: 'Account & security' }).waitFor();
 }
@@ -71,27 +79,37 @@ assert.match(recoveryKey, /^([A-Z0-9]{4}-){12}[A-Z0-9]{4}$/);
 await shot('recovery-key');
 await page.fill('#last4', 'ZZZZ');
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
-await page.locator('[data-a=tourskip]').click({ timeout: 20000 }).catch(() => {}); for (let k = 0; k < 2; k++) await page.locator('[data-a=suskip]').click({ timeout: 3000 }).catch(() => {});   // skip the first-time setup
 await page.getByRole('alert').waitFor();
 await page.fill('#last4', recoveryKey.slice(-4).toLowerCase());
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
-await page.locator('[data-a=tourskip]').click({ timeout: 20000 }).catch(() => {}); for (let k = 0; k < 2; k++) await page.locator('[data-a=suskip]').click({ timeout: 3000 }).catch(() => {});   // skip the first-time setup
+await skipSetup(page);
 await page.getByRole('button', { name: 'Overview' }).waitFor({ timeout: 15000 });
 
 // 3. add a transaction with the real Add screen; it syncs encrypted
-await page.getByRole('button', { name: 'Menu', exact: true }).first().click(); await page.locator('#layer [data-a=add]').click();
+await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
+await page.locator('#layer [data-a=add]').click();
 await page.fill('#e-amt', '4.25');
 await page.fill('#e-desc', 'Coffee at Tims');
 await page.selectOption('#e-cat', 'Eating out');
 await page.locator('[data-a=esave]').click();
 await page.getByText('Coffee at Tims').first().waitFor();
-await page.waitForFunction(() => !/Saving|Updating/.test(document.querySelector('#mlabel small')?.textContent || ''), null, { timeout: 15000 });
+await page.waitForFunction(
+  () => !/Saving|Updating/.test(document.querySelector('#mlabel small')?.textContent || ''),
+  null,
+  { timeout: 15000 },
+);
 await shot('app');
 
 // 4. a second device: fresh browser, sign in, sees the same data
 const ctx2 = await browser.newContext({ viewport: { width: 1200, height: 800 } });
 const p2 = await ctx2.newPage();
-await ctx2.addInitScript(() => { try { localStorage.setItem('budget.seenVersion', '9999'); } catch {} });   // a second device: skip the update note
+await ctx2.addInitScript(() => {
+  try {
+    localStorage.setItem('budget.seenVersion', '9999');
+  } catch {
+    /* storage refused */
+  }
+}); // a second device: skip the update note
 p2.on('pageerror', (e) => problems.push('p2 pageerror: ' + e.message));
 await p2.goto(APP);
 await p2.fill('#email', email);
@@ -124,7 +142,8 @@ await page.goto(resetLink);
 await page.getByText('Choose a new password').waitFor({ timeout: 15000 });
 await shot('reset');
 await page.fill('#rk', 'AAAA-BBBB');
-await page.fill('#password', PW2); await page.fill('#password2', PW2);
+await page.fill('#password', PW2);
+await page.fill('#password2', PW2);
 await page.getByRole('button', { name: 'Unlock and save new password' }).click();
 await page.getByRole('alert').waitFor();
 await page.fill('#rk', recoveryKey);
@@ -135,7 +154,8 @@ await page.getByText('Coffee at Tims').first().waitFor({ timeout: 15000 });
 await account(p2);
 await p2.getByRole('button', { name: 'Sign out of this device' }).click();
 await p2.getByRole('heading', { name: 'Sign in' }).waitFor();
-await p2.fill('#email', email); await p2.fill('#password', PW);
+await p2.fill('#email', email);
+await p2.fill('#password', PW);
 await p2.getByRole('button', { name: 'Sign in' }).click();
 await p2.getByRole('alert').waitFor({ timeout: 15000 });
 await p2.fill('#password', PW2);
@@ -145,9 +165,11 @@ await p2.getByText('Coffee at Tims').first().waitFor({ timeout: 15000 });
 // 8. change password from the menu
 await account(p2);
 await p2.getByRole('button', { name: 'Change password' }).click();
-await p2.fill('#cur', PW2); await p2.fill('#password', PW); await p2.fill('#password2', PW);
+await p2.fill('#cur', PW2);
+await p2.fill('#password', PW);
+await p2.fill('#password2', PW);
 await p2.getByRole('button', { name: 'Change password' }).last().click();
-await p2.locator('.modal').waitFor({ state: 'detached', timeout: 15000 });
+await p2.getByText('Password changed.').waitFor({ timeout: 15000 });
 await p2.reload();
 await p2.fill('#password', PW);
 await p2.getByRole('button', { name: 'Unlock' }).click();
@@ -155,5 +177,8 @@ await p2.getByText('Coffee at Tims').first().waitFor({ timeout: 15000 });
 
 const bad = problems.filter((p) => !/Failed to load resource: the server responded with a status of 400/.test(p));
 await browser.close();
-if (bad.length) { console.error('Problems:\n' + bad.join('\n')); process.exit(1); }
+if (bad.length) {
+  console.error('Problems:\n' + bad.join('\n'));
+  process.exit(1);
+}
 console.log('E2E OK for', email);

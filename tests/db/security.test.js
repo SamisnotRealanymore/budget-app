@@ -8,14 +8,21 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import * as C from '../../src/crypto.js';
 
+await C.ready();
+
 const ADMIN_URL = process.env.DATABASE_URL;
+// skipped without a server, except in CI, where skipping security tests must not look like passing
+if (process.env.REQUIRE_SERVERS && !ADMIN_URL) throw new Error('Set DATABASE_URL');
 const run = ADMIN_URL ? describe : describe.skip;
 
-const A = crypto.randomUUID(), B = crypto.randomUUID();
+const A = crypto.randomUUID(),
+  B = crypto.randomUUID();
 const DB = 'budget_test_' + crypto.randomBytes(4).toString('hex');
 let admin, db;
 
-function rid() { return crypto.randomBytes(16).toString('base64url'); }
+function rid() {
+  return crypto.randomBytes(16).toString('base64url');
+}
 
 /** Run fn inside a transaction as a logged-in user (or anon when userId is null). */
 async function as(userId, fn) {
@@ -23,14 +30,18 @@ async function as(userId, fn) {
   try {
     await c.query('begin');
     await c.query(`set local role ${userId ? 'authenticated' : 'anon'}`);
-    await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(userId ? { sub: userId, role: 'authenticated' } : { role: 'anon' })]);
+    await c.query(`select set_config('request.jwt.claims', $1, true)`, [
+      JSON.stringify(userId ? { sub: userId, role: 'authenticated' } : { role: 'anon' }),
+    ]);
     const out = await fn(c);
     await c.query('commit');
     return out;
   } catch (e) {
     await c.query('rollback').catch(() => {});
     throw e;
-  } finally { c.release(); }
+  } finally {
+    c.release();
+  }
 }
 const keyringRow = () => {
   const k = C.createKeyring(crypto.randomUUID() + '@x.test', 'a long enough password');
@@ -39,18 +50,21 @@ const keyringRow = () => {
 
 run('database security', () => {
   beforeAll(async () => {
-    await C.ready();
     admin = new pg.Client({ connectionString: ADMIN_URL });
     await admin.connect();
     await admin.query(`create database ${DB}`);
-    const url = new URL(ADMIN_URL); url.pathname = '/' + DB;
+    const url = new URL(ADMIN_URL);
+    url.pathname = '/' + DB;
     db = new pg.Pool({ connectionString: url.toString(), max: 4 });
     const root = path.resolve(__dirname, '../..');
     // On a real Supabase database, auth.uid() already exists; elsewhere use the stand-in.
     const real = (await db.query(`select to_regprocedure('auth.uid()') is not null as ok`)).rows[0].ok;
     if (!real) await db.query(fs.readFileSync(path.join(root, 'tests/db/supabase_shim.sql'), 'utf8'));
     const migDir = path.join(root, 'supabase/migrations');
-    for (const f of fs.readdirSync(migDir).filter((f) => f.endsWith('.sql')).sort()) {
+    for (const f of fs
+      .readdirSync(migDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()) {
       await db.query(fs.readFileSync(path.join(migDir, f), 'utf8'));
     }
     await db.query('insert into auth.users (id, email) values ($1, $2), ($3, $4)', [A, 'a@x.test', B, 'b@x.test']);
@@ -58,8 +72,10 @@ run('database security', () => {
     for (const u of [A, B]) {
       await as(u, (c) => {
         const k = keyringRow();
-        return c.query('insert into public.keyrings (kdf_version, wrapped_key_pw, wrapped_key_recovery, alert_public_key, alert_secret_enc) values ($1,$2,$3,$4,$5)',
-          [k.kdf_version, k.wrapped_key_pw, k.wrapped_key_recovery, k.alert_public_key, k.alert_secret_enc]);
+        return c.query(
+          'insert into public.keyrings (kdf_version, wrapped_key_pw, wrapped_key_recovery, alert_public_key, alert_secret_enc) values ($1,$2,$3,$4,$5)',
+          [k.kdf_version, k.wrapped_key_pw, k.wrapped_key_recovery, k.alert_public_key, k.alert_secret_enc],
+        );
       });
     }
   }, 60000);
@@ -68,7 +84,10 @@ run('database security', () => {
     // the forced drop below can still reach this connection while it closes; that's expected
     db?.on('error', () => {});
     await db?.end();
-    if (admin) { await admin.query(`drop database if exists ${DB} with (force)`); await admin.end(); }
+    if (admin) {
+      await admin.query(`drop database if exists ${DB} with (force)`);
+      await admin.end();
+    }
   });
 
   it('every table in public has row level security turned on and forced', async () => {
@@ -89,7 +108,7 @@ run('database security', () => {
     await expect(as(null, (c) => c.query('select * from public.keyrings'))).rejects.toThrow(/permission denied/);
   });
 
-  it("a user sees only their own keyring", async () => {
+  it('a user sees only their own keyring', async () => {
     const { rows } = await as(A, (c) => c.query('select user_id from public.keyrings'));
     expect(rows.map((r) => r.user_id)).toEqual([A]);
   });
@@ -103,13 +122,24 @@ run('database security', () => {
 
   it("a user can't create a keyring for someone else", async () => {
     const k = keyringRow();
-    await expect(as(A, (c) => c.query('insert into public.keyrings (user_id, kdf_version, wrapped_key_pw, wrapped_key_recovery, alert_public_key, alert_secret_enc) values ($1,1,$2,$3,$4,$5)',
-      [crypto.randomUUID(), k.wrapped_key_pw, k.wrapped_key_recovery, k.alert_public_key, k.alert_secret_enc]))).rejects.toThrow();
+    await expect(
+      as(A, (c) =>
+        c.query(
+          'insert into public.keyrings (user_id, kdf_version, wrapped_key_pw, wrapped_key_recovery, alert_public_key, alert_secret_enc) values ($1,1,$2,$3,$4,$5)',
+          [crypto.randomUUID(), k.wrapped_key_pw, k.wrapped_key_recovery, k.alert_public_key, k.alert_secret_enc],
+        ),
+      ),
+    ).rejects.toThrow();
   });
 
   it("the alert key pair can't be swapped after creation", async () => {
     const other = keyringRow();
-    await as(A, (c) => c.query('update public.keyrings set alert_public_key = $1, alert_secret_enc = $2', [other.alert_public_key, other.alert_secret_enc]));
+    await as(A, (c) =>
+      c.query('update public.keyrings set alert_public_key = $1, alert_secret_enc = $2', [
+        other.alert_public_key,
+        other.alert_secret_enc,
+      ]),
+    );
     const { rows } = await db.query('select alert_public_key from public.keyrings where user_id = $1', [A]);
     expect(rows[0].alert_public_key).not.toBe(other.alert_public_key);
   });
@@ -119,13 +149,18 @@ run('database security', () => {
   });
 
   describe('records', () => {
-    const idA = rid(), idB = rid();
+    const idA = rid(),
+      idB = rid();
     beforeAll(async () => {
-      await as(A, (c) => c.query('insert into public.records (id, data) values ($1, $2)', [idA, 'ciphertext-of-A-xxxxxxxxxxxxxxxx']));
-      await as(B, (c) => c.query('insert into public.records (id, data) values ($1, $2)', [idB, 'ciphertext-of-B-xxxxxxxxxxxxxxxx']));
+      await as(A, (c) =>
+        c.query('insert into public.records (id, data) values ($1, $2)', [idA, 'ciphertext-of-A-xxxxxxxxxxxxxxxx']),
+      );
+      await as(B, (c) =>
+        c.query('insert into public.records (id, data) values ($1, $2)', [idB, 'ciphertext-of-B-xxxxxxxxxxxxxxxx']),
+      );
     });
 
-    it("a user can read only their own records", async () => {
+    it('a user can read only their own records', async () => {
       const { rows } = await as(A, (c) => c.query('select id from public.records'));
       expect(rows.map((r) => r.id)).toEqual([idA]);
       const direct = await as(A, (c) => c.query('select * from public.records where id = $1', [idB]));
@@ -133,16 +168,23 @@ run('database security', () => {
     });
 
     it("a user can't edit or delete another user's records", async () => {
-      const u = await as(A, (c) => c.query(`update public.records set data = 'hacked-xxxxxxxxxxxxxxxxxxxxxxxx' where id = $1`, [idB]));
-      const d = await as(A, (c) => c.query('delete from public.records where id = $1', [idB]));
-      expect(u.rowCount).toBe(0); expect(d.rowCount).toBe(0);
+      const u = await as(A, (c) =>
+        c.query(`update public.records set data = 'hacked-xxxxxxxxxxxxxxxxxxxxxxxx' where id = $1`, [idB]),
+      );
+      expect(u.rowCount).toBe(0);
+      await expect(as(A, (c) => c.query('delete from public.records where id = $1', [idB]))).rejects.toThrow(
+        /permission denied/,
+      );
       const { rows } = await db.query('select data from public.records where id = $1', [idB]);
       expect(rows[0].data).toBe('ciphertext-of-B-xxxxxxxxxxxxxxxx');
     });
 
     it("a user can't insert a record into another user's account", async () => {
-      await expect(as(A, (c) => c.query('insert into public.records (user_id, id, data) values ($1, $2, $3)', [B, rid(), 'x'.repeat(40)])))
-        .rejects.toThrow(/row-level security/);
+      await expect(
+        as(A, (c) =>
+          c.query('insert into public.records (user_id, id, data) values ($1, $2, $3)', [B, rid(), 'x'.repeat(40)]),
+        ),
+      ).rejects.toThrow(/row-level security/);
     });
 
     it("a user can't move their record into another user's account", async () => {
@@ -153,7 +195,12 @@ run('database security', () => {
 
     it('the server assigns rev numbers; clients cannot fake them', async () => {
       const before = (await db.query('select rev from public.records where id = $1', [idA])).rows[0].rev;
-      await as(A, (c) => c.query(`update public.records set rev = 1, data = $2 where id = $1`, [idA, 'ciphertext-of-A-v2-xxxxxxxxxxxxx']));
+      await as(A, (c) =>
+        c.query(`update public.records set rev = 1, data = $2 where id = $1`, [
+          idA,
+          'ciphertext-of-A-v2-xxxxxxxxxxxxx',
+        ]),
+      );
       const after = (await db.query('select rev from public.records where id = $1', [idA])).rows[0].rev;
       expect(Number(after)).toBeGreaterThan(Number(before));
     });
@@ -167,15 +214,23 @@ run('database security', () => {
     });
 
     it('rejects oversized records and bad ids', async () => {
-      await expect(as(A, (c) => c.query('insert into public.records (id, data) values ($1, $2)', [rid(), 'x'.repeat(70000)]))).rejects.toThrow();
-      await expect(as(A, (c) => c.query('insert into public.records (id, data) values ($1, $2)', ["bad id'; drop", 'x'.repeat(40)]))).rejects.toThrow();
+      await expect(
+        as(A, (c) => c.query('insert into public.records (id, data) values ($1, $2)', [rid(), 'x'.repeat(70000)])),
+      ).rejects.toThrow();
+      await expect(
+        as(A, (c) =>
+          c.query('insert into public.records (id, data) values ($1, $2)', ["bad id'; drop", 'x'.repeat(40)]),
+        ),
+      ).rejects.toThrow();
     });
 
     it('what the server stores is unreadable ciphertext', async () => {
       const k = C.createKeyring('a@x.test', 'a long enough password');
       const id = rid();
       const tx = { kind: 'tx', date: '2026-12-01', desc: 'COSTCO WHOLESALE', amount: 182.4, cat: 'Groceries' };
-      await as(A, (c) => c.query('insert into public.records (id, data) values ($1, $2)', [id, C.encryptRecord(k.dataKey, A, id, tx)]));
+      await as(A, (c) =>
+        c.query('insert into public.records (id, data) values ($1, $2)', [id, C.encryptRecord(k.dataKey, A, id, tx)]),
+      );
       const { rows } = await db.query('select * from public.records where id = $1', [id]);
       const dump = JSON.stringify(rows[0]);
       for (const word of ['COSTCO', 'Groceries', '182.4', '2026-12-01', '"tx"']) expect(dump).not.toContain(word);
@@ -198,20 +253,30 @@ run('database security', () => {
     });
 
     it('a wrong token, or a bad payload, is refused', async () => {
-      await expect(as(null, (c) => c.query('select public.drop_alert($1, $2)', [crypto.randomBytes(32).toString('base64url'), sealed]))).rejects.toThrow(/unknown token/);
-      await expect(as(null, (c) => c.query('select public.drop_alert($1, $2)', [TOKEN_A, 'tiny']))).rejects.toThrow(/bad request/);
+      await expect(
+        as(null, (c) =>
+          c.query('select public.drop_alert($1, $2)', [crypto.randomBytes(32).toString('base64url'), sealed]),
+        ),
+      ).rejects.toThrow(/unknown token/);
+      await expect(as(null, (c) => c.query('select public.drop_alert($1, $2)', [TOKEN_A, 'tiny']))).rejects.toThrow(
+        /bad request/,
+      );
     });
 
     it('the token cannot read anything: anon sees no inbox, no tokens', async () => {
       await expect(as(null, (c) => c.query('select * from public.alert_inbox'))).rejects.toThrow(/permission denied/);
       await expect(as(null, (c) => c.query('select * from public.alert_tokens'))).rejects.toThrow(/permission denied/);
-      await expect(as(null, (c) => c.query('insert into public.alert_inbox (user_id, sealed) values ($1, $2)', [A, sealed]))).rejects.toThrow(/permission denied/);
+      await expect(
+        as(null, (c) => c.query('insert into public.alert_inbox (user_id, sealed) values ($1, $2)', [A, sealed])),
+      ).rejects.toThrow(/permission denied/);
     });
 
     it('only the owner reads and clears their inbox; nobody inserts directly', async () => {
       expect((await as(B, (c) => c.query('select * from public.alert_inbox'))).rows).toHaveLength(0);
       expect((await as(B, (c) => c.query('select * from public.alert_tokens'))).rows).toHaveLength(0);
-      await expect(as(B, (c) => c.query('insert into public.alert_inbox (user_id, sealed) values ($1, $2)', [B, sealed]))).rejects.toThrow(/permission denied/);
+      await expect(
+        as(B, (c) => c.query('insert into public.alert_inbox (user_id, sealed) values ($1, $2)', [B, sealed])),
+      ).rejects.toThrow(/permission denied/);
       expect((await as(B, (c) => c.query('delete from public.alert_inbox'))).rowCount).toBe(0);
       expect((await as(A, (c) => c.query('select sealed from public.alert_inbox'))).rows).toEqual([{ sealed }]);
       expect((await as(A, (c) => c.query('delete from public.alert_inbox'))).rowCount).toBe(1);
@@ -225,8 +290,12 @@ run('database security', () => {
       await as(null, (c) => c.query('select public.alert_checkin($1, $2)', [TOKEN_A, '']));
       ({ rows } = await as(A, (c) => c.query('select last_error from public.alert_tokens')));
       expect(rows[0].last_error).toBeNull();
-      await expect(as(null, (c) => c.query('select public.alert_checkin($1, $2)', ['nope'.repeat(10), '']))).rejects.toThrow(/unknown token/);
-      await expect(as(A, (c) => c.query("update public.alert_tokens set last_seen = now() + interval '1 day'"))).rejects.toThrow(/permission denied/);
+      await expect(
+        as(null, (c) => c.query('select public.alert_checkin($1, $2)', ['nope'.repeat(10), ''])),
+      ).rejects.toThrow(/unknown token/);
+      await expect(
+        as(A, (c) => c.query("update public.alert_tokens set last_seen = now() + interval '1 day'")),
+      ).rejects.toThrow(/permission denied/);
       expect((await as(B, (c) => c.query('select * from public.alert_tokens'))).rows).toHaveLength(0);
     });
 
@@ -234,10 +303,137 @@ run('database security', () => {
       const { rows } = await db.query('select token_hash from public.alert_tokens where user_id = $1', [A]);
       expect(rows[0].token_hash).toBe(sha(TOKEN_A));
       const T2 = crypto.randomBytes(32).toString('base64url');
-      await as(A, (c) => c.query('insert into public.alert_tokens (token_hash) values ($1) on conflict (user_id) do update set token_hash = excluded.token_hash', [sha(T2)]));
-      await expect(as(null, (c) => c.query('select public.drop_alert($1, $2)', [TOKEN_A, sealed]))).rejects.toThrow(/unknown token/);
+      await as(A, (c) =>
+        c.query(
+          'insert into public.alert_tokens (token_hash) values ($1) on conflict (user_id) do update set token_hash = excluded.token_hash',
+          [sha(T2)],
+        ),
+      );
+      await expect(as(null, (c) => c.query('select public.drop_alert($1, $2)', [TOKEN_A, sealed]))).rejects.toThrow(
+        /unknown token/,
+      );
       await as(null, (c) => c.query('select public.drop_alert($1, $2)', [T2, sealed]));
       await as(A, (c) => c.query('delete from public.alert_inbox'));
+    });
+  });
+
+  // An account that has put its key proof on file, as the app does on first unlock.
+  describe('key proof', () => {
+    const E = crypto.randomUUID();
+    const k = C.createKeyring('e@x.test', 'a long enough password');
+    const other = C.createKeyring('f@x.test', 'a long enough password');
+    const proof = C.keyProof(k.dataKey);
+    const id = rid();
+    const save = (user, p, items) =>
+      as(
+        user,
+        async (c) => (await c.query('select * from public.save_records($1, $2)', [p, JSON.stringify(items)])).rows,
+      );
+    const stored = async (rec) =>
+      (await db.query('select data, deleted, rev from public.records where user_id = $1 and id = $2', [E, rec]))
+        .rows[0];
+    const text = (label) => label.padEnd(40, 'x');
+
+    beforeAll(async () => {
+      await db.query('insert into auth.users (id, email) values ($1, $2)', [E, 'e@x.test']);
+      await as(E, (c) =>
+        c.query(
+          'insert into public.keyrings (kdf_version, wrapped_key_pw, wrapped_key_recovery, alert_public_key, alert_secret_enc) values ($1,$2,$3,$4,$5)',
+          [
+            k.stored.kdf_version,
+            k.stored.wrapped_key_pw,
+            k.stored.wrapped_key_recovery,
+            k.stored.alert_public_key,
+            k.stored.alert_secret_enc,
+          ],
+        ),
+      );
+      await as(E, (c) => c.query('select public.enroll_key_proof($1)', [C.keyProofHash(proof)]));
+      await save(E, proof, [{ id, data: text('v1'), base: null }]);
+    });
+
+    it('is put on file once and can never be replaced', async () => {
+      const { rows } = await as(E, (c) => c.query('select public.enroll_key_proof($1) as ok', ['0'.repeat(64)]));
+      expect(rows[0].ok).toBe(false);
+      await expect(as(E, (c) => c.query(`update public.keyrings set key_proof_hash = null`))).rejects.toThrow(
+        /permission denied/,
+      );
+    });
+
+    it('a stolen login alone cannot overwrite the wrapped keys', async () => {
+      const direct = await as(E, (c) =>
+        c.query(`update public.keyrings set wrapped_key_pw = $1, wrapped_key_recovery = $1`, [text('garbage')]),
+      );
+      expect(direct.rowCount).toBe(0);
+      for (const bad of [null, '', 'guess', C.keyProof(other.dataKey)]) {
+        await expect(
+          as(E, (c) => c.query('select public.update_keyring($1, 1::smallint, $2, $2)', [bad, text('garbage')])),
+        ).rejects.toThrow(/key proof/);
+      }
+      const { rows } = await db.query(
+        'select wrapped_key_pw, wrapped_key_recovery from public.keyrings where user_id = $1',
+        [E],
+      );
+      expect(rows[0]).toEqual({
+        wrapped_key_pw: k.stored.wrapped_key_pw,
+        wrapped_key_recovery: k.stored.wrapped_key_recovery,
+      });
+    });
+
+    it('a stolen login alone cannot change, delete or add records', async () => {
+      const u = await as(E, (c) => c.query('update public.records set data = $1', [text('garbage')]));
+      expect(u.rowCount).toBe(0);
+      await expect(as(E, (c) => c.query('delete from public.records'))).rejects.toThrow(/permission denied/);
+      await expect(
+        as(E, (c) => c.query('insert into public.records (id, data) values ($1, $2)', [rid(), text('spam')])),
+      ).rejects.toThrow(/row-level security/);
+      await expect(save(E, 'guess', [{ id, deleted: true, base: null }])).rejects.toThrow(/key proof/);
+      expect((await stored(id)).data).toBe(text('v1'));
+    });
+
+    it("someone else's proof or login doesn't work", async () => {
+      await expect(save(A, proof, [{ id, data: text('from A') }])).rejects.toThrow(/key proof/);
+      await expect(save(null, proof, [{ id, data: text('from nobody') }])).rejects.toThrow(/permission denied/);
+    });
+
+    it('with the proof, only the keys that were given change', async () => {
+      const next = C.rewrapForRecovery(k.dataKey).wrapped_key_recovery;
+      const { rows } = await as(E, (c) =>
+        c.query('select * from public.update_keyring($1, null, null, $2)', [proof, next]),
+      );
+      expect(rows[0]).toMatchObject({
+        user_id: E,
+        wrapped_key_pw: k.stored.wrapped_key_pw,
+        wrapped_key_recovery: next,
+      });
+    });
+
+    it('refuses to overwrite a newer version and hands it back', async () => {
+      const first = (await stored(id)).rev;
+      const [ok] = await save(E, proof, [{ id, data: text('v2'), base: Number(first) }]);
+      expect(ok).toMatchObject({ id, saved: true, data: null });
+      const [late] = await save(E, proof, [{ id, data: text('v2 from an older copy'), base: Number(first) }]);
+      expect(late).toEqual({ id, saved: false, rev: ok.rev, data: text('v2'), deleted: false });
+      expect((await stored(id)).data).toBe(text('v2'));
+    });
+
+    it('sending the same save twice is fine', async () => {
+      const item = { id: rid(), data: text('once'), base: null };
+      const [one] = await save(E, proof, [item]);
+      const [two] = await save(E, proof, [item]);
+      expect(two).toEqual(one);
+    });
+
+    it('two devices saving at the same moment: exactly one wins, the other is told', async () => {
+      const base = Number((await stored(id)).rev);
+      const answers = await Promise.all(['left', 'right'].map((d) => save(E, proof, [{ id, data: text(d), base }])));
+      expect(answers.map(([r]) => r.saved).sort()).toEqual([false, true]);
+    });
+
+    it('a deleted record keeps no data', async () => {
+      const [r] = await save(E, proof, [{ id, deleted: true, base: Number((await stored(id)).rev) }]);
+      expect(r.saved).toBe(true);
+      expect(await stored(id)).toMatchObject({ data: null, deleted: true });
     });
   });
 

@@ -1,19 +1,97 @@
-/* Colour themes, chosen in Settings. "Classic" is app.css itself.
- * Each theme has a light and a dark version; Appearance (Auto/Light/Dark)
- * picks between them the same way as the classic colours. */
-:root[data-palette="indigo"]{--bg:#F3F4F8;--surface:#FFFFFF;--surface-2:#ECEEF5;--line:#E0E3EC;--grid:#EAECF2;--accent:#4F5BD5;--accent-ink:#FFFFFF;--accent-soft:#E6E8FA;--hero-bg:#E8EAF7;--hero-muted:#5D6280;--hero-track:#CDD1EE;--hero-accent:#4F5BD5;--hero-line:#DDE0F2;--c1:#4F5BD5;--chart-soft:#B9BEEB}
-@media (prefers-color-scheme: dark){:root[data-palette="indigo"]:not([data-theme="light"]){--bg:#111218;--surface:#1A1B24;--surface-2:#232532;--line:#2F3242;--grid:#272937;--accent:#8C95F0;--accent-ink:#12132A;--accent-soft:#2A2D4D;--hero-bg:#1C1E2B;--hero-muted:#9BA0BF;--hero-track:#333757;--hero-accent:#8C95F0;--hero-line:#292C3F;--c1:#8C95F0;--chart-soft:#454B7E}}
-:root[data-palette="indigo"][data-theme="dark"]{--bg:#111218;--surface:#1A1B24;--surface-2:#232532;--line:#2F3242;--grid:#272937;--accent:#8C95F0;--accent-ink:#12132A;--accent-soft:#2A2D4D;--hero-bg:#1C1E2B;--hero-muted:#9BA0BF;--hero-track:#333757;--hero-accent:#8C95F0;--hero-line:#292C3F;--c1:#8C95F0;--chart-soft:#454B7E}
-:root[data-palette="forest"]{--bg:#F1F4F0;--surface:#FFFFFF;--surface-2:#E5EBE3;--line:#D9E1D6;--grid:#E7ECE5;--accent:#2F6B45;--accent-ink:#FFFFFF;--accent-soft:#DDEBDF;--hero-bg:#E3EDE4;--hero-muted:#56685B;--hero-track:#C8DCCB;--hero-accent:#2F6B45;--hero-line:#D5E4D7;--c1:#2F6B45;--chart-soft:#A9CDB3}
-@media (prefers-color-scheme: dark){:root[data-palette="forest"]:not([data-theme="light"]){--bg:#0D110E;--surface:#151B16;--surface-2:#1E261F;--line:#29332A;--grid:#202921;--accent:#7FCB97;--accent-ink:#0B1A10;--accent-soft:#1D3324;--hero-bg:#16201A;--hero-muted:#9DB3A3;--hero-track:#2A3D2F;--hero-accent:#7FCB97;--hero-line:#233328;--c1:#7FCB97;--chart-soft:#2F5A3C}}
-:root[data-palette="forest"][data-theme="dark"]{--bg:#0D110E;--surface:#151B16;--surface-2:#1E261F;--line:#29332A;--grid:#202921;--accent:#7FCB97;--accent-ink:#0B1A10;--accent-soft:#1D3324;--hero-bg:#16201A;--hero-muted:#9DB3A3;--hero-track:#2A3D2F;--hero-accent:#7FCB97;--hero-line:#233328;--c1:#7FCB97;--chart-soft:#2F5A3C}
-:root[data-palette="ocean"]{--bg:#EFF4F6;--surface:#FFFFFF;--surface-2:#E2EBEF;--line:#D5E1E6;--grid:#E5EDF0;--accent:#1C6E8C;--accent-ink:#FFFFFF;--accent-soft:#DCECF2;--hero-bg:#E0EEF3;--hero-muted:#52666E;--hero-track:#C3DCE6;--hero-accent:#1C6E8C;--hero-line:#D2E6ED;--c1:#1C6E8C;--chart-soft:#A3CBDB}
-@media (prefers-color-scheme: dark){:root[data-palette="ocean"]:not([data-theme="light"]){--bg:#0B1013;--surface:#131A1E;--surface-2:#1B252B;--line:#263239;--grid:#1D282E;--accent:#6CC4E0;--accent-ink:#06161C;--accent-soft:#143340;--hero-bg:#13202A;--hero-muted:#97ADB7;--hero-track:#24404D;--hero-accent:#6CC4E0;--hero-line:#1E3440;--c1:#6CC4E0;--chart-soft:#24546A}}
-:root[data-palette="ocean"][data-theme="dark"]{--bg:#0B1013;--surface:#131A1E;--surface-2:#1B252B;--line:#263239;--grid:#1D282E;--accent:#6CC4E0;--accent-ink:#06161C;--accent-soft:#143340;--hero-bg:#13202A;--hero-muted:#97ADB7;--hero-track:#24404D;--hero-accent:#6CC4E0;--hero-line:#1E3440;--c1:#6CC4E0;--chart-soft:#24546A}
-:root[data-palette="rose"]{--bg:#F7F1F2;--surface:#FFFFFF;--surface-2:#EFE4E7;--line:#E6D8DC;--grid:#F0E6E9;--accent:#A23E62;--accent-ink:#FFFFFF;--accent-soft:#F4E0E7;--hero-bg:#F3E3E9;--hero-muted:#74596A;--hero-track:#E6C9D4;--hero-accent:#A23E62;--hero-line:#EDD6DF;--c1:#A23E62;--chart-soft:#E0AFC2}
-@media (prefers-color-scheme: dark){:root[data-palette="rose"]:not([data-theme="light"]){--bg:#120D0F;--surface:#1C1518;--surface-2:#261D21;--line:#33282D;--grid:#2A2025;--accent:#F08DB0;--accent-ink:#2A0C17;--accent-soft:#3D1F2B;--hero-bg:#22171C;--hero-muted:#B79DAA;--hero-track:#44293A;--hero-accent:#F08DB0;--hero-line:#33222B;--c1:#F08DB0;--chart-soft:#6A3550}}
-:root[data-palette="rose"][data-theme="dark"]{--bg:#120D0F;--surface:#1C1518;--surface-2:#261D21;--line:#33282D;--grid:#2A2025;--accent:#F08DB0;--accent-ink:#2A0C17;--accent-soft:#3D1F2B;--hero-bg:#22171C;--hero-muted:#B79DAA;--hero-track:#44293A;--hero-accent:#F08DB0;--hero-line:#33222B;--c1:#F08DB0;--chart-soft:#6A3550}
-:root[data-palette="contrast"]{--bg:#FFFFFF;--surface:#FFFFFF;--surface-2:#EFEFEF;--line:#000000;--grid:#CFCFCF;--accent:#0018C8;--accent-ink:#FFFFFF;--accent-soft:#E2E5FF;--hero-bg:#FFFFFF;--hero-muted:#222222;--hero-track:#BDBDBD;--hero-accent:#0018C8;--hero-line:#000000;--c1:#0018C8;--chart-soft:#8A95FF;--fg:#000000;--muted:#2E2E2E;--hero-fg:#000000;--income:#006B35;--danger:#B00000;--warn:#7A4300}
-@media (prefers-color-scheme: dark){:root[data-palette="contrast"]:not([data-theme="light"]){--bg:#000000;--surface:#000000;--surface-2:#1A1A1A;--line:#FFFFFF;--grid:#4A4A4A;--accent:#FFE14D;--accent-ink:#000000;--accent-soft:#3A3300;--hero-bg:#000000;--hero-muted:#DDDDDD;--hero-track:#555555;--hero-accent:#FFE14D;--hero-line:#FFFFFF;--c1:#FFE14D;--chart-soft:#8A7A1F;--fg:#FFFFFF;--muted:#DDDDDD;--hero-fg:#FFFFFF;--income:#5CF09A;--danger:#FF8A80;--warn:#FFC266}}
-:root[data-palette="contrast"][data-theme="dark"]{--bg:#000000;--surface:#000000;--surface-2:#1A1A1A;--line:#FFFFFF;--grid:#4A4A4A;--accent:#FFE14D;--accent-ink:#000000;--accent-soft:#3A3300;--hero-bg:#000000;--hero-muted:#DDDDDD;--hero-track:#555555;--hero-accent:#FFE14D;--hero-line:#FFFFFF;--c1:#FFE14D;--chart-soft:#8A7A1F;--fg:#FFFFFF;--muted:#DDDDDD;--hero-fg:#FFFFFF;--income:#5CF09A;--danger:#FF8A80;--warn:#FFC266}
-:root[data-palette="contrast"] .card{border-width:2px}
+/* Colour themes, chosen in Settings. "Classic" is app.css itself. Each colour is
+ * light-dark(in light mode, in dark mode); Appearance picks between them. */
+:root[data-palette='indigo'] {
+  --bg: light-dark(#f3f4f8, #111218);
+  --surface: light-dark(#ffffff, #1a1b24);
+  --surface-2: light-dark(#eceef5, #232532);
+  --line: light-dark(#e0e3ec, #2f3242);
+  --grid: light-dark(#eaecf2, #272937);
+  --accent: light-dark(#4f5bd5, #8c95f0);
+  --accent-ink: light-dark(#ffffff, #12132a);
+  --accent-soft: light-dark(#e6e8fa, #2a2d4d);
+  --hero-bg: light-dark(#e8eaf7, #1c1e2b);
+  --hero-muted: light-dark(#5d6280, #9ba0bf);
+  --hero-track: light-dark(#cdd1ee, #333757);
+  --hero-accent: light-dark(#4f5bd5, #8c95f0);
+  --hero-line: light-dark(#dde0f2, #292c3f);
+  --c1: light-dark(#4f5bd5, #8c95f0);
+  --chart-soft: light-dark(#b9beeb, #454b7e);
+}
+:root[data-palette='forest'] {
+  --bg: light-dark(#f1f4f0, #0d110e);
+  --surface: light-dark(#ffffff, #151b16);
+  --surface-2: light-dark(#e5ebe3, #1e261f);
+  --line: light-dark(#d9e1d6, #29332a);
+  --grid: light-dark(#e7ece5, #202921);
+  --accent: light-dark(#2f6b45, #7fcb97);
+  --accent-ink: light-dark(#ffffff, #0b1a10);
+  --accent-soft: light-dark(#ddebdf, #1d3324);
+  --hero-bg: light-dark(#e3ede4, #16201a);
+  --hero-muted: light-dark(#56685b, #9db3a3);
+  --hero-track: light-dark(#c8dccb, #2a3d2f);
+  --hero-accent: light-dark(#2f6b45, #7fcb97);
+  --hero-line: light-dark(#d5e4d7, #233328);
+  --c1: light-dark(#2f6b45, #7fcb97);
+  --chart-soft: light-dark(#a9cdb3, #2f5a3c);
+}
+:root[data-palette='ocean'] {
+  --bg: light-dark(#eff4f6, #0b1013);
+  --surface: light-dark(#ffffff, #131a1e);
+  --surface-2: light-dark(#e2ebef, #1b252b);
+  --line: light-dark(#d5e1e6, #263239);
+  --grid: light-dark(#e5edf0, #1d282e);
+  --accent: light-dark(#1c6e8c, #6cc4e0);
+  --accent-ink: light-dark(#ffffff, #06161c);
+  --accent-soft: light-dark(#dcecf2, #143340);
+  --hero-bg: light-dark(#e0eef3, #13202a);
+  --hero-muted: light-dark(#52666e, #97adb7);
+  --hero-track: light-dark(#c3dce6, #24404d);
+  --hero-accent: light-dark(#1c6e8c, #6cc4e0);
+  --hero-line: light-dark(#d2e6ed, #1e3440);
+  --c1: light-dark(#1c6e8c, #6cc4e0);
+  --chart-soft: light-dark(#a3cbdb, #24546a);
+}
+:root[data-palette='rose'] {
+  --bg: light-dark(#f7f1f2, #120d0f);
+  --surface: light-dark(#ffffff, #1c1518);
+  --surface-2: light-dark(#efe4e7, #261d21);
+  --line: light-dark(#e6d8dc, #33282d);
+  --grid: light-dark(#f0e6e9, #2a2025);
+  --accent: light-dark(#a23e62, #f08db0);
+  --accent-ink: light-dark(#ffffff, #2a0c17);
+  --accent-soft: light-dark(#f4e0e7, #3d1f2b);
+  --hero-bg: light-dark(#f3e3e9, #22171c);
+  --hero-muted: light-dark(#74596a, #b79daa);
+  --hero-track: light-dark(#e6c9d4, #44293a);
+  --hero-accent: light-dark(#a23e62, #f08db0);
+  --hero-line: light-dark(#edd6df, #33222b);
+  --c1: light-dark(#a23e62, #f08db0);
+  --chart-soft: light-dark(#e0afc2, #6a3550);
+}
+:root[data-palette='contrast'] {
+  --bg: light-dark(#ffffff, #000000);
+  --surface: light-dark(#ffffff, #000000);
+  --surface-2: light-dark(#efefef, #1a1a1a);
+  --line: light-dark(#000000, #ffffff);
+  --grid: light-dark(#cfcfcf, #4a4a4a);
+  --accent: light-dark(#0018c8, #ffe14d);
+  --accent-ink: light-dark(#ffffff, #000000);
+  --accent-soft: light-dark(#e2e5ff, #3a3300);
+  --hero-bg: light-dark(#ffffff, #000000);
+  --hero-muted: light-dark(#222222, #dddddd);
+  --hero-track: light-dark(#bdbdbd, #555555);
+  --hero-accent: light-dark(#0018c8, #ffe14d);
+  --hero-line: light-dark(#000000, #ffffff);
+  --c1: light-dark(#0018c8, #ffe14d);
+  --chart-soft: light-dark(#8a95ff, #8a7a1f);
+  --fg: light-dark(#000000, #ffffff);
+  --muted: light-dark(#2e2e2e, #dddddd);
+  --hero-fg: light-dark(#000000, #ffffff);
+  --income: light-dark(#006b35, #5cf09a);
+  --danger: light-dark(#b00000, #ff8a80);
+  --warn: light-dark(#7a4300, #ffc266);
+  --danger-ink: light-dark(#ffffff, #000000);
+}
+:root[data-palette='contrast'] .card {
+  border-width: 2px;
+}

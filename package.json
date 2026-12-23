@@ -6,13 +6,25 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p jsconfig.json",
+    "check": "npm run lint && npm run format:check && npm run typecheck",
     "test": "vitest run",
-    "test:db": "vitest run tests/db"
+    "test:e2e": "node tests/e2e/run.mjs"
   },
   "license": "UNLICENSED",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "pg": "^8.23.1",
+    "playwright": "1.63.0",
+    "prettier": "^3.10.3",
     "supabase": "^2.122.1",
+    "typescript": "^7.1.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },

@@ -2,42 +2,50 @@ name: tests
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  unit-and-database:
+  code:
+    name: Code checks
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=high
-      - name: Encryption, budget logic and database security tests
-        run: npx vitest run tests/crypto.test.js tests/backend.test.js tests/sheetImport.test.js tests/alerts.test.js tests/whatsnew.test.js tests/db
-        env:
-          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - name: Tests that need no server
+        run: npm test
       - name: Build
         run: npm run build
         env:
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_ANON_KEY: ci-placeholder
+      - name: A change to the app comes with a what's-new note
+        run: node scripts/check-whats-new.mjs "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
-  real-supabase:
+  servers:
+    name: Database, API and browser tests
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,9 +53,24 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - name: Start a local Supabase (throwaway, inside this CI run)
         run: npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta
-      - name: API security tests against real Supabase
+      - name: Database and API security tests
         run: |
           eval "$(npx supabase status -o env | sed 's/^/export /')"
-          SUPABASE_TEST_URL="$API_URL" SUPABASE_TEST_ANON_KEY="$ANON_KEY" SUPABASE_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY" npx vitest run tests/api
+          SUPABASE_TEST_URL="$API_URL" SUPABASE_TEST_ANON_KEY="$ANON_KEY" SUPABASE_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY" \
+            DATABASE_URL="$DB_URL" npx vitest run tests/db tests/api
+        env:
+          REQUIRE_SERVERS: '1'
+      - name: Browser tests
+        run: npm run test:e2e
+        env:
+          SHOTS: e2e-screenshots
+      - name: Keep the screenshots of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e-screenshots
+          if-no-files-found: ignore
