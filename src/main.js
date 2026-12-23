@@ -4,6 +4,7 @@ import './styles/auth.css';
 import './styles/stone.css';
 import './styles/themes.css';
 import * as T from './theme.js';
+import { stopZoom } from './nozoom.js';
 
 T.apply(T.load());
 import * as C from './crypto.js';
@@ -15,6 +16,8 @@ import * as P from './passkey.js';
 import { mountBudget } from './budget/screens.js';
 import * as A from './alerts/inbox.js';
 import { publicConfig } from './supa.js';
+
+stopZoom();
 
 const SHELL = `<div id="shell">
 <header class="bar gut"><div class="wrap">

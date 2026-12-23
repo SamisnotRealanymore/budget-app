@@ -31,11 +31,12 @@
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{background:var(--bg);color:var(--fg)}
+html,body{background:var(--bg);color:var(--fg);touch-action:pan-x pan-y} /* scroll only: no pinch or double-tap zoom (see src/nozoom.js) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;font-family:var(--f-body);font-size:14.5px;line-height:1.5;letter-spacing:-.005em;-webkit-font-smoothing:antialiased;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .num{font-family:var(--f-num);font-variant-numeric:tabular-nums;letter-spacing:-.01em;font-weight:600}
 .serif{font-family:var(--f-display);font-weight:600;letter-spacing:-.03em}
@@ -295,6 +296,8 @@ table.mt tr.click:hover td{background:var(--surface-2)}
 .pal{pointer-events:auto;width:100%;max-width:620px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;max-height:70vh;overflow:hidden;animation:up .14s cubic-bezier(.2,.8,.2,1)}
 .palin{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);color:var(--muted)}
 .palin input{flex:1;border:0;outline:0;background:none;font:inherit;font-size:1.02rem;color:var(--fg);min-width:0}
+.palin .x{display:none}
+@media (pointer:coarse){.palin kbd{display:none}.palin .x{display:grid}}
 .palres{overflow-y:auto;padding:6px}
 .palg{font-size:.66rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600;padding:10px 10px 4px}
 .palr{display:flex;justify-content:space-between;gap:12px;width:100%;border:0;background:none;text-align:left;padding:9px 10px;border-radius:9px;font-size:.92rem}
@@ -317,7 +320,12 @@ table.mt tr.click:hover td{background:var(--surface-2)}
 @media (prefers-reduced-motion:reduce){.sheet,.drawer,.ov,.scrim{animation:none}}
 .sheethead{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .sheethead h2{font-family:var(--f-display);font-size:1.12rem;font-weight:600;letter-spacing:-.025em;margin:0}
-.x{border:0;background:var(--surface-2);width:32px;height:32px;border-radius:99px;font-size:18px;flex:none}
+/* the one close button: a 36px circle with a 44px tap area around it */
+.x{position:relative;border:0;padding:0;background:var(--surface-2);color:var(--fg);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background .12s,transform .12s}
+.x::after{content:"";position:absolute;inset:-4px}
+.x svg{display:block}
+.x:hover{background:var(--line)}
+.x:active{transform:scale(.93)}
 .amountbox{display:flex;align-items:center;gap:6px;border-bottom:2px solid var(--line);padding-bottom:4px}
 .amountbox:focus-within{border-color:var(--accent)}
 .amountbox .sign{font-family:var(--f-num);font-size:1.6rem;color:var(--muted);min-width:22px}
@@ -642,3 +650,5 @@ button.kpi{text-align:left;font:inherit;color:inherit;width:100%}
 .setlink{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-weight:550;color:var(--fg);text-decoration:none;cursor:pointer;text-align:left;width:100%}
 .setlink:last-child{border-bottom:0}
 .setlink span{color:var(--muted);font-size:1.2rem}
+/* iPhones zoom the page in when a field with text under 16px gets focus, so on touch screens no field is smaller */
+@media (pointer:coarse){input:not([type=checkbox],[type=radio],.amountbox input),select,textarea{font-size:16px!important}}

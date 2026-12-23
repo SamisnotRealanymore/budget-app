@@ -35,6 +35,8 @@ const clearUndo=()=>{UNDO.length=0};const pushUndo=u=>{UNDO.push(u);if(UNDO.leng
 S.pinned=(()=>{try{return localStorage.getItem("budget-side")!=="hidden"}catch(e){return true}})();S.sideYears=null;
 const isDesk=()=>window.matchMedia?window.matchMedia("(min-width:1000px)").matches:(window.innerWidth>=1000);
 function applySide(){const on=!!S.pinned;document.body.classList.toggle("pinned",on);document.documentElement.classList.toggle("pinned",on);if(on)document.body.classList.remove("sideopen")}
+/* every close button uses this drawn X (a typed × sits off-centre and changes with the font) */
+const CLOSE='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',BACK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
 const PIN_ICON='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>';
 const HIDE_ICON='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/><path d="M20 6l-6 6 6 6" opacity=".45"/></svg>';
 
@@ -1185,7 +1187,7 @@ function goalMove(name,amount,dir,date,account){
 function openGoalMove(name,dir){
   const g=goalBy(name);if(!g)return;draft=null;
   $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><div class="sheetwrap"><form class="sheet" data-a="gmoveform" data-g="${esc(name)}" data-dir="${dir}" role="dialog" aria-modal="true" aria-label="${dir==="out"?"Take money out":"Put money in"}">
-   <div class="sheethead"><h2>${dir==="out"?"Take from":"Put into"} ${esc(name)}</h2><button type="button" class="x" data-a="close" aria-label="Close">×</button></div>
+   <div class="sheethead"><h2>${dir==="out"?"Take from":"Put into"} ${esc(name)}</h2><button type="button" class="x" data-a="close" aria-label="Close">${CLOSE}</button></div>
       <div class="amountbox"><span class="sign">${dir==="out"?"−":"+"}</span><input id="m-amt" inputmode="decimal" placeholder="0.00" value="${dir==="in"&&g.monthly?g.monthly.toFixed(2):""}" aria-label="Amount"></div>
    <div class="sugg">${[5,10,25,50,100].map(v=>`<button type="button" class="qchip" data-a="mset" data-v="${v}">${money(v,false)}</button>`).join("")}</div>
    <div class="two"><input class="in" id="m-date" type="date" value="${TODAY}" aria-label="Date"><select class="in" id="m-acct" aria-label="Account">${ACCOUNTS.map(a=>`<option ${a===savingsAcct()?"selected":""}>${esc(a)}</option>`).join("")}</select></div>
@@ -1195,7 +1197,7 @@ function openGoalMove(name,dir){
 }
 function openNewGoal(){
   draft=null;$("#layer").innerHTML=`<div class="scrim" data-a="close"></div><div class="sheetwrap"><form class="sheet" data-a="newgoalform" role="dialog" aria-modal="true" aria-label="New goal">
-  <div class="sheethead"><h2>New goal</h2><button type="button" class="x" data-a="close" aria-label="Close">×</button></div>${goalFields(null)}
+  <div class="sheethead"><h2>New goal</h2><button type="button" class="x" data-a="close" aria-label="Close">${CLOSE}</button></div>${goalFields(null)}
   <p class="sub" style="margin:0">Even $5–10 a month adds up. The app shows when you'll get there and nudges you each month.</p>
   <div class="actions"><div class="grow"><button type="button" class="btn" data-a="close">Cancel</button><button class="btn primary" type="submit">Create goal</button></div></div></form></div>`;
   setTimeout(()=>$("#g-name")?.focus(),60);
@@ -1218,7 +1220,7 @@ function drawOv(){
   if(o.type==="drill"){title=drillTitle(o.arg);body=drillHTML(o.arg)}
   if(o.type==="chart"){const c=CHARTS[o.arg];title=c.title;body=(["cashflow","cattrend","dow","srate"].includes(o.arg)?rangeChips():"")+`<div class="card chart">${c.sub?`<p class="sub" style="margin:0 0 10px">${c.sub()}</p>`:""}<div class="chbody" data-ch="${o.arg}" data-big="1">${c.render(true)}</div></div>`}
   const keep=$("#ov .ov")?.scrollTop||0;
-  $("#ov").innerHTML=`<div class="ov" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header class="gut"><div class="wrap"><button class="iconbtn" data-a="closeov" aria-label="Back">‹</button><h2>${esc(title)}</h2>${OVS.length?`<button class="iconbtn" data-a="closeall" aria-label="Close all" title="Close">×</button>`:`<span style="width:42px"></span>`}</div></header><div class="body gut"><div class="wrap">${body}</div></div></div>`;
+  $("#ov").innerHTML=`<div class="ov" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header class="gut"><div class="wrap"><button class="iconbtn" data-a="closeov" aria-label="Back">${BACK}</button><h2>${esc(title)}</h2>${OVS.length?`<button class="iconbtn" data-a="closeall" aria-label="Close all" title="Close">${CLOSE}</button>`:`<span style="width:42px"></span>`}</div></header><div class="body gut"><div class="wrap">${body}</div></div></div>`;
   $("#ov .ov").scrollTop=keep;
   if(o.type==="import")bindImport();
 }
@@ -1284,7 +1286,7 @@ function renderCategories(){
   rules.forEach((r,i)=>{h+=`<div class="mrow" style="grid-template-columns:1fr auto auto"><span><code class="num">${esc(r.kw)}</code>${r.rename?` <span class="sub">→ ${esc(r.rename)}</span>`:""}</span><button class="pill" data-a="catdetail" data-c="${esc(r.cat)}"><i class="dot" style="background:${catBy(r.cat)?.color||"var(--c9)"}"></i><span>${esc(r.cat)}</span></button><button class="minibtn" data-a="delrule" data-i="${i}">Remove</button></div>`});
   return h+`</div></section>`;
 }
-function sheetHTML(title,body,label){return `<div class="scrim" data-a="close"></div><div class="sheetwrap"><form class="sheet small" data-a="${label}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheethead"><h2>${esc(title)}</h2><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>${body}</form></div>`}
+function sheetHTML(title,body,label){return `<div class="scrim" data-a="close"></div><div class="sheetwrap"><form class="sheet small" data-a="${label}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheethead"><h2>${esc(title)}</h2><button class="x" type="button" data-a="close" aria-label="Close">${CLOSE}</button></div>${body}</form></div>`}
 function openCatSheet(group,kind){draft=null;const full=slotFull(kind==="income"?"income":"expense");
   $("#layer").innerHTML=sheetHTML("New category",`<div class="field"><label for="nc-name">Name</label><input class="in" id="nc-name" placeholder="e.g. Studio gear" autocomplete="off"></div>
    <div class="field"><label for="nc-kind">Type</label><select class="in" id="nc-kind"><option value="expense" ${kind!=="income"?"selected":""}>Spending</option><option value="income" ${kind==="income"?"selected":""}>Income</option></select></div>
@@ -1314,7 +1316,7 @@ function openSheetImport(){SHEET=null;draft=null;drawSheetImport()}
 function drawSheetImport(err){
   const p=SHEET&&SHEET.summary;const fmt=n=>n.toLocaleString();
   $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><div class="sheetwrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="Import from Google Sheet">
-   <div class="sheethead"><h2>Import from Google Sheet</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+   <div class="sheethead"><h2>Import from Google Sheet</h2><button class="x" data-a="close" aria-label="Close">${CLOSE}</button></div>
    ${!SHEET?`<p class="sub" style="margin:0">In your Budget_System sheet choose <b>File → Download → Microsoft Excel (.xlsx)</b>, then pick that file here. It's read on this device only, then encrypted before it's saved.</p>
    <label class="filebtn" for="sheetfile">Choose the .xlsx file<input type="file" id="sheetfile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>`:
    `<div class="notebox"><b>Found in your sheet</b><br>${fmt(p.tx)} transactions${p.from?` (${esc(p.from)} to ${esc(p.to)})`:""}<br>${p.cats} categories · ${p.months} months of budgets · ${p.rules} rules · ${p.goals} goals${p.trash?` · ${p.trash} in trash`:""}<br>Accounts: ${SHEET.accounts.map(esc).join(", ")||"none"}</div>
@@ -1471,7 +1473,7 @@ function drawEdit(focusCat){
   const descs=[...new Set(txns.slice(-800).map(x=>x.desc).filter(d=>d&&!genericBank(d)))];
   const showRule=t.bank&&!genericBank(t.bank)&&t.cat&&!matchRule(t.bank);
   $("#layer").innerHTML=`<div class="scrim lite" data-a="close"></div><div class="sheetwrap peekwrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="${t.id?"Edit":"Add"} transaction">
-   <div class="sheethead"><h2>${t.id?"Edit transaction":"Add transaction"}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+   <div class="sheethead"><h2>${t.id?"Edit transaction":"Add transaction"}</h2><button class="x" data-a="close" aria-label="Close">${CLOSE}</button></div>
    <div class="seg dirseg" role="group" aria-label="Money in or out"><button type="button" class="${inn?"":"on"}" data-a="edir" data-v="out" aria-pressed="${!inn}">Money out</button><button type="button" class="${inn?"on":""}" data-a="edir" data-v="in" aria-pressed="${inn}">Money in</button></div>
    <div class="amountbox"><span class="sign">${sign}</span><input id="e-amt" inputmode="decimal" placeholder="0.00" value="${t.abs===""?"":Number(t.abs).toFixed(2)}" aria-label="Amount"></div>
    <input class="in" id="e-desc" list="descs" value="${esc(genericBank(t.desc)?"":t.desc)}" placeholder="${t.bank?esc(t.bank)+" — what was it?":"Description, e.g. Coffee at Tims"}" autocomplete="off" aria-label="Description"><datalist id="descs">${descs.map(d=>`<option value="${esc(d)}">`).join("")}</datalist>
@@ -1527,14 +1529,14 @@ let pickCb=null;
 function openPicker(title,cb){
   pickCb=cb;draft=null;
   $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><div class="sheetwrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-   <div class="sheethead"><h2>${esc(title)}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+   <div class="sheethead"><h2>${esc(title)}</h2><button class="x" data-a="close" aria-label="Close">${CLOSE}</button></div>
    <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pq" type="search" placeholder="Find a category" aria-label="Find a category"></label>
    <div class="pickerlist" id="plist"></div></div></div>`;
   const draw=q=>{$("#plist").innerHTML=GROUPS.map(g=>{const cs=cats.filter(c=>c.group===g.g&&live(c)&&c.name.toLowerCase().includes(q));return cs.length?`<span class="gname">${esc(g.g)}</span>`+cs.map(c=>`<button data-a="pickcat" data-c="${esc(c.name)}"><i class="dot" style="background:${c.color}"></i>${esc(c.name)}</button>`).join(""):""}).join("")||`<div class="empty">No category called that.</div>`};
   draw("");$("#pq").addEventListener("input",e=>draw(e.target.value.toLowerCase()));
 }
 function openDrawer(){
-  $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><nav class="drawer" aria-label="Menu"><div class="sheethead"><h2>Menu</h2><button class="x" data-a="close" aria-label="Close">×</button></div><div class="dlinks">
+  $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><nav class="drawer" aria-label="Menu"><div class="sheethead"><h2>Menu</h2><button class="x" data-a="close" aria-label="Close">${CLOSE}</button></div><div class="dlinks">
    <button data-a="add">${ICONS.add}<span>Add a transaction</span></button>
    ${UNDO.length?`<button data-a="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo: ${esc(UNDO[UNDO.length-1].msg||"last change")}</span></button>`:""}
    <button data-a="find">${ICONS.search}<span>Search</span></button>
@@ -1604,7 +1606,7 @@ async function openAlertSetup(){
 function drawAlertSetup(err){
   const mod=BANKLIST;if(!mod)return;const made=ALERTS.made;
   $("#layer").innerHTML=`<div class="scrim" data-a="close"></div><div class="sheetwrap"><div class="sheet alertsheet" role="dialog" aria-modal="true" aria-label="Set up bank alerts">
-   <div class="sheethead"><h2>Bank alerts from Gmail</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+   <div class="sheethead"><h2>Bank alerts from Gmail</h2><button class="x" data-a="close" aria-label="Close">${CLOSE}</button></div>
    ${made?`<ol class="steps">
      <li>On a computer, open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener noreferrer">script.google.com</a> while signed in to the Gmail your bank emails. A new project opens.</li>
      <li>Click the gear (Project Settings) on the left and tick <b>Show "appsscript.json" manifest file in editor</b>.</li>
@@ -1967,7 +1969,7 @@ function findResults(q){
   if(tx.length>8)add("Transactions",`See all ${tx.length} matches in Activity`,"",go(()=>{S.tab="activity";Object.assign(S.act,{when:"all",kind:"all",uncat:false,cat:"",q:q.trim()})}));
   return out}
 function openFind(){FIND.q="";FIND.i=0;draft=null;
-  $("#layer").innerHTML=`<div class="scrim lite" data-a="close"></div><div class="palwrap"><div class="pal" role="dialog" aria-modal="true" aria-label="Search"><div class="palin"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><input id="findq" placeholder="Search transactions, months, categories, or jump anywhere…" autocomplete="off" spellcheck="false"><kbd>esc</kbd></div><div class="palres" id="palres"></div><div class="palfoot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>N</kbd> new</span><span><kbd>${KEYMOD}[</kbd> back</span><span><kbd>${KEYMOD}\\</kbd> sidebar</span></div></div></div>`;
+  $("#layer").innerHTML=`<div class="scrim lite" data-a="close"></div><div class="palwrap"><div class="pal" role="dialog" aria-modal="true" aria-label="Search"><div class="palin"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><input id="findq" placeholder="Search transactions, months, categories, or jump anywhere…" autocomplete="off" spellcheck="false"><kbd>esc</kbd><button class="x" type="button" data-a="close" aria-label="Close">${CLOSE}</button></div><div class="palres" id="palres"></div><div class="palfoot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>N</kbd> new</span><span><kbd>${KEYMOD}[</kbd> back</span><span><kbd>${KEYMOD}\\</kbd> sidebar</span></div></div></div>`;
   drawFind();const q=$("#findq");if(q)q.focus()}
 function drawFind(){const box=$("#palres");if(!box)return;FIND.res=findResults(FIND.q);if(FIND.i>=FIND.res.length)FIND.i=Math.max(0,FIND.res.length-1);
   let g="",h="";FIND.res.forEach((r,i)=>{if(r.group!==g){g=r.group;h+=`<div class="palg">${esc(g)}</div>`}h+=`<button class="palr" data-a="fgo" data-i="${i}" aria-selected="${i===FIND.i}"><span>${esc(r.label)}</span>${r.hint?`<span class="sub">${esc(r.hint)}</span>`:""}</button>`});
