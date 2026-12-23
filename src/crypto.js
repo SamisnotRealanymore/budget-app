@@ -204,6 +204,18 @@ export function derivedId(dataKey, label) {
   return toB64(s().crypto_generichash(16, utf8('budget-app/v1/id/' + label), dataKey));
 }
 
+/**
+ * Proof that this device holds the data key, sent with every save. The server
+ * keeps only its SHA-256, so a stolen login on its own can't change anything.
+ * It is a keyed one-way hash: it says nothing about the data key itself.
+ */
+export function keyProof(dataKey) {
+  return toB64(s().crypto_generichash(32, utf8('budget-app/v1/key-proof'), dataKey));
+}
+export function keyProofHash(proof) {
+  return s().to_hex(s().crypto_hash_sha256(utf8(proof)));
+}
+
 // ---- device unlock (Face ID / fingerprint): a passkey's PRF output becomes a
 // key that wraps the data key. The wrapped copy stays on that one device and is
 // useless without the passkey, which only opens after the biometric check.

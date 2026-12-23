@@ -8,6 +8,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import * as C from '../../src/crypto.js';
 
+await C.ready();
+
 const ADMIN_URL = process.env.DATABASE_URL;
 const run = ADMIN_URL ? describe : describe.skip;
 
@@ -39,7 +41,6 @@ const keyringRow = () => {
 
 run('database security', () => {
   beforeAll(async () => {
-    await C.ready();
     admin = new pg.Client({ connectionString: ADMIN_URL });
     await admin.connect();
     await admin.query(`create database ${DB}`);
@@ -134,8 +135,8 @@ run('database security', () => {
 
     it("a user can't edit or delete another user's records", async () => {
       const u = await as(A, (c) => c.query(`update public.records set data = 'hacked-xxxxxxxxxxxxxxxxxxxxxxxx' where id = $1`, [idB]));
-      const d = await as(A, (c) => c.query('delete from public.records where id = $1', [idB]));
-      expect(u.rowCount).toBe(0); expect(d.rowCount).toBe(0);
+      expect(u.rowCount).toBe(0);
+      await expect(as(A, (c) => c.query('delete from public.records where id = $1', [idB]))).rejects.toThrow(/permission denied/);
       const { rows } = await db.query('select data from public.records where id = $1', [idB]);
       expect(rows[0].data).toBe('ciphertext-of-B-xxxxxxxxxxxxxxxx');
     });
@@ -238,6 +239,90 @@ run('database security', () => {
       await expect(as(null, (c) => c.query('select public.drop_alert($1, $2)', [TOKEN_A, sealed]))).rejects.toThrow(/unknown token/);
       await as(null, (c) => c.query('select public.drop_alert($1, $2)', [T2, sealed]));
       await as(A, (c) => c.query('delete from public.alert_inbox'));
+    });
+  });
+
+  // An account that has put its key proof on file, as the app does on first unlock.
+  describe('key proof', () => {
+    const E = crypto.randomUUID();
+    const k = C.createKeyring('e@x.test', 'a long enough password');
+    const other = C.createKeyring('f@x.test', 'a long enough password');
+    const proof = C.keyProof(k.dataKey);
+    const id = rid();
+    const save = (user, p, items) => as(user, async (c) => (await c.query('select * from public.save_records($1, $2)', [p, JSON.stringify(items)])).rows);
+    const stored = async (rec) => (await db.query('select data, deleted, rev from public.records where user_id = $1 and id = $2', [E, rec])).rows[0];
+    const text = (label) => label.padEnd(40, 'x');
+
+    beforeAll(async () => {
+      await db.query('insert into auth.users (id, email) values ($1, $2)', [E, 'e@x.test']);
+      await as(E, (c) => c.query('insert into public.keyrings (kdf_version, wrapped_key_pw, wrapped_key_recovery, alert_public_key, alert_secret_enc) values ($1,$2,$3,$4,$5)',
+        [k.stored.kdf_version, k.stored.wrapped_key_pw, k.stored.wrapped_key_recovery, k.stored.alert_public_key, k.stored.alert_secret_enc]));
+      await as(E, (c) => c.query('select public.enroll_key_proof($1)', [C.keyProofHash(proof)]));
+      await save(E, proof, [{ id, data: text('v1'), base: null }]);
+    });
+
+    it('is put on file once and can never be replaced', async () => {
+      const { rows } = await as(E, (c) => c.query('select public.enroll_key_proof($1) as ok', ['0'.repeat(64)]));
+      expect(rows[0].ok).toBe(false);
+      await expect(as(E, (c) => c.query(`update public.keyrings set key_proof_hash = null`))).rejects.toThrow(/permission denied/);
+    });
+
+    it('a stolen login alone cannot overwrite the wrapped keys', async () => {
+      const direct = await as(E, (c) => c.query(`update public.keyrings set wrapped_key_pw = $1, wrapped_key_recovery = $1`, [text('garbage')]));
+      expect(direct.rowCount).toBe(0);
+      for (const bad of [null, '', 'guess', C.keyProof(other.dataKey)]) {
+        await expect(as(E, (c) => c.query('select public.update_keyring($1, 1::smallint, $2, $2)', [bad, text('garbage')]))).rejects.toThrow(/key proof/);
+      }
+      const { rows } = await db.query('select wrapped_key_pw, wrapped_key_recovery from public.keyrings where user_id = $1', [E]);
+      expect(rows[0]).toEqual({ wrapped_key_pw: k.stored.wrapped_key_pw, wrapped_key_recovery: k.stored.wrapped_key_recovery });
+    });
+
+    it('a stolen login alone cannot change, delete or add records', async () => {
+      const u = await as(E, (c) => c.query('update public.records set data = $1', [text('garbage')]));
+      expect(u.rowCount).toBe(0);
+      await expect(as(E, (c) => c.query('delete from public.records'))).rejects.toThrow(/permission denied/);
+      await expect(as(E, (c) => c.query('insert into public.records (id, data) values ($1, $2)', [rid(), text('spam')]))).rejects.toThrow(/row-level security/);
+      await expect(save(E, 'guess', [{ id, deleted: true, base: null }])).rejects.toThrow(/key proof/);
+      expect((await stored(id)).data).toBe(text('v1'));
+    });
+
+    it("someone else's proof or login doesn't work", async () => {
+      await expect(save(A, proof, [{ id, data: text('from A') }])).rejects.toThrow(/key proof/);
+      await expect(save(null, proof, [{ id, data: text('from nobody') }])).rejects.toThrow(/permission denied/);
+    });
+
+    it('with the proof, only the keys that were given change', async () => {
+      const next = C.rewrapForRecovery(k.dataKey).wrapped_key_recovery;
+      const { rows } = await as(E, (c) => c.query('select * from public.update_keyring($1, null, null, $2)', [proof, next]));
+      expect(rows[0]).toMatchObject({ user_id: E, wrapped_key_pw: k.stored.wrapped_key_pw, wrapped_key_recovery: next });
+    });
+
+    it('refuses to overwrite a newer version and hands it back', async () => {
+      const first = (await stored(id)).rev;
+      const [ok] = await save(E, proof, [{ id, data: text('v2'), base: Number(first) }]);
+      expect(ok).toMatchObject({ id, saved: true, data: null });
+      const [late] = await save(E, proof, [{ id, data: text('v2 from an older copy'), base: Number(first) }]);
+      expect(late).toEqual({ id, saved: false, rev: ok.rev, data: text('v2'), deleted: false });
+      expect((await stored(id)).data).toBe(text('v2'));
+    });
+
+    it('sending the same save twice is fine', async () => {
+      const item = { id: rid(), data: text('once'), base: null };
+      const [one] = await save(E, proof, [item]);
+      const [two] = await save(E, proof, [item]);
+      expect(two).toEqual(one);
+    });
+
+    it('two devices saving at the same moment: exactly one wins, the other is told', async () => {
+      const base = Number((await stored(id)).rev);
+      const answers = await Promise.all(['left', 'right'].map((d) => save(E, proof, [{ id, data: text(d), base }])));
+      expect(answers.map(([r]) => r.saved).sort()).toEqual([false, true]);
+    });
+
+    it('a deleted record keeps no data', async () => {
+      const [r] = await save(E, proof, [{ id, deleted: true, base: Number((await stored(id)).rev) }]);
+      expect(r.saved).toBe(true);
+      expect(await stored(id)).toMatchObject({ data: null, deleted: true });
     });
   });
 

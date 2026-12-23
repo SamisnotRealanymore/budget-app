@@ -24,7 +24,10 @@ async function makeUser() {
   const k = C.createKeyring(email, password);
   const { error: e3 } = await c.from('keyrings').insert(k.stored);
   if (e3) throw e3;
-  return { id: data.user.id, email, password, c, k };
+  const proof = C.keyProof(k.dataKey);
+  const { error: e4 } = await c.rpc('enroll_key_proof', { proof_hash: C.keyProofHash(proof) });
+  if (e4) throw e4;
+  return { id: data.user.id, email, password, c, k, proof };
 }
 
 run('API security (real Supabase)', () => {
@@ -33,8 +36,9 @@ run('API security (real Supabase)', () => {
   beforeAll(async () => {
     await C.ready();
     [A, B] = await Promise.all([makeUser(), makeUser()]);
-    const r1 = await A.c.from('records').insert({ id: recA, data: C.encryptRecord(A.k.dataKey, A.id, recA, { kind: 'tx', desc: 'A secret' }) });
-    const r2 = await B.c.from('records').insert({ id: recB, data: C.encryptRecord(B.k.dataKey, B.id, recB, { kind: 'tx', desc: 'B secret' }) });
+    const save = (u, id, value) => u.c.rpc('save_records', { proof: u.proof, items: [{ id, data: C.encryptRecord(u.k.dataKey, u.id, id, value), deleted: false, base: null }] });
+    const r1 = await save(A, recA, { kind: 'tx', desc: 'A secret' });
+    const r2 = await save(B, recB, { kind: 'tx', desc: 'B secret' });
     expect(r1.error).toBeNull(); expect(r2.error).toBeNull();
   });
 
@@ -63,6 +67,21 @@ run('API security (real Supabase)', () => {
   it("can't insert into another user's account", async () => {
     const r = await B.c.from('records').insert({ user_id: A.id, id: rid(), data: 'x'.repeat(50) });
     expect(r.error).not.toBeNull();
+  });
+
+  it('a stolen login without the data key changes nothing', async () => {
+    const stolen = A.c;   // a valid session, but no proof of the key
+    const garbage = 'x'.repeat(50);
+    await stolen.from('keyrings').update({ wrapped_key_pw: garbage, wrapped_key_recovery: garbage }).eq('user_id', A.id);
+    await stolen.from('records').update({ data: garbage }).eq('id', recA);
+    await stolen.from('records').delete().eq('id', recA);
+    expect((await stolen.rpc('update_keyring', { proof: B.proof, new_wrapped_key_pw: garbage })).error).not.toBeNull();
+    expect((await stolen.rpc('save_records', { proof: 'guess', items: [{ id: recA, deleted: true }] })).error).not.toBeNull();
+    const { data: keyring } = await stolen.from('keyrings').select('*').single();
+    expect(C.unlockWithPassword(keyring, A.email, A.password)).toEqual(A.k.dataKey);
+    expect(C.unlockWithRecovery(keyring, A.k.recoveryKey)).toEqual(A.k.dataKey);
+    const { data: row } = await stolen.from('records').select('data').eq('id', recA).single();
+    expect(C.decryptRecord(A.k.dataKey, A.id, recA, row.data).desc).toBe('A secret');
   });
 
   it('the server never receives the password or anything readable', async () => {

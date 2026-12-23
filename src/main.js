@@ -179,7 +179,7 @@ const askedKey = (email) => 'budget.passkey.asked.' + C.normalizeEmail(email);
 async function openApp() {
   const u = S.current();
   remember(u.email);
-  store = new Store(u.userId, u.dataKey);
+  store = new Store(u.userId, u.dataKey, u.proof);
   show('app');
   await store.load();
   const backend = new Backend(store);
