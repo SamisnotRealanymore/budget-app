@@ -1,6 +1,6 @@
-// Walks through every budget screen against a LOCAL Supabase and the built app,
-// doing the main things a person does. Fails on any page error.
-// Usage: node tests/e2e/screens.mjs [screenshotDir]
+// Walks through every budget screen, doing the main things a person does. Fails on any page error.
+// Usage: npm run test:e2e -- screens
+import { latestMail, skipSetup } from './helpers.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdtempSync } from 'node:fs';
@@ -8,7 +8,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const APP = process.env.APP_URL || 'http://localhost:4173';
-const MAIL = process.env.MAILPIT_URL || 'http://127.0.0.1:54324';
 const SHOTS = process.argv[2];
 const email = `screens-${Date.now()}@example.test`;
 const PW = 'my budget is private 2026';
@@ -36,18 +35,6 @@ const tab = (name) => page.locator('#nav').getByRole('button', { name, exact: tr
 const ym = new Date().toLocaleDateString('en-CA').slice(0, 7);
 const day = (d) => `${ym}-${String(d).padStart(2, '0')}`;
 
-async function latestMail(to) {
-  for (let i = 0; i < 40; i++) {
-    const list = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent('to:' + to)}`)).json();
-    const m = (list.messages || [])[0];
-    if (m) {
-      const f = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
-      return (f.HTML || f.Text).match(/href="([^"]+)"/)[1].replace(/&amp;/g, '&');
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error('no email');
-}
 async function addTx(amount, desc, cat, date) {
   await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
   await page.locator('#layer [data-a=add]').click();
@@ -80,15 +67,7 @@ await page.getByRole('button', { name: 'Unlock' }).click();
 const rk = (await page.locator('#rkey').innerText({ timeout: 15000 })).trim();
 await page.fill('#last4', rk.slice(-4));
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
-await page
-  .locator('[data-a=tourskip]')
-  .click({ timeout: 20000 })
-  .catch(() => {});
-for (let k = 0; k < 2; k++)
-  await page
-    .locator('[data-a=suskip]')
-    .click({ timeout: 3000 })
-    .catch(() => {}); // skip the first-time setup
+await skipSetup(page);
 await page.locator('#nav').waitFor({ timeout: 15000 });
 await settled();
 await shot('overview-empty');
@@ -200,7 +179,7 @@ await settled();
 await tab('Activity');
 await page.locator('[data-a=row]', { hasText: 'Mystery charge' }).first().click();
 await page.locator('[data-a=edel]').click();
-await page.locator('[data-a=edel]').click(); // tap again to confirm
+await page.locator('#ask [data-a=confirm]').click();
 await settled();
 assert.equal(await page.locator('#main').getByText('Mystery charge').count(), 0);
 await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
@@ -286,10 +265,10 @@ assert.match(await page.locator('#layer').innerText(), /6 transactions \(2025-12
 await shot('sheet-preview');
 await page.locator('[data-a=sheetgo]').click();
 // a warning, and the button only works once you tick that you understand
-assert.equal(await page.locator('#layer [data-a=gonego]').isDisabled(), true);
+assert.equal(await page.locator('#ask [data-a=confirm]').isDisabled(), true);
 await shot('replace-warning');
 await page.locator('#gone-sure').check();
-await page.locator('#layer [data-a=gonego]').click();
+await page.locator('#ask [data-a=confirm]').click();
 await page.getByText('Your sheet is in').waitFor({ timeout: 20000 });
 await settled();
 await page.locator('#mlabel').click();

@@ -17,6 +17,18 @@ Users should not have to trust the server, the hosting providers, or the app's a
 
 Every item (each transaction, category, rule, goal, month budget and the settings) is its own record. Records whose id must be stable, like a month's budget, get an id derived from the data key, so the server can't tell what they are. Every record is encrypted with XChaCha20-Poly1305 using the data key, with associated data `rec/<user id>/<record id>`, so the server cannot move a ciphertext to another record or another user without detection. All primitives come from libsodium; there is no custom cryptography.
 
+The salt comes from the email address, not from random bytes, so the app can work the key out before it has talked to the server. Two people never share a salt, but someone who knows an email address could prepare guesses for that one account in advance. Argon2id's cost and the 12-character minimum are what make that impractical.
+
+## Proof of the data key
+
+A signed-in session alone must not be enough to damage an account: a stolen session token would otherwise let someone replace the wrapped keys and lock the owner out of their own data for good. So the device derives a **proof** from the data key, and the server keeps only its SHA-256. Saving records and changing the keyring go through `save_records` and `update_keyring`, which refuse without the right proof, and the database turns down direct writes to an account that has one. The proof can be registered once and never replaced. The proof says nothing about the data key, and it can't decrypt anything.
+
+Accounts made before this was added register their proof the first time they unlock after the update, so until then the first device to unlock is trusted.
+
+## Two devices at once (`src/store.js`, `src/merge.js`)
+
+Every save names the version it was based on. If another device saved first, the server refuses it and returns the newer record; the device decrypts it, combines the two edits field by field and saves again. If both changed the same field, this device's value is kept and the app shows what the other one was. The server only compares version numbers and never sees what changed.
+
 ## Google sign-in
 
 Google (via Supabase Auth) only proves who the user is. A Google-only account has no login password, so the app asks for a separate **unlock password** the first time; it is turned into the wrap key on the device exactly like a normal password and is never sent to Google or Supabase. The recovery key works the same way. Consequence: Google, or anyone who takes over the Google account, can sign in to the server as the user and could delete or overwrite their ciphertext, but cannot read it without the unlock password or recovery key.
@@ -40,13 +52,14 @@ Each person runs their own copy of a small Apps Script in their own Google accou
 - Anonymous users have no privileges on any table. Logged-in users can't delete keyrings or change the alert key pair.
 - The server assigns revision numbers and timestamps; clients can't fake them or change a row's owner.
 - Record size and per-account record count are capped to protect the shared free tier.
+- Once an account has its proof on file, records and wrapped keys can only be written through functions that check it, and records also check the version being replaced.
 - Supabase Auth minimum password length is 64, matching the derived token, so raw passwords can't be used.
 
 ## Browser
 
 - Strict Content Security Policy (`security-headers.js`): scripts, stylesheets and fonts only from this site; network only to this site and the Supabase project; no framing. Inline `style=""` attributes are allowed (`style-src-attr`) because the screens use them for sizes and colours; they can't run code.
 - Fonts are bundled (no third-party requests).
-- The data key is held only in memory while unlocked. The app locks after 15 minutes without use or 5 minutes in the background. The on-device cache (IndexedDB) holds ciphertext only and is cleared on sign-out.
+- The data key is held only in memory while unlocked. The app locks after 15 minutes without use or 5 minutes in the background. The on-device cache (IndexedDB) holds ciphertext only and is cleared on sign-out. If something on the device was never uploaded, signing out says so first and asks.
 
 ## Tests
 
@@ -54,17 +67,19 @@ Each person runs their own copy of a small Apps Script in their own Google accou
 - `tests/alerts.test.js`: runs the real Gmail script with a stand-in Google; checks only the owner can open what it sends, it never resends, it asks only for read-only Gmail; the email reader; adding alerts once.
 - `tests/db/security.test.js`: RLS on every table, the alert drop-off (token only adds, can't read, wrong or replaced tokens refused), anon has no access, user A can't read, change, insert into, or delete from user B's data, server-assigned revisions, cascade delete.
 - `tests/api/api-security.test.js`: the same through the real Supabase API, plus "the server never receives the password or plaintext".
-- `tests/backend.test.js`: the budget logic that runs on the device (budgets, rules, categories, goals, trash, statement import that never counts a purchase twice).
+- `tests/store.test.js`, `tests/merge.test.js`: two devices editing at once, lost connections, and combining edits.
+- `tests/backend.test.js`, `tests/calc.test.js`, `tests/money.test.js`, `tests/csv.test.js`: the budget logic that runs on the device (budgets, goals, trash, amounts to the cent, imports that never count a purchase twice).
 - `tests/sheetImport.test.js`: reading the Google Sheet export (.xlsx, parsed on the device; the file is never uploaded) and replacing the app's data with it.
-- `tests/e2e/screens.mjs`: every budget screen in a real browser, then the same data on a second device.
-- `tests/e2e/faceid.mjs`: Face ID set-up, unlock, a failed check, and turning it off, using Chrome's virtual passkey device.
-- `tests/e2e/flow.mjs`: full browser flow (sign-up, email confirm, recovery key, sync across two devices, lock, password reset with recovery key, password change) under the production CSP.
+- `tests/contrast.test.js`: text is readable on its background in every colour theme, light and dark.
+- `tests/e2e/`: the built app in a real browser under the production CSP: accounts and recovery (`flow`), Google-only accounts (`google-like`), Face ID (`faceid`), every screen (`screens`, `debts`, `setup`), bank alerts (`alerts`), and conflicts, warnings and keyboard use (`safety`).
+
+All of them run on GitHub for every pull request and every change to `main`.
 
 ## Known limits
 
 - **Code delivery:** a malicious version of the website could capture passwords. Mitigation: public repository, deploys only from it, every change visible. This is inherent to all web-based end-to-end encryption.
 - **Metadata:** the server sees each user's email, number of records, sizes and timing.
-- **Email account takeover:** someone controlling a user's email could reset the login and delete or overwrite their ciphertext, but can't read it. Backups/export (planned) reduce this risk.
+- **Email account takeover:** someone controlling a user's email could reset the login and delete or overwrite their ciphertext, but can't read it. Settings → Your data → Download a full backup reduces this risk.
 - **Lost password and lost recovery key** means the data can't be recovered by anyone.
 
 ## Reporting

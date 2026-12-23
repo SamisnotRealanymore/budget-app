@@ -1,11 +1,10 @@
-// First-time tour and setup, end to end: set up in Settings, run the real Gmail script (with a stand-in Gmail), drop off to the local server, and see the transaction in the app.
-// doing the main things a person does. Fails on any page error.
-// Usage: node tests/e2e/screens.mjs [screenshotDir]
+// The first-time tour and setup, what it saves, and the "what's new" note after an update.
+// Usage: npm run test:e2e -- setup
+import { latestMail } from './helpers.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
 const APP = process.env.APP_URL || 'http://localhost:4173';
-const MAIL = process.env.MAILPIT_URL || 'http://127.0.0.1:54324';
 const SHOTS = process.argv[2];
 const email = `setup-${Date.now()}@example.test`;
 const PW = 'my budget is private 2026';
@@ -39,19 +38,6 @@ const settled = () =>
     null,
     { timeout: 15000 },
   );
-
-async function latestMail(to) {
-  for (let i = 0; i < 40; i++) {
-    const list = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent('to:' + to)}`)).json();
-    const m = (list.messages || [])[0];
-    if (m) {
-      const f = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
-      return (f.HTML || f.Text).match(/href="([^"]+)"/)[1].replace(/&amp;/g, '&');
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error('no email');
-}
 
 async function unlockAfterReload() {
   await page.reload();
@@ -129,7 +115,7 @@ assert.ok(!txt.includes('Miscellaneous'), 'Miscellaneous should be gone');
 await shot('after-setup');
 // not shown again after a reload
 await unlockAfterReload();
-await page.waitForTimeout(1500);
+await page.waitForTimeout(1500); // nothing to wait for: it must stay away
 assert.equal(await page.locator('.onb').count(), 0);
 // after an update, a note says what's new, once
 await page.evaluate(() => localStorage.setItem('budget.seenVersion', '2000-01-01'));

@@ -1,9 +1,8 @@
-// Browser walk-through for an account that signs in with Google (no password
-// login). Google itself can't run locally, so this makes such an account with
-// the admin API and signs it in with a one-time link, which leaves the app in
-// the same state as returning from Google.
-// Needs: local Supabase running, built app on :4173, and env
-// SUPABASE_TEST_URL / SUPABASE_TEST_ANON_KEY / SUPABASE_TEST_SERVICE_KEY. Usage: node tests/e2e/google-like.mjs
+// An account that signs in with Google (no password login). Google itself can't run locally, so this makes
+// such an account with the admin API and signs it in with a one-time link, which leaves the app in the same
+// state as returning from Google.
+// Usage: npm run test:e2e -- google-like
+import { skipSetup } from './helpers.mjs';
 import { chromium } from 'playwright';
 import { createClient } from '@supabase/supabase-js';
 import assert from 'node:assert/strict';
@@ -79,15 +78,7 @@ await page.getByText('Save your recovery key').waitFor({ timeout: 15000 });
 const recoveryKey = (await page.locator('#rkey').innerText()).trim();
 await page.fill('#last4', recoveryKey.slice(-4));
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
-await page
-  .locator('[data-a=tourskip]')
-  .click({ timeout: 20000 })
-  .catch(() => {});
-for (let k = 0; k < 2; k++)
-  await page
-    .locator('[data-a=suskip]')
-    .click({ timeout: 3000 })
-    .catch(() => {}); // skip the first-time setup
+await skipSetup(page);
 await page.getByRole('button', { name: 'Menu', exact: true }).first().click({ timeout: 15000 });
 await page.locator('#layer [data-a=add]').click();
 await page.fill('#e-amt', '12.5');
@@ -100,7 +91,6 @@ await page.waitForFunction(
   null,
   { timeout: 15000 },
 );
-await page.waitForTimeout(1500);
 
 // reload: unlock with the unlock password (Google session kept)
 await page.reload();

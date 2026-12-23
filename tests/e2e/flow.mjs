@@ -1,6 +1,7 @@
-// Full browser walk-through against a LOCAL Supabase (`npx supabase start`)
-// and the built app (`npm run build && npx vite preview --port 4173`).
-// Usage: node tests/e2e/flow.mjs [screenshotDir]
+// The account from start to end: sign up, confirm the email, recovery key, a second device, lock, reset
+// the password and change it.
+// Usage: npm run test:e2e -- flow
+import { skipSetup } from './helpers.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
@@ -78,27 +79,10 @@ assert.match(recoveryKey, /^([A-Z0-9]{4}-){12}[A-Z0-9]{4}$/);
 await shot('recovery-key');
 await page.fill('#last4', 'ZZZZ');
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
-await page
-  .locator('[data-a=tourskip]')
-  .click({ timeout: 20000 })
-  .catch(() => {});
-for (let k = 0; k < 2; k++)
-  await page
-    .locator('[data-a=suskip]')
-    .click({ timeout: 3000 })
-    .catch(() => {}); // skip the first-time setup
 await page.getByRole('alert').waitFor();
 await page.fill('#last4', recoveryKey.slice(-4).toLowerCase());
 await page.getByRole('button', { name: 'I saved it, continue' }).click();
-await page
-  .locator('[data-a=tourskip]')
-  .click({ timeout: 20000 })
-  .catch(() => {});
-for (let k = 0; k < 2; k++)
-  await page
-    .locator('[data-a=suskip]')
-    .click({ timeout: 3000 })
-    .catch(() => {}); // skip the first-time setup
+await skipSetup(page);
 await page.getByRole('button', { name: 'Overview' }).waitFor({ timeout: 15000 });
 
 // 3. add a transaction with the real Add screen; it syncs encrypted
@@ -185,7 +169,7 @@ await p2.fill('#cur', PW2);
 await p2.fill('#password', PW);
 await p2.fill('#password2', PW);
 await p2.getByRole('button', { name: 'Change password' }).last().click();
-await p2.locator('.modal').waitFor({ state: 'detached', timeout: 15000 });
+await p2.getByText('Password changed.').waitFor({ timeout: 15000 });
 await p2.reload();
 await p2.fill('#password', PW);
 await p2.getByRole('button', { name: 'Unlock' }).click();

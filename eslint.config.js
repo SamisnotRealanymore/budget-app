@@ -17,7 +17,7 @@ export default [
   { files: ['src/**'], languageOptions: { globals: { ...globals.browser, __APP_VERSION__: 'readonly' } } },
   {
     // the browser walk-throughs run in Node, but hand functions to the page
-    files: ['tests/**', '*.config.js', 'security-headers.js'],
+    files: ['tests/**', 'scripts/**', '*.config.js', 'security-headers.js'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
     rules: { 'no-console': 'off' },
   },
