@@ -1,0 +1,165 @@
+/* How things open and respond to a press. Closing and moving between screens is in src/motion.js.
+   `.still` marks a window that only drew itself again, so it doesn't open twice. */
+:root {
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+.scrim,
+.modal {
+  animation: fade 0.2s ease-out;
+}
+.sheet {
+  animation: sheetup 0.3s var(--ease);
+}
+.drawer {
+  animation: slide 0.28s var(--ease);
+}
+.ov {
+  animation: pagein 0.3s var(--ease);
+}
+.pal,
+.modal .panel {
+  animation: popin 0.2s var(--ease);
+}
+.onb {
+  animation: fade 0.24s ease-out;
+}
+@keyframes sheetup {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes pagein {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes popin {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@media (min-width: 640px) {
+  .sheet,
+  .peekwrap .sheet {
+    animation: popin 0.2s var(--ease);
+  }
+  .ov {
+    animation: slidein 0.26s var(--ease);
+  }
+}
+.still,
+.still .sheet,
+.still .pal,
+.still .panel {
+  animation: none;
+}
+
+/* signing in: a new screen arrives, the same one showing a message doesn't */
+#root[data-arrive] .auth .panel {
+  animation: popin 0.3s var(--ease);
+}
+
+/* what is on its way out: only a picture, see sayGoodbye() */
+#ghosts * {
+  animation: none;
+  pointer-events: none;
+}
+#ghosts [data-from='under'] .ov {
+  z-index: calc(var(--z-page) - 1);
+}
+#ghosts [data-from='ask'] .scrim {
+  z-index: var(--z-ask-scrim);
+}
+#ghosts [data-from='ask'] .sheetwrap {
+  z-index: var(--z-ask);
+}
+
+/* the highlight of a row of choices is its own layer, so it can slide */
+.seg button[aria-selected='true'],
+.seg button[aria-pressed='true'],
+.seg.mini button[aria-selected='true'] {
+  position: relative;
+  z-index: 0;
+  background: none;
+  box-shadow: none;
+}
+.seg button[aria-selected='true']::before,
+.seg button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* a small give under the finger */
+.btn,
+.iconbtn,
+.navbtn,
+.mstep,
+.mlabel,
+.todaybtn,
+.qchip,
+.side-add,
+.ovhero,
+.ovtile,
+.cl,
+nav.tabs button {
+  transition: scale 0.18s var(--ease);
+}
+.btn:active:not(:disabled),
+.navbtn:active:not(:disabled),
+.todaybtn:active,
+.qchip:active,
+.side-add:active {
+  scale: 0.96;
+}
+.iconbtn:active,
+.mstep:active,
+nav.tabs button:active {
+  scale: 0.9;
+}
+.ovhero:active,
+.ovtile:active,
+.cl:active,
+.mlabel:active {
+  scale: 0.985;
+  transform: none;
+}
+
+.side {
+  transition: transform 0.26s var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrim,
+  .modal,
+  .modal .panel,
+  .sheet,
+  .peekwrap .sheet,
+  .drawer,
+  .ov,
+  .pal,
+  .onb,
+  #root[data-arrive] .auth .panel {
+    animation: none;
+  }
+  .side,
+  .btn,
+  .iconbtn,
+  .navbtn,
+  .mstep,
+  .mlabel,
+  .todaybtn,
+  .qchip,
+  .side-add,
+  .ovhero,
+  .ovtile,
+  .cl,
+  nav.tabs button {
+    transition: none;
+  }
+}

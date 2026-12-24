@@ -82,7 +82,7 @@ export function drawOv() {
   }
   const keep = $('#ov .ov')?.scrollTop || 0;
   $('#ov').innerHTML =
-    `<div class="ov" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header class="gut"><div class="wrap"><button class="iconbtn" data-a="closeov" aria-label="Back">${BACK}</button><h2>${esc(title)}</h2>${overlayStack.length ? `<button class="iconbtn" data-a="closeall" aria-label="Close all" title="Close">${CLOSE}</button>` : `<span style="width:42px"></span>`}</div></header><div class="body gut"><div class="wrap">${body}</div></div></div>`;
+    `<div class="ov" data-depth="${overlayStack.length + 1}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header class="gut"><div class="wrap"><button class="iconbtn" data-a="closeov" aria-label="Back">${BACK}</button><h2>${esc(title)}</h2>${overlayStack.length ? `<button class="iconbtn" data-a="closeall" aria-label="Close all" title="Close">${CLOSE}</button>` : `<span style="width:42px"></span>`}</div></header><div class="body gut"><div class="wrap">${body}</div></div></div>`;
   $('#ov .ov').scrollTop = keep;
   if (o.type === 'import') bindImport();
 }
