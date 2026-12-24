@@ -2,6 +2,15 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
+    v: '2026-12-24.2',
+    title: 'A new app icon',
+    items: [
+      'The icon is now the bar and pace marker from your Overview, in cream on amber.',
+      'Your home screen may keep the old ring. That is only the picture, and the app works the same.',
+      'To swap it, sign out first (the app warns you if anything isn’t saved online yet), then remove the app from the home screen and add it again. You’ll need your password to get back in, and Face ID has to be turned on again.',
+    ],
+  },
+  {
     v: '2026-12-24.1',
     title: 'Anyone can look around first',
     items: [
