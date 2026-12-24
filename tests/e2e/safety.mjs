@@ -90,6 +90,7 @@ await synced(page);
 // 4. a second device changes the same transaction while the first is offline
 const second = await device('second');
 await second.page.goto(APP);
+await second.page.getByRole('button', { name: 'I already have an account' }).click();
 await second.page.fill('#email', email);
 await second.page.fill('#password', PW);
 await second.page.getByRole('button', { name: 'Sign in' }).click();

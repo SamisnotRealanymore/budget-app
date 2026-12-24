@@ -64,6 +64,7 @@ page.on('pageerror', (e) => problems.push(e.message));
 
 // first visit: the Google button is there
 await page.goto(APP);
+await page.getByRole('button', { name: 'Create an account' }).click();
 await page.getByRole('button', { name: 'Continue with Google' }).waitFor();
 
 // back from "Google": asked to choose an unlock password, then gets a recovery key

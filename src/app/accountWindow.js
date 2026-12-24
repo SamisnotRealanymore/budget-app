@@ -12,6 +12,16 @@ export const changesText = (n) => `${n} change${n === 1 ? '' : 's'}`;
  * `account` is { email, passkeyAvailable, passkeyOn, unsaved }.
  */
 const windows = {
+  join: (view) =>
+    windowHTML(
+      'Start your own budget',
+      `<p>${view.reason ? esc(view.reason) + ' ' : ''}An account is free. Your budget is encrypted, so only you can read it.</p>
+    ${view.changed ? '<p class="warnbox"><b>Your own budget starts empty.</b> What you changed in the sample is not kept.</p>' : '<p>Your own budget starts empty, without the sample.</p>'}
+    <button class="btn primary wide" data-a="joinsignup">Create an account</button>
+    <button class="btn wide" data-a="joinsignin">I already have an account</button>
+    <button class="btn wide" data-a="closemodal">Keep looking around</button>`,
+    ),
+
   pkoffer: (view) =>
     windowHTML(
       'Unlock with Face ID next time?',

@@ -293,3 +293,22 @@ header.bar .wrap.shell-h {
   background: var(--warn-soft);
   color: var(--fg);
 }
+
+/* the line above the header while someone looks around without an account */
+.trialbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding-top: 8px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.trialbar[hidden] {
+  display: none;
+}
+.trialbar b {
+  color: var(--fg);
+}

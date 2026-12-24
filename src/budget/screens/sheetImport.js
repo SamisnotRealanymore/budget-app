@@ -6,7 +6,7 @@ import { $, esc, toast } from './dom.js';
 import { CLOSE } from './icons.js';
 import { closeLayer } from './overlays.js';
 import { closeSideOverlay } from './shell.js';
-import { data, ui } from './state.js';
+import { data, needsAccount, ui } from './state.js';
 import { enqueue, scheduleSync } from './sync.js';
 
 let sheet = null;
@@ -51,6 +51,7 @@ function drawSheetImport(err) {
 /** What each data-a button does. */
 export const actions = {
   sheetimp() {
+    if (needsAccount('Your real transactions belong in your own budget, so importing needs an account.')) return;
     closeSideOverlay();
     openSheetImport();
   },

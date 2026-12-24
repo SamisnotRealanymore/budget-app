@@ -248,6 +248,7 @@ const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 860 } }
 const p2 = await ctx2.newPage();
 p2.on('pageerror', (e) => problems.push('p2 pageerror: ' + e.message));
 await p2.goto(APP);
+await p2.getByRole('button', { name: 'I already have an account' }).click();
 await p2.fill('#email', email);
 await p2.fill('#password', PW);
 await p2.getByRole('button', { name: 'Sign in' }).click();

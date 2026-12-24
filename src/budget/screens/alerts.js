@@ -7,7 +7,7 @@ import { dName, localDayOf, locale } from './format.js';
 import { CLOSE } from './icons.js';
 import { closeOv, drawOv, openOv } from './overlays.js';
 import { closeSideOverlay, refresh } from './shell.js';
-import { ctx, ui } from './state.js';
+import { ctx, needsAccount, ui } from './state.js';
 
 export const alerts = { connected: null, last: '', keys: new Set(), made: null };
 export function loadUnread() {
@@ -93,6 +93,7 @@ export function alertHealth(st) {
 
 let bankList = null;
 export async function openAlertSetup() {
+  if (needsAccount('Bank alerts add your purchases for you, so they need an account to go to.')) return;
   ui.draft = null;
   const mod = await ctx.alerts.script();
   bankList = mod;

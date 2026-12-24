@@ -217,7 +217,7 @@ function applyData(d) {
     SETUP_OFFERED = true;
     seenVersion(LATEST);
     openSetup();
-  } else if (data.setupDone && !NEWS_SHOWN) {
+  } else if (data.setupDone && !NEWS_SHOWN && !ctx.trial) {
     NEWS_SHOWN = true;
     showWhatsNew();
   }

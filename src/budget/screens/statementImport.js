@@ -5,7 +5,7 @@ import { parseAmount, parseCSV, parseDate } from './csv.js';
 import { $, esc, toast } from './dom.js';
 import { dayNum, money } from './format.js';
 import { closeOv, drawOv, openOv } from './overlays.js';
-import { data } from './state.js';
+import { data, needsAccount } from './state.js';
 import { enqueue, scheduleSync } from './sync.js';
 
 let statement = { raw: [], cols: 0, acct: '__pick__', header: true, d: 0, s: 1, a: 2, sign: 'neg' };
@@ -161,6 +161,7 @@ export function bindImport() {
 /** What each data-a button does. */
 export const actions = {
   import() {
+    if (needsAccount('Your real transactions belong in your own budget, so importing needs an account.')) return;
     openOv('import');
   },
   doimport() {

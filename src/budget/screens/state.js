@@ -9,6 +9,17 @@ export function setContext(value) {
   ctx = value;
 }
 
+/**
+ * Someone looking around without an account asked for something that needs one: offer to sign up.
+ * @param {string} reason a full sentence
+ * @returns {boolean} true when it can't go on
+ */
+export function needsAccount(reason) {
+  if (!ctx.trial) return false;
+  ctx.trial.signUp(reason);
+  return true;
+}
+
 /** The person's budget, as last read from the backend. */
 export const data = {
   debts: [],
