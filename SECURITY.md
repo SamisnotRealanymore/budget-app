@@ -37,6 +37,10 @@ Google (via Supabase Auth) only proves who the user is. A Google-only account ha
 
 Optional, per device. Setting it up creates a passkey for this site on the device and asks it for a secret through the WebAuthn **PRF** extension (only released after Face ID, a fingerprint or the device PIN). That secret, hashed, wraps a copy of the data key that is kept **only on that device** (localStorage). Nothing new is sent to the server. Unlocking checks the unwrapped key against the account's keyring before using it. Signing out or turning it off deletes the device copy. Someone who copies the device's storage gets only ciphertext; they would also need the passkey and the owner's biometric. Devices whose passkeys don't support PRF just keep using the password.
 
+## Trying it without an account (`src/trial/`)
+
+A visitor can use the real screens on a made-up budget. `TrialStore` replaces the encrypted store: it holds the records in the page's memory and has no code that reaches the server or the device's storage, so there is nothing to encrypt and nothing to clean up. Only display choices (theme, currency) are remembered on the device, as they are on the sign-in screen. Importing statements and setting up bank alerts ask for an account first, so real financial data doesn't end up in a budget that isn't saved. Signing up reloads the page; nothing from the sample is carried into the account.
+
 ## Bank alerts from Gmail (`src/alerts/`)
 
 Each person runs their own copy of a small Apps Script in their own Google account. Nobody else's inbox is involved, and the app never gets Gmail access.
@@ -69,9 +73,10 @@ Each person runs their own copy of a small Apps Script in their own Google accou
 - `tests/api/api-security.test.js`: the same through the real Supabase API, plus "the server never receives the password or plaintext".
 - `tests/store.test.js`, `tests/merge.test.js`: two devices editing at once, lost connections, and combining edits.
 - `tests/backend.test.js`, `tests/calc.test.js`, `tests/money.test.js`, `tests/csv.test.js`: the budget logic that runs on the device (budgets, goals, trash, amounts to the cent, imports that never count a purchase twice).
+- `tests/trial.test.js`: the sample budget is complete and up to date on any day of the month.
 - `tests/sheetImport.test.js`: reading the Google Sheet export (.xlsx, parsed on the device; the file is never uploaded) and replacing the app's data with it.
 - `tests/contrast.test.js`: text is readable on its background in every colour theme, light and dark.
-- `tests/e2e/`: the built app in a real browser under the production CSP: accounts and recovery (`flow`), Google-only accounts (`google-like`), Face ID (`faceid`), every screen (`screens`, `debts`, `setup`), bank alerts (`alerts`), and conflicts, warnings and keyboard use (`safety`).
+- `tests/e2e/`: the built app in a real browser under the production CSP: accounts and recovery (`flow`), Google-only accounts (`google-like`), Face ID (`faceid`), every screen (`screens`, `debts`, `setup`), bank alerts (`alerts`), looking around without an account (`trial`), and conflicts, warnings and keyboard use (`safety`).
 
 All of them run on GitHub for every pull request and every change to `main`.
 

@@ -112,6 +112,7 @@ await ctx2.addInitScript(() => {
 }); // a second device: skip the update note
 p2.on('pageerror', (e) => problems.push('p2 pageerror: ' + e.message));
 await p2.goto(APP);
+await p2.getByRole('button', { name: 'I already have an account' }).click();
 await p2.fill('#email', email);
 await p2.fill('#password', 'wrong password entirely');
 await p2.getByRole('button', { name: 'Sign in' }).click();

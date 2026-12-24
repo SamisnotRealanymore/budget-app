@@ -9,7 +9,7 @@ import * as inbox from './alerts/inbox.js';
 import { accountWindow } from './app/accountWindow.js';
 import { authScreens } from './app/authScreens.js';
 import { startAutoLock } from './app/autoLock.js';
-import { rememberEmail } from './app/lastEmail.js';
+import { lastEmail, rememberEmail } from './app/lastEmail.js';
 import { SHELL } from './app/shell.js';
 import { Backend } from './budget/backend.js';
 import { mountBudget } from './budget/screens/index.js';
@@ -131,6 +131,22 @@ async function openApp() {
   if (offer) budgetUI.whenClear(() => view.modal || openWindow('pkoffer'));
 }
 
+/** Look around without an account: the same screens on a made-up budget that lives in memory only. */
+async function openTrial() {
+  const { openSample, noAlerts } = await import('./trial/index.js');
+  const sample = await openSample();
+  store = sample.store;
+  show('app');
+  document.getElementById('trialbar').hidden = false;
+  history.replaceState(null, '', '/?try'); // a reload stays in the sample
+  budgetUI = mountBudget({
+    ...screensContext(sample.backend),
+    alerts: noAlerts,
+    trial: { signUp: (reason = '') => openWindow('join', { reason, changed: sample.changed() }) },
+  });
+  manageFocus();
+}
+
 /** Everything the budget screens may use from the rest of the app. */
 function screensContext(backend) {
   return {
@@ -150,6 +166,7 @@ function screensContext(backend) {
     exportAll: () => store.all(),
     email: () => session.current()?.email || '',
     openAccount: () => openWindow('acct'),
+    trial: null,
     alerts: {
       status: () => inbox.status(),
       newToken: () => inbox.getToken(backend),
@@ -295,6 +312,10 @@ const typedEmail = () => /** @type {HTMLInputElement | null} */ (root.querySelec
 /** What each data-a button does on the sign-in screens and in the account window. */
 const actions = {
   go: (el) => show(el.dataset.to, { email: typedEmail() || view.email }),
+  try: () => run(openTrial),
+  // a fresh page load, so nothing of the sample is left in the real account
+  joinsignup: () => location.replace('/?signup'),
+  joinsignin: () => location.replace('/?signin'),
   google: () => run(() => session.signInWithGoogle()),
   faceid: () =>
     run(async () => {
@@ -393,8 +414,15 @@ async function start() {
   const params = new URLSearchParams(location.search + '&' + location.hash.slice(1));
   const googleError = params.get('error_description');
   const signedOut = params.get('signedout');
-  if (googleError || signedOut) history.replaceState(null, '', '/');
+  if (params.has('try')) return openTrial();
+  const wanted = ['signup', 'signin'].find((name) => params.has(name));
+  if (googleError || signedOut || wanted) history.replaceState(null, '', '/');
   if (user) return show(await session.lockState(user), { email: user.email });
+  if (wanted) return show(wanted);
+  // someone new sees what the app is first; anyone who has been here before, or is coming back from an
+  // emailed link, goes straight to signing in
+  const isNew = !lastEmail() && !googleError && !signedOut && !params.has('code');
+  if (isNew) return show('welcome');
   show('signin', {
     error: googleError ? "Google sign-in didn't finish: " + googleError : '',
     ok: signedOut ? SIGNED_OUT : '',

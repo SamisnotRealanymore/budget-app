@@ -2,6 +2,14 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
+    v: '2026-12-24.1',
+    title: 'Anyone can look around first',
+    items: [
+      'Friends can now try the app with a made-up budget before creating an account. Send them the link and they tap “Try it with a sample budget”.',
+      'Nothing changes for you: your own budget, sign-in and settings stay as they are.',
+    ],
+  },
+  {
     v: '2026-12-23.1',
     title: 'Safer, clearer and easier to use',
     items: [

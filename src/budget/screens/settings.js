@@ -10,9 +10,15 @@ import { closeSideOverlay, refresh } from './shell.js';
 import { ctx, data, ui } from './state.js';
 import { enqueue, scheduleSync } from './sync.js';
 
+function securitySection(p, opt) {
+  return `<section class="setsec"><h3>Security</h3><div class="card setcard">
+    <div class="setrow"><label for="set-lock">Lock automatically after<small>Of not using the app. It also locks a few minutes after you switch away.</small></label><select class="in" id="set-lock" data-a="pset" data-k="lockMin">${opt(ctx.LOCK_TIMES, p.lockMin)}</select></div>
+    <button class="setlink" data-a="acct">Face ID, password, recovery key, sign out<span>›</span></button></div></section>`;
+}
+
 export function renderSettings() {
   const p = ctx.prefs();
-  let h = `<div class="pagehead"><div><h2>Settings</h2><p class="sub">Saved encrypted, and they follow you to your other devices.</p></div></div>`;
+  let h = `<div class="pagehead"><div><h2>Settings</h2><p class="sub">${ctx.trial ? 'Try them out. With an account they are saved and follow you to your other devices.' : 'Saved encrypted, and they follow you to your other devices.'}</p></div></div>`;
   h += `<section class="setsec"><h3>Appearance</h3><div class="card setcard">
     <div class="setrow"><span>Light or dark</span><div class="seg mini" role="radiogroup" aria-label="Light or dark">${ctx.MODES.map(([m, l]) => `<button role="radio" aria-selected="${p.mode === m}" aria-checked="${p.mode === m}" data-a="pmode" data-v="${m}">${l}</button>`).join('')}</div></div>
     <div class="themes" role="radiogroup" aria-label="Colour theme">${ctx.THEMES.map((t) => `<button class="themeb" role="radio" aria-checked="${p.theme === t.id}" data-a="ptheme" data-v="${t.id}"><span class="sw"><i style="background:${t.sw[1]}"></i><i style="background:${t.sw[0]}"></i></span>${esc(t.name)}</button>`).join('')}</div></div></section>`;
@@ -51,15 +57,18 @@ export function renderSettings() {
     <button class="setlink" data-a="expcsvm">Download ${esc(mName(ui.month))} transactions (CSV)<span>›</span></button>
     <button class="setlink" data-a="expjson">Download a full backup<span>›</span></button></div>
     <p class="sub">Downloads are not encrypted: keep them somewhere private.</p></section>`;
-  h += `<section class="setsec"><h3>Security</h3><div class="card setcard">
-    <div class="setrow"><label for="set-lock">Lock automatically after<small>Of not using the app. It also locks a few minutes after you switch away.</small></label><select class="in" id="set-lock" data-a="pset" data-k="lockMin">${opt(ctx.LOCK_TIMES, p.lockMin)}</select></div>
-    <button class="setlink" data-a="acct">Face ID, password, recovery key, sign out<span>›</span></button></div></section>`;
-  h += `<section class="setsec"><h3>About</h3><div class="card setcard"><div class="setrow"><span>Signed in as</span><span class="sub">${esc(ctx.email())}</span></div><div class="setrow"><span>Version</span><span class="sub">${esc(ctx.version)}</span></div><a class="setlink" href="/privacy.html">Privacy<span>›</span></a><a class="setlink" href="https://github.com/SamisnotRealanymore/budget-app" target="_blank" rel="noopener noreferrer">The app's open code<span>›</span></a></div></section>`;
+  h += ctx.trial
+    ? `<section class="setsec"><h3>Your own budget</h3><div class="card setcard"><button class="setlink" data-a="join">Create an account<span>›</span></button></div><p class="sub">You're looking at a sample. Nothing you change here is saved.</p></section>`
+    : securitySection(p, opt);
+  h += `<section class="setsec"><h3>About</h3><div class="card setcard">${ctx.trial ? '' : `<div class="setrow"><span>Signed in as</span><span class="sub">${esc(ctx.email())}</span></div>`}<div class="setrow"><span>Version</span><span class="sub">${esc(ctx.version)}</span></div><a class="setlink" href="/privacy.html">Privacy<span>›</span></a><a class="setlink" href="https://github.com/SamisnotRealanymore/budget-app" target="_blank" rel="noopener noreferrer">The app's open code<span>›</span></a></div></section>`;
   return h;
 }
 
 /** What each data-a button does. */
 export const actions = {
+  join() {
+    ctx.trial?.signUp();
+  },
   acct() {
     closeLayer();
     closeSideOverlay();

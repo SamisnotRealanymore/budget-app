@@ -45,6 +45,7 @@ The API tests also need the keys that `npx supabase status` prints; `.github/wor
 | Path | What is in it |
 |---|---|
 | `src/main.js`, `src/app/` | Signing in, unlocking, and the account window |
+| `src/trial/` | Trying the app without an account: a made-up budget kept in memory only. `/?try` opens it directly |
 | `src/session.js`, `src/crypto.js` | Keys and encryption |
 | `src/store.js`, `src/merge.js` | The encrypted copy on the device, syncing it, and combining edits from two devices |
 | `src/budget/backend.js` | The budget's rules: everything that reads or changes records. It runs on the device, not on a server |

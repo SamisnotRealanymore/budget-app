@@ -14,12 +14,18 @@ export const authScreens = {
       `${brand}<h1>Almost there</h1><p>This copy of the app isn't connected to a database yet. Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> to the site's settings, then redeploy.</p>`,
     ),
 
+  welcome: (view) =>
+    panel(`${brand}<h1>Know what's left to spend</h1><p>See where your money goes, plan the month, and watch your savings grow. Take a look first: no account needed.</p>${errBox(view)}
+    <button class="btn primary wide" type="button" data-a="try" ${view.busy ? 'disabled' : ''}>Try it with a sample budget</button>
+    <button class="btn wide" type="button" data-a="go" data-to="signup">Create an account</button>
+    <div class="alt"><button class="link" type="button" data-a="go" data-to="signin">I already have an account</button></div>${lockNote}`),
+
   signin: (view) =>
     panel(`${brand}<h1>Sign in</h1>${okBox(view)}${errBox(view)}${googleBtn(view)}
     ${field('email', 'Email', 'email', `autocomplete="username" required value="${esc(view.email || lastEmail())}"`)}
     ${field('password', 'Password', 'password', 'autocomplete="current-password" required')}
     ${busyBtn(view, 'Sign in', 'Unlocking…')}
-    <div class="alt"><button class="link" type="button" data-a="go" data-to="signup">Create an account</button><button class="link" type="button" data-a="go" data-to="forgot">Forgot password?</button></div>${lockNote}`),
+    <div class="alt"><button class="link" type="button" data-a="go" data-to="signup">Create an account</button><button class="link" type="button" data-a="go" data-to="forgot">Forgot password?</button><button class="link" type="button" data-a="try">Try it without an account</button></div>${lockNote}`),
 
   unlock: (view) =>
     panel(`${brand}<h1>Unlock</h1><p>Signed in as <b>${esc(view.email)}</b>. ${passkey.isOn(view.email) ? 'Unlock with Face ID or your fingerprint, or with your password.' : 'Enter your password to unlock your data on this device.'}</p>${errBox(view)}
