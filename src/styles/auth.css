@@ -44,8 +44,8 @@ body.authmode {
   width: 30px;
   height: 30px;
   border-radius: var(--r-sm);
-  background: #8b7e72;
-  color: #f6f1ea;
+  background: #9a5b00;
+  color: #f7f2eb;
   display: grid;
   place-items: center;
   font-style: normal;

@@ -17,7 +17,7 @@ const HELP = [
   ],
   [
     'Install on your phone or computer',
-    `<p>${INSTALL_STEPS.ios}</p><p>${INSTALL_STEPS.android}</p><p>${INSTALL_STEPS['desktop-chrome']}</p><p>${INSTALL_STEPS['mac-safari']}</p><p>${INSTALL_STEPS.firefox}</p><p>If the icon looks old after an update, remove it from the home screen and add it again.</p>`,
+    `<p>${INSTALL_STEPS.ios}</p><p>${INSTALL_STEPS.android}</p><p>${INSTALL_STEPS['desktop-chrome']}</p><p>${INSTALL_STEPS['mac-safari']}</p><p>${INSTALL_STEPS.firefox}</p><p>If the icon looks old after an update, sign out first (the app warns you if anything isn't saved online yet), then remove it from the home screen and add it again. You'll need your password to sign back in.</p>`,
   ],
   [
     'Face ID, locking, and other devices',
