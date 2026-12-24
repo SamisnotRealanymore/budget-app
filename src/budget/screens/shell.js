@@ -1,5 +1,6 @@
 // The frame around every screen: tab bar, sidebar, menu, month picker, and refresh().
 import { writeSetting } from '../../device.js';
+import { screenDrawn } from '../../motion.js';
 import { drawActList, renderActivity, renderBulk } from './activity.js';
 import { alertStatus } from './alerts.js';
 import { bdirty, renderBudget, renderSaveBar } from './budget.js';
@@ -122,6 +123,11 @@ export function refresh() {
   updHist();
   if (ui.ov) drawOv();
   if (keepY && Math.abs((window.scrollY || 0) - keepY) > 1) window.scrollTo(0, keepY); /* stay where you were */
+  screenDrawn({
+    tab: ui.tab,
+    month: ui.month,
+    view: [ui.ovr, ui.ins, ui.bview, ui.range, ui.cmp, ui.act.when, ui.act.kind, ui.act.uncat].join(),
+  });
 }
 
 export function showLoadError(e) {

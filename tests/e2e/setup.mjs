@@ -132,7 +132,7 @@ await page.locator('#layer [data-t=help]').click();
 await page.locator('#main [data-a=tour]').click();
 await page.locator('.onb [data-a=tournext]').waitFor();
 await page.locator('.onb [data-a=tourskip]').click();
-assert.equal(await page.locator('.onb').count(), 0);
+assert.equal(await page.locator('#layer .onb').count(), 0); // a picture of it may still be fading out
 
 const bad = problems.filter((p) => !/font-src|Failed to load resource/.test(p));
 if (bad.length) {

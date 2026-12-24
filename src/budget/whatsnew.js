@@ -2,6 +2,16 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
+    v: '2026-12-24.3',
+    title: 'Smoother to use',
+    items: [
+      'Screens, months and windows now glide in and out instead of jumping.',
+      'Budget bars fill up to their new length when you change month or save something.',
+      'Picking a category while editing a transaction no longer makes the window bounce or scroll back to the top.',
+      'If your phone or computer is set to reduce motion, the app stays still.',
+    ],
+  },
+  {
     v: '2026-12-24.2',
     title: 'A new app icon',
     items: [

@@ -1516,7 +1516,6 @@ table.mt tr.click:hover td {
   inset: 0;
   background: rgba(10, 10, 14, 0.45);
   z-index: var(--z-scrim);
-  animation: fade 0.14s;
 }
 @keyframes fade {
   from {
@@ -1547,7 +1546,6 @@ table.mt tr.click:hover td {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  animation: up 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @media (min-width: 640px) {
   .sheetwrap {
@@ -1568,17 +1566,10 @@ table.mt tr.click:hover td {
     max-height: 88vh;
     border-radius: var(--r-lg);
     border: 1px solid var(--line);
-    animation: peekin 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
     padding: 24px 28px;
   }
   .scrim.lite {
     background: rgba(10, 10, 14, 0.28);
-  }
-}
-@keyframes peekin {
-  from {
-    transform: scale(0.97) translateY(8px);
-    opacity: 0.3;
   }
 }
 .palwrap {
@@ -1603,7 +1594,6 @@ table.mt tr.click:hover td {
   flex-direction: column;
   max-height: 70vh;
   overflow: hidden;
-  animation: up 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .palin {
   display: flex;
@@ -1691,16 +1681,6 @@ table.mt tr.click:hover td {
     display: none;
   }
 }
-@keyframes up {
-  from {
-    transform: translateY(24px);
-    opacity: 0.4;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
 .drawer {
   position: fixed;
   top: 0;
@@ -1716,7 +1696,6 @@ table.mt tr.click:hover td {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  animation: slide 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @keyframes slide {
   from {
@@ -1729,12 +1708,11 @@ table.mt tr.click:hover td {
   z-index: var(--z-page);
   background: var(--bg);
   overflow-y: auto;
-  animation: slidein 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @keyframes slidein {
   from {
-    transform: translateX(30px);
-    opacity: 0.3;
+    transform: translateX(40px);
+    opacity: 0;
   }
 }
 .ov header {
@@ -1770,14 +1748,6 @@ table.mt tr.click:hover td {
   display: flex;
   flex-direction: column;
   gap: 18px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sheet,
-  .drawer,
-  .ov,
-  .scrim {
-    animation: none;
-  }
 }
 .sheethead {
   display: flex;
@@ -2169,7 +2139,6 @@ input:disabled {
   flex-direction: column;
   gap: 14px;
   transform: translateX(-102%);
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .sidescrim {
   display: none;

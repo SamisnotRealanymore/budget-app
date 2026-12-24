@@ -5,6 +5,7 @@ import './styles/app.css';
 import './styles/auth.css';
 import './styles/stone.css';
 import './styles/themes.css';
+import './styles/motion.css';
 import * as inbox from './alerts/inbox.js';
 import { accountWindow } from './app/accountWindow.js';
 import { authScreens } from './app/authScreens.js';
@@ -65,6 +66,7 @@ function render() {
     /** @type {NodeListOf<HTMLInputElement>} */ (
       root.querySelectorAll('input[id]:not([type=hidden]), textarea[id]')
     ).forEach((el) => (typed[el.id] = el.value));
+  root.toggleAttribute('data-arrive', drawnScreen !== view.name);
   root.innerHTML = (authScreens[view.name] || authScreens.boot)(view);
   drawnScreen = view.name;
   for (const [id, value] of Object.entries(typed)) {

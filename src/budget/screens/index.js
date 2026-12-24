@@ -5,6 +5,7 @@ import * as install from './install.js';
 import * as events from './events.js';
 import * as nav from './nav.js';
 import * as find from './find.js';
+import { startMotion } from '../../motion.js';
 import { alertStatus, loadUnread, pullAlerts } from './alerts.js';
 import { freshDay } from './calc.js';
 import { showClashes } from './clashes.js';
@@ -23,6 +24,7 @@ export function mountBudget(context) {
   events.listen();
   nav.listen();
   find.listen();
+  startMotion();
 
   let rsz = null;
   let lastW = document.documentElement.clientWidth;
