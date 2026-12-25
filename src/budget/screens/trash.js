@@ -2,7 +2,7 @@
 import { amtHTML } from './activity.js';
 import { catBy } from './calc.js';
 import { askConfirm } from './confirm.js';
-import { esc } from './dom.js';
+import { esc, tile } from './dom.js';
 import { dName, money } from './format.js';
 import { ICONS } from './icons.js';
 import { data } from './state.js';
@@ -29,7 +29,7 @@ export function renderTrash() {
         by[d]
           .map((t) => {
             const c = catBy(t.cat);
-            return `<div class="trow"><i class="dot" style="background:${c ? c.color : 'var(--c9)'}"></i><span class="rd"><b>${esc(t.desc || t.bank || '(no description)')}</b><span>${dName(t.date)} ${t.date.slice(0, 4)} · ${esc(t.account || '')} · ${esc(t.cat || 'no category')}</span></span>${amtHTML(t)}<span class="tbtns"><button class="btn sm" data-a="restore" data-tid="${t.tid}">Restore</button><button class="minibtn" data-a="purge" data-tid="${t.tid}">Delete forever</button></span></div>`;
+            return `<div class="trashrow">${tile(t.cat || '?', c ? c.color : 'var(--c9)')}<span class="rd"><b>${esc(t.desc || t.bank || '(no description)')}</b><span>${dName(t.date)} ${t.date.slice(0, 4)} · ${esc(t.account || '')} · ${esc(t.cat || 'no category')}</span></span>${amtHTML(t)}<span class="tbtns"><button class="btn sm" data-a="restore" data-tid="${t.tid}">Restore</button><button class="minibtn" data-a="purge" data-tid="${t.tid}">Delete forever</button></span></div>`;
           })
           .join('') +
         `</div>`;

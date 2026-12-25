@@ -2,12 +2,20 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
-    v: '2026-12-25.5',
+    v: '2026-12-25.6',
     title: 'New icons, and you pick them',
     items: [
       'Every category has a new icon, drawn for this app instead of emoji. They take the colours of your theme.',
       'Tap an icon under Budget → Categories & rules, or on a category’s own page, to choose another from more than 150. You can search them.',
       'New categories, savings goals and projects get an icon that fits their name, until you pick one yourself.',
+    ],
+  },
+  {
+    v: '2026-12-25.5',
+    title: 'Everything in bubbles',
+    items: [
+      'Every list now looks like the categories on your Overview: each item is its own rounded bubble, with no lines between them. That goes for transactions, budgets, Insights, projects, the monthly report, Trash and Settings.',
+      'Categories show their picture in more places, instead of a small coloured dot.',
     ],
   },
   {
