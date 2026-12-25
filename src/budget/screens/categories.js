@@ -159,7 +159,7 @@ export function renderCategories() {
   if (!data.rules.length)
     h += `<div class="empty">No rules yet. Tick “always file” when you categorize a transaction.</div>`;
   data.rules.forEach((r) => {
-    h += `<div class="mrow" style="grid-template-columns:1fr auto auto"><span><code class="num">${esc(r.kw)}</code>${r.rename ? ` <span class="sub">→ ${esc(r.rename)}</span>` : ''}</span><button class="pill" data-a="catdetail" data-c="${esc(r.cat)}"><i class="dot" style="background:${catBy(r.cat)?.color || 'var(--c9)'}"></i><span>${esc(r.cat)}</span></button><button class="minibtn" data-a="delrule" data-r="${esc(r.row)}">Remove</button></div>`;
+    h += `<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><span style="overflow-wrap:anywhere"><code class="num">${esc(r.kw)}</code>${r.rename ? ` <span class="sub">→ ${esc(r.rename)}</span>` : ''}</span><button class="pill" data-a="catdetail" data-c="${esc(r.cat)}"><i class="dot" style="background:${catBy(r.cat)?.color || 'var(--c9)'}"></i><span>${esc(r.cat)}</span></button><button class="minibtn" data-a="delrule" data-r="${esc(r.row)}">Remove</button></div>`;
   });
   return h + `</div></section>`;
 }

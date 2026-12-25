@@ -28,8 +28,22 @@ const all = (/** @type {string} */ selector, /** @type {ParentNode} */ root = do
  * @param {KeyframeAnimationOptions} [options]
  */
 function move(el, frames, options = {}) {
-  if (!el?.animate || reduced.matches) return null;
+  if (!el?.animate || reduced.matches || paused) return null;
   return el.animate(frames, { duration: NORMAL, easing: EASE, fill: 'backwards', ...options });
+}
+
+let paused = false;
+/**
+ * Change the page without any movement, for when the person already saw it move under their finger.
+ * @param {() => void} change
+ */
+export function pauseMotion(change) {
+  paused = true;
+  try {
+    change();
+  } finally {
+    queueMicrotask(() => (paused = false)); // after the watchers below, which run in the same moment
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -57,7 +71,7 @@ function ghostBox() {
  * @param {string} [from] the container they were in, for its styles
  */
 function sayGoodbye(gone, leave, from = '') {
-  if (reduced.matches || !gone.length) return;
+  if (reduced.matches || paused || !gone.length) return;
   const wrap = document.createElement('div');
   wrap.dataset.from = from;
   wrap.append(...gone);
@@ -130,6 +144,10 @@ function watchWindows(selector) {
     const isOpen = now.parts.length > 0;
     if (!isOpen) {
       if (wasOpen) sayGoodbye(was.parts, leaveWindow, selector.slice(1));
+      return;
+    }
+    if (paused) {
+      now.parts.forEach((el) => el.classList.add('still'));
       return;
     }
     if (!wasOpen) {
@@ -261,6 +279,7 @@ export function screenDrawn(now) {
   const sameMonth = was?.month === now.month;
   if (sameTab && sameMonth && was.view === now.view) return;
   // tapping through months quickly should show each one at once
+  if (paused) return;
   const hurried = performance.now() - lastArrival < NORMAL;
   lastArrival = performance.now();
   if (hurried) return;
