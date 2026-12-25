@@ -21,7 +21,7 @@ import {
   totals,
 } from './calc.js';
 import { chartCard } from './charts.js';
-import { esc, isPhone } from './dom.js';
+import { esc, isPhone, tile } from './dom.js';
 import { MON, mName, mShort, money, monthDiff, monthsBack, shiftMonth } from './format.js';
 import { cutHTML } from './insightsCut.js';
 import { monthlyCharges } from './insightsMath.js';
@@ -244,7 +244,7 @@ function spendingChanges() {
 }
 
 function flagHTML(f) {
-  return `<button class="idea" data-a="drillspec" data-spec="${esc(JSON.stringify(f.drill))}"><i class="dot" style="background:${f.c.color}"></i><span><b>${esc(f.title)}</b><span>${f.nums}</span>${f.lines.map((l) => `<span>${l}</span>`).join('')}</span><span class="amt num">${f.score >= 12 ? `+${money(f.score, false)}<small>/yr</small>` : ''}</span></button>`;
+  return `<button class="idea" data-a="drillspec" data-spec="${esc(JSON.stringify(f.drill))}">${tile(f.c.name || '?', f.c.color)}<span><b>${esc(f.title)}</b><span>${f.nums}</span>${f.lines.map((l) => `<span>${l}</span>`).join('')}</span><span class="amt num">${f.score >= 12 ? `+${money(f.score, false)}<small>/yr</small>` : ''}</span></button>`;
 }
 
 function insChanges() {
@@ -261,7 +261,7 @@ function insChanges() {
     h += `<p class="sub inslede">The yearly amount is what it adds up to if it keeps going. Rent, groceries, bills, debt, transport and health aren't flagged.</p>`;
   h += cutHTML();
   const rows = (list, dir) =>
-    `<div class="card">${list.map((x) => `<button class="ins insb" data-a="catdetail" data-c="${esc(x.c.name)}"><span class="t"><span><i class="dot" style="background:${x.c.color};margin-right:6px"></i>${esc(x.c.name)}</span><span class="num ${dir}">${money(x.p3, false)} → ${money(x.a3, false)}<span class="sub">/mo</span></span></span></button>`).join('')}</div>`;
+    `<div class="card clist">${list.map((x) => `<button class="ins insb" data-a="catdetail" data-c="${esc(x.c.name)}"><span class="t"><span class="name">${tile(x.c.name, x.c.color)}${esc(x.c.name)}</span><span class="num ${dir}">${money(x.p3, false)} → ${money(x.a3, false)}<span class="sub">/mo</span></span></span></button>`).join('')}</div>`;
   if (r.ess.length)
     h +=
       `<div class="h4"><h3>Essentials that went up</h3><span class="note">not something to cut, just so you know</span></div>` +
@@ -330,7 +330,7 @@ function insTrends() {
               ? ` · <span class="${diff > 0.05 ? 'up' : diff < -0.05 ? 'down' : ''}">${Math.abs(change)}% ${change > 0 ? 'above' : 'below'}</span>`
               : ' · as usual'
           : '';
-      h += `<button class="crow" data-a="catdetail" data-c="${esc(x.c.name)}"><div class="sparkrow"><div><span class="name"><i class="dot" style="background:${x.c.color}"></i>${esc(x.c.name)}</span><span class="sub">avg ${money(x.avg, false)}${note}</span></div>${spark(x.vals, x.c.color)}<b class="num sparkv">${money(last, false)}</b></div></button>`;
+      h += `<button class="crow" data-a="catdetail" data-c="${esc(x.c.name)}"><div class="sparkrow">${tile(x.c.name, x.c.color)}<div><span class="name">${esc(x.c.name)}</span><span class="sub">avg ${money(x.avg, false)}${note}</span></div>${spark(x.vals, x.c.color)}<b class="num sparkv">${money(last, false)}</b></div></button>`;
     });
   if (!series.length) h += `<div class="empty">Not enough history yet.</div>`;
   return h + `</div>`;
@@ -477,7 +477,7 @@ function insCompare() {
       const w = (Math.abs(r.d) / mx) * 50;
       return {
         attrs: `data-a="catdetail" data-c="${esc(r.c.name)}"`,
-        color: r.c.color,
+        cat: r.c.name,
         name: r.c.name,
         sub: `${money(r.b, false)} → ${money(r.a, false)}`,
         value:
@@ -556,7 +556,7 @@ function insHabits() {
     'charges',
     charges.map((c) => ({
       attrs: `data-a="searchfor" data-q="${esc(c.name)}"`,
-      color: catBy(c.cat)?.color,
+      cat: c.cat,
       name: c.name,
       sub: `${esc(c.cat)} · ${money(c.monthly * 12, false)} a year`,
       value: money(c.monthly),

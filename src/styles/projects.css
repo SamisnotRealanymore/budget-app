@@ -79,12 +79,7 @@
 }
 button.tx.pjspend {
   width: 100%;
-  border-width: 1px 0 0;
-  background: none;
   text-align: left;
-}
-button.tx.pjspend:first-child {
-  border-top: 0;
 }
 .pjdeleted {
   padding: 12px 16px;
@@ -97,7 +92,7 @@ button.tx.pjspend:first-child {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 0 0;
+  margin-top: 8px;
 }
 .pjgone > span {
   flex: 1;
@@ -114,32 +109,12 @@ button.tx.pjspend:first-child {
   justify-content: space-between;
   gap: 12px;
   padding: 11px 16px;
-  border-top: 1px solid var(--grid);
-}
-.pjlog > div:first-child {
-  border-top: 0;
 }
 .pjlog .num {
   white-space: nowrap;
 }
 
 /* windows */
-.pjemoji {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 48px));
-  gap: 6px;
-}
-.pjemoji button {
-  padding: 0;
-  height: 44px;
-  border: 2px solid transparent;
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  font-size: 20px;
-}
-.pjemoji button[aria-pressed='true'] {
-  border-color: var(--accent);
-}
 .pjfile {
   position: fixed;
   left: -999px;

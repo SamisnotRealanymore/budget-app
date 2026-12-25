@@ -338,6 +338,22 @@ describe('your own sections', () => {
     await b.setCategorySide('Gifts', false);
     expect(b.getAll().cats.find((c) => c.name === 'Gifts').side).toBe(false);
   });
+  it('keeps a picked icon through renaming and moving, and goes back to automatic', async () => {
+    const b = await fresh();
+    const cat = (name) => b.getAll().cats.find((c) => c.name === name);
+    await b.addCategory('Studio gear', 'expense', 'Creative', 'mic');
+    await b.setCategoryIcon('Gifts', 'star');
+    await b.setCategoryIcon('Emergency fund', 'umbrella'); // savings goals too
+    await b.renameCategory('Studio gear', 'Recording');
+    await b.setCategoryGroup('Recording', 'Hobbies');
+    expect(cat('Recording')).toMatchObject({ icon: 'mic', group: 'Hobbies' });
+    expect(cat('Gifts').icon).toBe('star');
+    expect(cat('Emergency fund').icon).toBe('umbrella');
+    await b.setCategoryIcon('Gifts', '');
+    expect(cat('Gifts').icon).toBe('');
+    await expect(b.setCategoryIcon('Gifts', '<img>')).rejects.toThrow(/Unknown icon/);
+    await expect(b.setCategoryIcon('Transfer', 'star')).rejects.toThrow(/Couldn't find/);
+  });
   it('keeps old tuition categories on the side until you change it', async () => {
     const b = await fresh();
     await b.addCategory('Tuition', 'expense', 'School');

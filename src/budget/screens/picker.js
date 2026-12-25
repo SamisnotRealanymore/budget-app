@@ -1,6 +1,6 @@
 // Picking a category for several transactions at once.
 import { isLive } from './calc.js';
-import { $, esc } from './dom.js';
+import { $, esc, tile } from './dom.js';
 import { CLOSE } from './icons.js';
 import { closeLayer } from './overlays.js';
 import { data, ui } from './state.js';
@@ -23,7 +23,7 @@ export function openPicker(title, cb) {
                 cs
                   .map(
                     (c) =>
-                      `<button data-a="pickcat" data-c="${esc(c.name)}"><i class="dot" style="background:${c.color}"></i>${esc(c.name)}</button>`,
+                      `<button data-a="pickcat" data-c="${esc(c.name)}">${tile(c.name, c.color)}${esc(c.name)}</button>`,
                   )
                   .join('')
             : '';

@@ -177,7 +177,13 @@ export function sampleProject(today) {
   const pid = newId();
   const files = [];
   const at = Date.parse(today + 'T12:00:00Z');
-  const project = { name: 'Our first EP', emoji: '🎵', total: 3000, note: 'Paid by a small arts grant', archived: '' };
+  const project = {
+    name: 'Our first EP',
+    icon: 'music',
+    total: 3000,
+    note: 'Paid by a small arts grant',
+    archived: '',
+  };
   /** @type {{ id: string, value: object }[]} */
   const values = [
     { id: pid, value: { kind: 'project', ...project, from: daysBefore(today, 30), until: daysBefore(today, -60), at } },

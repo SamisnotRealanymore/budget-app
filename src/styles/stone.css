@@ -85,9 +85,6 @@ h3,
   font-weight: 800;
   letter-spacing: -0.035em;
 }
-.panel .clist {
-  border-top-color: var(--grid);
-}
 .notebox {
   border-radius: var(--r-xl);
 }
@@ -106,11 +103,162 @@ h3,
   background: color-mix(in srgb, var(--cc) 18%, var(--surface));
   color: color-mix(in srgb, var(--cc) 80%, var(--fg));
 }
+/* the app's own icons (iconLibrary.js) */
+.ico {
+  width: 21px;
+  height: 21px;
+  display: block;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ico-b {
+  fill: color-mix(in srgb, currentColor 20%, transparent);
+}
+.onbemo .ico {
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+}
+.icmini {
+  display: inline-grid;
+  flex: none;
+  color: color-mix(in srgb, var(--cc, currentColor) 80%, var(--fg));
+}
+.icmini .ico {
+  width: 17px;
+  height: 17px;
+}
+/* a tile that opens the icon library; the pencil in its corner says so */
+.icbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--r-md);
+  flex: none;
+  position: relative;
+}
+button.icbtn:hover .tile {
+  background: color-mix(in srgb, var(--cc) 30%, var(--surface));
+}
+.icedit {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: 0 1px 3px rgba(30, 24, 20, 0.25);
+}
+.icname {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.icname .in {
+  flex: 1;
+  min-width: 0;
+}
+.icname .tile {
+  width: 44px;
+  height: 44px;
+}
+.icname .ico {
+  width: 25px;
+  height: 25px;
+}
+.icpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.icpanel .search {
+  flex: none;
+}
+.icpanel .search input {
+  padding-left: 34px;
+}
+.icslot .icpanel {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+.icgrid {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  height: min(56vh, 460px);
+}
+.icslot .icgrid {
+  height: 236px;
+}
+.icgrid h3 {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  font-weight: 600;
+  letter-spacing: 0;
+  margin: 12px 2px 6px;
+}
+.icgrid section:first-child h3 {
+  margin-top: 2px;
+}
+.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 2px;
+}
+.icons button {
+  height: 46px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--fg);
+}
+.icons button:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.icons button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.icons button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.icons .ico {
+  width: 26px;
+  height: 26px;
+}
+.icauto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pick > span,
+.gname2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.goal .gt:has(.gname2) {
+  align-items: center;
+}
+.gname2 {
+  gap: 11px;
+  min-width: 0;
+}
 .cl-n {
   gap: 12px;
-}
-.tx {
-  border-top-color: var(--grid);
 }
 
 /* header and navigation */
@@ -263,22 +411,96 @@ select.in {
 .dirseg {
   margin-bottom: 10px;
 }
-/* categories as separate bubbles (design C) */
-.cll {
+/* line items: in every list, each one is its own bubble, with space between them instead of a line */
+.cll,
+.list,
+.clist,
+.blist,
+.ilist,
+.flushcard,
+.rows,
+.rec,
+.setcard,
+.pjlog {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  padding: 0;
+  background: none;
+  border-radius: 0;
 }
-.cl {
-  background: var(--surface);
+.cl,
+.tx,
+.crow,
+.brow,
+.irow,
+.ins,
+.crow2,
+.mrow,
+.trow,
+.trashrow,
+.recr,
+.setrow,
+.setlink,
+.themes,
+.pjlog > div,
+.trio > div,
+:is(.list, .clist, .ilist, .flushcard, .setcard) > :is(.empty, .sub) {
   border: 0;
   border-radius: var(--r-xl);
-  padding: 12px 14px;
+  background: var(--surface);
   box-shadow: 0 1px 2px rgba(40, 30, 20, 0.04);
 }
-.cl:last-child {
-  border-bottom: 0;
+.trio {
+  background: none;
 }
-.cl:active {
+.recr,
+.setrow,
+.setlink,
+.themes {
+  padding: 12px 16px;
+}
+.setcard > .sub {
+  padding: 14px 16px;
+}
+.setlink {
+  min-height: 52px;
+}
+:is(.tx, .crow, .irow, .recr, .setlink, .insb):hover {
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+}
+.tx.picked {
+  background: var(--accent-soft);
+}
+:is(.crow, .irow, .recr, .setlink, .insb, .cl):active {
   transform: scale(0.99);
+}
+/* the same inside a card, where the card is already white */
+.rtab,
+table.mt {
+  border-collapse: separate;
+  border-spacing: 0 6px;
+}
+.rtab tbody :is(th, td),
+table.mt td {
+  background: var(--bg);
+}
+.rtab tbody :is(th, td):first-child,
+table.mt td:first-child {
+  border-radius: var(--r-md) 0 0 var(--r-md);
+}
+.rtab tbody :is(th, td):last-child,
+table.mt td:last-child {
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+}
+.rsec li,
+.pjgone {
+  padding: 9px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.cl {
+  padding: 12px 14px;
 }
 /* month switcher in the header: ‹ Month ▾ › */
 .mpicker {
@@ -484,31 +706,32 @@ select.in {
   font-size: var(--text-base);
 }
 .rsec ul {
-  margin: 4px 0;
-  padding-left: 18px;
-}
-.rsec li {
-  margin: 3px 0;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .rtab {
   width: 100%;
-  border-collapse: collapse;
   font-variant-numeric: tabular-nums;
   font-size: var(--text-base);
 }
 .rtab th,
 .rtab td {
   text-align: right;
-  padding: 7px 4px;
-  border-bottom: 1px solid var(--line);
-}
-.rtab tr:last-child th,
-.rtab tr:last-child td {
-  border-bottom: 0;
+  padding: 9px 4px;
+  white-space: nowrap;
 }
 .rtab th:first-child {
+  padding-left: 10px;
+  white-space: normal;
   text-align: left;
   font-weight: 600;
+}
+.rtab :is(th, td):last-child {
+  padding-right: 8px;
 }
 .rtab thead th {
   color: var(--muted);
@@ -912,9 +1135,6 @@ select.in {
   font-weight: 800;
   letter-spacing: -0.035em;
 }
-.tile.emo {
-  font-size: var(--text-2xl);
-}
 .ovhero {
   --ov-on: #f6f1ea;
   background: linear-gradient(
@@ -1108,32 +1328,17 @@ select.in {
   grid-template-columns: minmax(0, 1fr) minmax(0, 8.5rem) auto;
   gap: 8px;
 }
-.rows {
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border-radius: var(--r-xl);
-  overflow: hidden;
-}
 .trow {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
-  border-top: 1px solid var(--grid);
   cursor: pointer;
   font: inherit;
   color: inherit;
-  background: none;
-  border-left: 0;
-  border-right: 0;
-  border-bottom: 0;
   text-align: left;
   width: 100%;
-}
-.trow:first-child {
-  border-top: 0;
 }
 .trow > span:first-child {
   display: flex;

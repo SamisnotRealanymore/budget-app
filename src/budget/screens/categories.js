@@ -6,9 +6,11 @@ import { txRowHTML } from './activity.js';
 import { avg, budgetFor, catBy, catSpent, curYm, expGroups, groupOf, isLive } from './calc.js';
 import { barChart, tickLabel } from './charts.js';
 import { askConfirm } from './confirm.js';
-import { $, esc, focusField, sheetHTML, toast } from './dom.js';
+import { $, esc, focusField, sheetHTML, tile, toast } from './dom.js';
 import { openDrill } from './drill.js';
 import { mName, mShort, money, monthsBack, shiftMonth } from './format.js';
+import { EDIT } from './icons.js';
+import { chosenIcon, nameWithIcon, openIconSheet } from './iconPicker.js';
 import { closeLayer, closeOv, openOv } from './overlays.js';
 import { refresh } from './shell.js';
 import { GPAL, SIDE, data, pushUndo, ui } from './state.js';
@@ -35,7 +37,7 @@ export function catDetailHTML(name) {
   const all = data.txns.filter((t) => t.cat === name).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   const b = budgetFor(ui.month, name);
   const isExp = groupOf(c.group).k === 'expense';
-  let h = `<div class="crumbs"><span class="pill"><i class="dot" style="background:${c.color}"></i><span>${esc(c.group)}</span></span><span class="sp"></span><button class="btn sm" data-a="go" data-c="${esc(name)}" data-t="activity">See all ${all.length} in Activity</button><button class="btn sm" data-a="manage">Rename or merge</button></div>`;
+  let h = `<div class="crumbs">${c.group === 'Transfers' ? '' : iconButton(c)}<span class="pill"><i class="dot" style="background:${c.color}"></i><span>${esc(c.group)}</span></span><span class="sp"></span><button class="btn sm" data-a="go" data-c="${esc(name)}" data-t="activity">See all ${all.length} in Activity</button><button class="btn sm" data-a="manage">Rename or merge</button></div>`;
   h += `<div class="kpis"><div class="card stat"><span class="l">${mName(ui.month, true)}</span><span class="v">${money(vals[11], false)}</span>${isExp ? `<span class="s">budget ${money(b, false)}</span>` : ''}</div><div class="card stat"><span class="l">12-month avg</span><span class="v">${money(av, false)}</span><span class="s">months with spending</span></div><div class="card stat"><span class="l">Last 12 months</span><span class="v">${money(
     vals.reduce((x, y) => x + y, 0),
     false,
@@ -91,6 +93,10 @@ function catUsage() {
   return m;
 }
 
+/** The category's icon as a button that opens the icon library. */
+export const iconButton = (c) =>
+  `<button type="button" class="icbtn" data-a="caticon" data-c="${esc(c.name)}" aria-label="Change the icon of ${esc(c.name)}" title="Change icon">${tile(c.name, c.color)}${EDIT}</button>`;
+
 export function renderCategories() {
   const use = catUsage();
   const groupOpts = (sel) =>
@@ -103,7 +109,7 @@ export function renderCategories() {
     const u = use[c.name] || { n: 0, yr: 0 };
     const fixed = c.name === 'Transfer';
     const def = data.defaults[c.name] || 0;
-    return `<div class="crow2"><i class="dot" style="background:${c.color}"></i>
+    return `<div class="crow2">${fixed ? `<span class="icbtn">${tile(c.name, c.color)}</span>` : iconButton(c)}
       <input class="cname" value="${esc(c.name)}" data-a="rename" data-c="${esc(c.name)}" aria-label="Name of ${esc(c.name)}" ${fixed ? 'disabled' : ''}>
       ${k === 'expense' ? `<label class="cdef"><span>$</span><input inputmode="decimal" value="${def ? Math.round(def * 100) / 100 : ''}" placeholder="0" data-a="cdef" data-c="${esc(c.name)}" aria-label="Default monthly budget for ${esc(c.name)}"><small>/mo</small></label>` : `<span></span>`}
       <button class="cuse" data-a="catdetail" data-c="${esc(c.name)}" title="Open ${esc(c.name)}">${u.n} txn${u.n === 1 ? '' : 's'}${u.yr ? ` · ${money(u.yr, false)}/yr` : ''}</button>
@@ -169,7 +175,7 @@ export function openCatSheet(group, kind) {
   const full = slotFull(kind === 'income' ? 'income' : 'expense');
   $('#layer').innerHTML = sheetHTML(
     'New category',
-    `<div class="field"><label for="nc-name">Name</label><input class="in" id="nc-name" placeholder="e.g. Studio gear" autocomplete="off"></div>
+    `${nameWithIcon({ id: 'nc-name', label: 'Icon and name', placeholder: 'e.g. Studio gear' })}
    <div class="field"><label for="nc-kind">Type</label><select class="in" id="nc-kind"><option value="expense" ${kind !== 'income' ? 'selected' : ''}>Spending</option><option value="income" ${kind === 'income' ? 'selected' : ''}>Income</option></select></div>
    <div class="field" id="nc-gwrap" ${kind === 'income' ? 'hidden' : ''}><label for="nc-group">Group</label><select class="in" id="nc-group">${expGroups()
      .map((g) => `<option ${g.g === group ? 'selected' : ''}>${esc(g.g)}</option>`)
@@ -252,13 +258,14 @@ function doMerge(from, to) {
   );
 }
 
-function addCatLocal(name, kind, group, budget) {
+function addCatLocal(name, kind, group, budget, icon) {
   catOp(
     'addCategory',
-    [name, kind, group],
+    [name, kind, group, icon],
     () => {
       data.cats.push({
         name,
+        icon,
         group: kind === 'expense' ? group : 'Income',
         color: 'var(--c' + ((data.cats.length % 10) + 1) + ')',
       });
@@ -289,6 +296,25 @@ export const actions = {
     ui.bview = 'cats';
     refresh();
     window.scrollTo(0, 0);
+  },
+  caticon({ el }) {
+    const c = catBy(el.dataset.c);
+    if (!c) return;
+    openIconSheet({
+      name: c.name,
+      picked: c.icon,
+      save(icon) {
+        catOp(
+          'setCategoryIcon',
+          [c.name, icon],
+          () => {
+            const now = catBy(c.name); // the list may have been read again while the window was open
+            if (now) now.icon = icon;
+          },
+          `New icon for ${c.name}`,
+        );
+      },
+    });
   },
   newcatin({ el }) {
     openCatSheet(el.dataset.g || '', el.dataset.k || 'expense');
@@ -374,6 +400,7 @@ export const actions = {
     }
     const snap = {
       name: c.name,
+      icon: c.icon,
       group: c.realGroup || c.group,
       fixed: c.fixed,
       color: c.color,
@@ -471,8 +498,9 @@ export const forms = {
       toast('Give the new group a name');
       return;
     }
+    const icon = chosenIcon();
     closeLayer();
-    addCatLocal(name, kind, group, budget);
+    addCatLocal(name, kind, group, budget, icon);
   },
   newgroupform() {
     const c = catBy($('#ng-cat').value);

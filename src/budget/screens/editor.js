@@ -17,7 +17,7 @@ import {
 } from './calc.js';
 import { parseMoney, roundCents } from '../money.js';
 import { askConfirm } from './confirm.js';
-import { $, esc, focusField } from './dom.js';
+import { $, esc, focusField, miniIcon } from './dom.js';
 import { dName, money } from './format.js';
 import { CLOSE } from './icons.js';
 import { closeLayer } from './overlays.js';
@@ -117,7 +117,7 @@ export function drawEdit(focusCat) {
    <div class="amountbox"><span class="sign">${sign}</span><input id="e-amt" inputmode="decimal" placeholder="0.00" value="${esc(amountText(t.abs))}" aria-label="Amount"></div>
    <div class="field"><label for="e-desc">Description</label><input class="in" id="e-desc" list="descs" value="${esc(genericBank(t.desc) ? '' : t.desc)}" placeholder="${t.bank ? esc(t.bank) + ' — what was it?' : 'Description, e.g. Coffee at Tims'}" autocomplete="off"><datalist id="descs">${descs.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></div>
    <div class="field"><label for="e-cat">Category</label><select class="in ${t.cat ? '' : 'need'}" id="e-cat">${catOptions(t.cat)}</select></div>
-   ${sugg.length ? `<div class="sugg">${sugg.map((n) => `<button class="qchip ${n === t.cat ? 'on' : ''}" data-a="ecat" data-c="${esc(n)}"><i class="dot" style="background:${catBy(n).color}"></i>${esc(n)}</button>`).join('')}</div>` : ''}
+   ${sugg.length ? `<div class="sugg">${sugg.map((n) => `<button class="qchip ${n === t.cat ? 'on' : ''}" data-a="ecat" data-c="${esc(n)}">${miniIcon(n, catBy(n).color)}${esc(n)}</button>`).join('')}</div>` : ''}
    ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}
    <div class="two"><div class="field"><label for="e-date">Date</label><input class="in" id="e-date" type="date" value="${t.date}"></div><div class="field"><label for="e-acct">Account</label><select class="in" id="e-acct"><option value="">No account</option>${data.accounts.map((a) => `<option ${a === t.account ? 'selected' : ''}>${esc(a)}</option>`).join('')}${t.account && !data.accounts.includes(t.account) ? `<option selected>${esc(t.account)}</option>` : ''}</select></div></div>
    <div class="field"><label for="e-notes">Note (optional)</label><input class="in" id="e-notes" value="${esc(['Money in', 'Refund', 'Card payment'].includes(t.notes) ? '' : t.notes)}"></div>

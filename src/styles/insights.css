@@ -25,9 +25,6 @@
 }
 
 /* rows */
-.ilist {
-  overflow: hidden;
-}
 .irow {
   display: flex;
   flex-wrap: wrap;
@@ -36,18 +33,9 @@
   width: 100%;
   min-height: 56px;
   padding: 10px 16px;
-  border: 0;
-  border-top: 1px solid var(--grid);
-  background: none;
   color: inherit;
   font: inherit;
   text-align: left;
-}
-.irow:first-child {
-  border-top: 0;
-}
-button.irow:hover {
-  background: var(--surface-2);
 }
 .irow-n {
   flex: 1;
@@ -84,9 +72,9 @@ button.irow:hover {
   width: 100%;
   min-height: 46px;
   border: 0;
-  border-top: 1px solid var(--grid);
-  background: none;
-  color: var(--accent);
+  border-radius: var(--r-xl);
+  background: var(--surface-2);
+  color: var(--fg);
   font: inherit;
   font-size: var(--text-md);
   font-weight: 600;
@@ -102,8 +90,9 @@ button.irow:hover {
   flex-direction: column;
   gap: 6px;
   margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--grid);
+  padding: 10px 14px 12px;
+  border-radius: var(--r-lg);
+  background: var(--bg);
   font-size: var(--text-md);
 }
 .read-h {
@@ -112,6 +101,9 @@ button.irow:hover {
   justify-content: space-between;
   gap: 10px;
   min-height: 40px;
+}
+.read .btn {
+  background: var(--surface);
 }
 .read .r {
   display: flex;
@@ -226,7 +218,7 @@ button.irow:hover {
 }
 
 .sparkrow:has(.sparkv) {
-  grid-template-columns: minmax(0, 1fr) auto minmax(56px, auto);
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(56px, auto);
 }
 .sparkv {
   text-align: right;

@@ -6,13 +6,14 @@
 // Record kinds (all encrypted; the server only sees random ids):
 //   tx       { date, cat, desc, amount, account, notes, source, bank }
 //   trash    { tid, at, ...tx fields }
-//   cat      { name, type: expense|income|savings, group, def, order, side? }  (side: tracked, kept out of spending)
+//   cat      { name, type: expense|income|savings, group, def, order, side?, icon? }  (side: tracked, kept out of spending)
 //   budget   { month: 'YYYY-MM', values: { [cat]: amount } }   (id derived from the month)
 //   rule     { kw, cat, rename, order }
 //   goal     { name, target, monthly, due, start }
 //   debt     { name, balance, asOf: 'YYYY-MM-DD', rate, min, due: day of month, cat }  (cat: the budget category its payments go to)
 //   settings { accounts: [], budgetStart: 'YYYY-MM' }           (id derived)
 // Project budgets have their own kinds, in projects.js.
+import { isIcon } from './iconLibrary.js';
 import { MAX_AMOUNT, roundCents as money } from './money.js';
 import { derivedId } from '../crypto.js';
 import { mergeRecord } from '../merge.js';
@@ -213,6 +214,7 @@ export class Backend {
         cats.push({
           name: c.name,
           kind: 'expense',
+          icon: c.icon || '',
           group: c.group || 'Other',
           side: isSide(c),
           fixed: isFixed(c),
@@ -220,8 +222,12 @@ export class Backend {
         });
         defaults[c.name] = Number(c.def) || 0;
       });
-    all.filter((c) => c.type === 'savings').forEach((c) => cats.push({ name: c.name, kind: 'savings' }));
-    all.filter((c) => c.type === 'income').forEach((c) => cats.push({ name: c.name, kind: 'income' }));
+    all
+      .filter((c) => c.type === 'savings')
+      .forEach((c) => cats.push({ name: c.name, kind: 'savings', icon: c.icon || '' }));
+    all
+      .filter((c) => c.type === 'income')
+      .forEach((c) => cats.push({ name: c.name, kind: 'income', icon: c.icon || '' }));
     cats.push({ name: 'Transfer', kind: 'transfer' });
 
     const budgets = {};
@@ -509,7 +515,7 @@ export class Backend {
     return { puts, removes };
   }
 
-  addCat(name, kind, group) {
+  addCat(name, kind, group, icon = '') {
     name = clean(name);
     if (!name) fail('A category needs a name.');
     if (!TYPES.includes(kind)) fail('Unknown kind of category.');
@@ -522,13 +528,14 @@ export class Backend {
         type: kind,
         group: kind === 'expense' ? clean(group) || 'Other' : '',
         def: 0,
+        ...(isIcon(icon) ? { icon } : {}),
         order: this.nextOrder(this.cats()),
       },
     };
   }
 
-  async addCategory(name, kind, group) {
-    await this.store.batch([this.addCat(name, kind, group)]);
+  async addCategory(name, kind, group, icon) {
+    await this.store.batch([this.addCat(name, kind, group, icon)]);
     return true;
   }
 
@@ -547,6 +554,14 @@ export class Backend {
       if (g.name === oldName) puts.push({ id: gid, value: { ...g, name: newName } });
     });
     await this.store.batch(puts, removes);
+    return true;
+  }
+
+  /** The icon someone picked for a category or a savings goal. '' goes back to one that fits its name. */
+  async setCategoryIcon(name, icon) {
+    const { id, ...v } = this.findCat(name) || fail("Couldn't find " + name + '.');
+    if (icon && !isIcon(icon)) fail('Unknown icon.');
+    await this.store.batch([{ id, value: { ...v, icon: icon || '' } }]);
     return true;
   }
 
@@ -1158,6 +1173,7 @@ export class Backend {
       'deleteCategory',
       'renameCategory',
       'setCategoryGroup',
+      'setCategoryIcon',
       'mergeCategory',
       'renameGroup',
       'deleteRule',

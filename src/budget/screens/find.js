@@ -14,7 +14,7 @@ export const find = { q: '', i: 0, res: [] };
 function findResults(q) {
   const out = [];
   const ql = q.trim().toLowerCase();
-  const add = (group, label, hint, run, icon) => out.push({ group, label, hint, run, icon });
+  const add = (group, label, hint, run) => out.push({ group, label, hint, run });
   const go = (fn) => () => {
     const pre = snapNav();
     fn();
@@ -119,7 +119,7 @@ function findResults(q) {
   });
   data.projects
     .filter((p) => p.name.toLowerCase().includes(ql))
-    .forEach((p) => add('Projects', p.name, p.archived ? 'finished' : '', () => openOv('project', p.id), p.emoji));
+    .forEach((p) => add('Projects', p.name, p.archived ? 'finished' : '', () => openOv('project', p.id)));
   // months: "march 2025", "mar 25", "2025-03", "2024"
   const months = new Set(Object.keys(agg()).concat(data.months || []));
   const toks = ql.split(/[\s,/-]+/).filter(Boolean);

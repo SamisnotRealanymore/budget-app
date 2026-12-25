@@ -5,6 +5,7 @@ import { parseMoney, parseMoneyOr0, roundCents } from '../money.js';
 import { askConfirm } from './confirm.js';
 import { $, esc, focusField, sheetHTML, toast, toastError } from './dom.js';
 import { money } from './format.js';
+import { chosenIcon, nameWithIcon } from './iconPicker.js';
 import { backOv, closeLayer } from './overlays.js';
 import { askDeleteProject, categoriesOf, projectBy, save, spentOn } from './projects.js';
 import { ctx, data, pushUndo, ui } from './state.js';
@@ -38,16 +39,13 @@ function readName(selector, message) {
 // ---------------------------------------------------------------------------
 // project
 
-const EMOJI = ['🎵', '🎬', '🎨', '🏠', '✈️', '🎉', '💼', '🌱'];
-
 export function openProjectSheet(p) {
   open(
     sheetHTML(
       p ? 'Edit project' : 'New project',
       `<input type="hidden" id="pj-id" value="${esc(p?.id || '')}">
-   <div class="field"><label for="pj-name">Name</label><input class="in" id="pj-name" value="${esc(p?.name || '')}" placeholder="e.g. Our album, Kitchen, Japan trip" autocomplete="off"></div>
+   ${nameWithIcon({ id: 'pj-name', label: 'Icon and name', value: p?.name, placeholder: 'e.g. Our album, Kitchen, Japan trip', icon: p?.icon })}
    <div class="field"><label for="pj-total">Money for the project ($)</label><input class="in num" id="pj-total" inputmode="decimal" value="${amountValue(p?.total)}" placeholder="5000"><small class="sub">A grant, savings, or the most you want to spend.</small></div>
-   <div class="field"><span class="flabel">Picture</span><div class="pjemoji" role="group" aria-label="Picture">${EMOJI.map((e) => `<button type="button" data-a="pjemoji" data-e="${e}" aria-pressed="${p?.emoji === e}">${e}</button>`).join('')}</div></div>
    <div class="two"><div class="field"><label for="pj-from">Starts (optional)</label><input class="in" type="date" id="pj-from" value="${p?.from || ''}"></div><div class="field"><label for="pj-until">Ends (optional)</label><input class="in" type="date" id="pj-until" value="${p?.until || ''}"></div></div>
    <div class="field"><label for="pj-note">Note (optional)</label><input class="in" id="pj-note" value="${esc(p?.note || '')}" autocomplete="off"></div>
    ${buttons(p ? 'Save' : 'Create project', p ? `<button type="button" class="btn danger" data-a="pjdelete">Delete</button>` : '')}`,
@@ -69,8 +67,7 @@ function saveProject() {
     toast('The end is before the start');
     return;
   }
-  const emoji = $('.pjemoji [aria-pressed=true]')?.dataset.e || '';
-  const fields = { name, total, emoji, note: $('#pj-note').value, from, until };
+  const fields = { name, total, icon: chosenIcon(), note: $('#pj-note').value, from, until };
   closeLayer();
   save('saveProject', [id, fields], id ? 'Project saved' : `${name} is ready. Open it to plan the budget.`);
 }
@@ -324,11 +321,6 @@ function saveSpend() {
 
 /** What each data-a button does. */
 export const actions = {
-  pjemoji({ el }) {
-    const on = el.getAttribute('aria-pressed') === 'true';
-    document.querySelectorAll('.pjemoji button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-    el.setAttribute('aria-pressed', String(!on));
-  },
   pjdelete() {
     askDeleteProject(projectBy($('#pj-id').value));
   },

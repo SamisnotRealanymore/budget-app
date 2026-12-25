@@ -1,5 +1,5 @@
 // Insights, first page: what is safe to spend, what is about to be charged, and how the month compares.
-import { catBy, curYm, hasData, txTitle } from './calc.js';
+import { curYm, hasData, txTitle } from './calc.js';
 import { chartCard } from './charts.js';
 import { debtInfo } from './debts.js';
 import { esc } from './dom.js';
@@ -44,7 +44,7 @@ function billsHTML() {
       'bills',
       bills.map((b) => ({
         attrs: `data-a="searchfor" data-q="${esc(b.name)}"`,
-        color: catBy(b.cat)?.color || 'var(--c9)',
+        cat: b.cat || '?',
         name: b.name,
         sub: whenText(b),
         value: money(b.amount, false),
@@ -66,7 +66,7 @@ function usualHTML(ym) {
     : `<b class="${diff > 0 ? 'up' : 'down'}">${money(Math.abs(diff), false)} ${diff > 0 ? 'more' : 'less'}</b> than usual`;
   const rows = u.cats.slice(0, 5).map((x) => ({
     attrs: `data-a="drillspec" data-spec="${esc(JSON.stringify({ ym, cats: [x.c.name] }))}"`,
-    color: x.c.color,
+    cat: x.c.name,
     name: x.c.name,
     sub: `${money(x.spent, false)}, usually ${money(x.usual, false)}`,
     value: `<span class="${x.diff > 0 ? 'up' : 'down'}">${x.diff > 0 ? '+' : '−'}${money(Math.abs(x.diff), false)}</span>`,
@@ -86,7 +86,7 @@ function checkHTML(ym) {
       'check',
       found.map(({ type, t, typical }) => ({
         attrs: `data-a="row" data-id="${t.id}"`,
-        color: catBy(t.cat)?.color,
+        cat: t.cat,
         name: txTitle(t),
         sub:
           type === 'twice'
