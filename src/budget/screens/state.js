@@ -58,11 +58,16 @@ export const ui = {
   bnote: null,
   bedit: false,
   ovr: 'm',
-  ins: 'trends',
+  ins: 'month',
+  /** The category on the phone's chart, the lists opened in full, and the cut being tried out. */
+  focusCat: '',
+  more: new Set(),
+  cutCat: '',
+  cutPct: 20,
   bview: 'budget',
   /** @type {number | 'all'} months shown on Insights */
   range: 12,
-  cmp: 'year',
+  cmp: '',
   cmpYear: 0,
   cmpA: '',
   cmpB: '',

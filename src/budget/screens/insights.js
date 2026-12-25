@@ -21,15 +21,19 @@ import {
   totals,
 } from './calc.js';
 import { chartCard } from './charts.js';
-import { esc } from './dom.js';
-import { mName, mShort, money, monthsBack, shiftMonth } from './format.js';
+import { esc, isPhone } from './dom.js';
+import { MON, mName, mShort, money, monthDiff, monthsBack, shiftMonth } from './format.js';
+import { cutHTML } from './insightsCut.js';
+import { monthlyCharges } from './insightsMath.js';
+import { insMonth } from './insightsMonth.js';
+import { listHTML } from './insightsParts.js';
 import { refresh } from './shell.js';
 import { data, ui } from './state.js';
 
 /* ================= What's changed: patterns that are hard to see by eye =================
    Looks at the last 6 full months (3 recent vs 3 before) plus this month so far. Only non-essential
    categories get flagged; rent, groceries, bills, debt, transport and health are context, never "cut this". */
-const isEssential = (n) => {
+export const isEssential = (n) => {
   const c = catBy(n);
   return (
     !!c &&
@@ -44,9 +48,10 @@ function spendingChanges() {
   const R = curYm(),
     F = fullMonthsBefore(R, 6),
     L3 = F.slice(3),
-    P3 = F.slice(0, 3),
+    // months from before the budget began would count as $0 and make everything look like it went up
+    P3 = F.slice(0, 3).filter(hasData),
     n = F.filter(hasData).length;
-  const out = { at: agg(), F, n, flags: [], ess: [], down: [] };
+  const out = { at: agg(), F, P3, n, flags: [], ess: [], down: [] };
   if (n < 4) return (changesCache = out);
   const day = +data.today.slice(8),
     pm = shiftMonth(R, -1),
@@ -85,7 +90,7 @@ function spendingChanges() {
       E = isEssential(nm);
     const v = F.map((ym) => catSpent(ym, nm));
     const a3 = avg(v.slice(3)),
-      p3 = avg(v.slice(0, 3)),
+      p3 = avg(P3.map((ym) => catSpent(ym, nm))),
       d = a3 - p3;
     const rising =
       (p3 > 0 && a3 > p3 * 1.2 && d >= 20) || (p3 < 5 && a3 >= 40 && v.slice(3).filter((x) => x > 0).length >= 2);
@@ -97,9 +102,10 @@ function spendingChanges() {
         t3 = n3 ? a3 / n3 : 0,
         tp = np ? p3 / np : 0;
       let why = '';
-      if (np >= 1 && n3 >= np * 1.25 && t3 <= tp * 1.15)
+      const samePace = Math.round(n3) === Math.round(np);
+      if (np >= 1 && n3 >= np * 1.25 && !samePace && t3 <= tp * 1.15)
         why = `You're going more often: about ${Math.round(n3)} times a month vs ${Math.round(np)}, at roughly ${money(t3, false)} each.`;
-      else if (np >= 1 && t3 >= tp * 1.2 && n3 <= np * 1.15)
+      else if (np >= 1 && ((t3 >= tp * 1.2 && n3 <= np * 1.15) || samePace))
         why = `Each purchase got bigger: about ${money(t3, false)} vs ${money(tp, false)}, same number of times.`;
       else if (np >= 1)
         why = `Both went up: ${Math.round(np)} → ${Math.round(n3)} times a month, ${money(tp, false)} → ${money(t3, false)} each.`;
@@ -244,12 +250,16 @@ function flagHTML(f) {
 function insChanges() {
   const r = spendingChanges();
   if (r.n < 4)
-    return `<div class="card empty">This needs about 4 months of history to spot patterns. You have ${r.n} so far.</div>`;
-  let h = `<p class="sub" style="margin:0">${mShort(r.F[3])} – ${mShort(r.F[5])} compared with the 3 months before, plus ${mName(curYm())} so far. The $/yr is how much more each one costs you if it keeps going. Rent, groceries, bills, debt, transport and health aren't flagged.</p>`;
-  h += `<div class="h4"><h3>Worth a look</h3><span class="note">${r.flags.length} · biggest yearly impact first · tap for transactions</span></div>`;
+    return `<div class="card empty">This needs about 4 months of history to spot patterns. You have ${r.n} so far.</div>${cutHTML()}`;
+  const before = r.P3.length === 1 ? 'the month' : `the ${r.P3.length} months`;
+  let h = `<p class="sub inslede">${mShort(r.F[3])} – ${mShort(r.F[5])} compared with ${before} before, plus ${mName(curYm())} so far.</p>`;
+  h += `<div class="h4"><h3>Worth a look</h3><span class="note">${r.flags.length ? 'biggest first · tap for transactions' : ''}</span></div>`;
   h += r.flags.length
     ? `<div class="ideas">${r.flags.map(flagHTML).join('')}</div>`
     : `<div class="card empty">Nothing non-essential has crept up lately.</div>`;
+  if (r.flags.length)
+    h += `<p class="sub inslede">The yearly amount is what it adds up to if it keeps going. Rent, groceries, bills, debt, transport and health aren't flagged.</p>`;
+  h += cutHTML();
   const rows = (list, dir) =>
     `<div class="card">${list.map((x) => `<button class="ins insb" data-a="catdetail" data-c="${esc(x.c.name)}"><span class="t"><span><i class="dot" style="background:${x.c.color};margin-right:6px"></i>${esc(x.c.name)}</span><span class="num ${dir}">${money(x.p3, false)} → ${money(x.a3, false)}<span class="sub">/mo</span></span></span></button>`).join('')}</div>`;
   if (r.ess.length)
@@ -258,64 +268,81 @@ function insChanges() {
       rows(r.ess, 'up');
   if (r.down.length)
     h +=
-      `<div class="h4"><h3>Going down</h3><span class="note">recent 3 months vs the 3 before</span></div>` +
+      `<div class="h4"><h3>Going down</h3><span class="note">recent 3 months vs before</span></div>` +
       rows(r.down, 'down');
   return h;
 }
 
 export function rangeChips() {
+  // only ranges the history can fill; "All" covers the rest
+  const has = monthDiff(firstYm(), ui.month) + 1;
   const R = [
     [3, '3M'],
     [6, '6M'],
     [12, '1Y'],
     [24, '2Y'],
     [48, '4Y'],
-    ['all', 'All'],
-  ];
-  return `<div class="scope" role="group" aria-label="Time range">${R.map(([v, l]) => `<button class="chip" aria-pressed="${ui.range === v}" data-a="range" data-r="${v}">${l}</button>`).join('')}</div>`;
+  ].filter(([v]) => Number(v) < has);
+  const chosen = R.some(([v]) => v === ui.range) ? ui.range : 'all';
+  if (!R.length) return '';
+  return `<div class="scope even" role="group" aria-label="Time range">${[...R, ['all', 'All']].map(([v, l]) => `<button class="chip" aria-pressed="${chosen === v}" data-a="range" data-r="${v}">${l}</button>`).join('')}</div>`;
 }
+
+const VIEWS = { month: insMonth, trends: insTrends, save: insChanges, compare: insCompare, patterns: insHabits };
 
 export function renderInsights() {
   const segs = [
+    ['month', 'Month'],
     ['trends', 'Trends'],
-    ['save', "What's changed"],
+    ['save', 'Changes'],
     ['compare', 'Compare'],
-    ['patterns', 'Patterns'],
+    ['patterns', 'Habits'],
   ];
-  const h = `<div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" aria-selected="${ui.ins === k}" data-a="ins" data-v="${k}">${l}</button>`).join('')}</div>`;
-  return (
-    h + ({ trends: insTrends, compare: insCompare, patterns: insPatterns, save: insChanges }[ui.ins] || insTrends)()
-  );
+  const h = `<div class="seg inseg" role="tablist" aria-label="Insights">${segs.map(([k, l]) => `<button role="tab" aria-selected="${ui.ins === k}" data-a="ins" data-v="${k}">${l}</button>`).join('')}</div>`;
+  return h + (VIEWS[ui.ins] || insMonth)();
 }
 
 function insTrends() {
-  let h = rangeChips() + chartCard('cashflow') + chartCard('cattrend');
+  let h = rangeChips() + chartCard('cashflow') + chartCard('cattrend') + chartCard('srate');
+  const live = ui.month === curYm(); // a month that isn't over is always below its average
+  const first = firstYm();
+  const months = monthsBack(ui.month, 12);
+  const shown = months.filter((ym) => ym >= first);
   const series = expCats()
     .map((c) => {
-      const vals = monthsBack(ui.month, 12).map((ym) => catSpent(ym, c.name));
+      const vals = shown.map((ym) => catSpent(ym, c.name));
       const act = vals.filter((v) => v > 0);
       return { c, vals, avg: avg(act) };
     })
     .filter((x) => x.vals.some((v) => v > 0));
-  h += `<div class="h4"><h3>Every category, last 12 months</h3><span class="note">avg counts months with spending</span></div><div class="card clist">`;
+  h += `<div class="h4"><h3>Every category</h3><span class="note">${shown.length === 1 ? '1 month' : `last ${shown.length} months`}, against its average</span></div><div class="card clist">`;
   series
-    .sort((a, b) => b.vals[11] - a.vals[11])
+    .sort((a, b) => b.vals.at(-1) - a.vals.at(-1))
     .forEach((x) => {
-      const last = x.vals[11],
+      const last = x.vals.at(-1),
         diff = x.avg > 0 ? (last - x.avg) / x.avg : 0;
-      h += `<button class="crow" data-a="catdetail" data-c="${esc(x.c.name)}"><div class="sparkrow"><div><span class="name"><i class="dot" style="background:${x.c.color}"></i>${esc(x.c.name)}</span><span class="sub">avg ${money(x.avg, false)}/mo${x.avg > 0.01 ? ` · ${mName(ui.month, true)} <span class="${diff > 0.05 ? 'up' : diff < -0.05 ? 'down' : ''}">${diff >= 0 ? '+' : ''}${Math.round(diff * 100)}%</span> vs avg` : ''}</span></div>${spark(x.vals, x.c.color)}</div></button>`;
+      const change = Math.round(diff * 100);
+      const note =
+        x.avg > 0.01
+          ? change < 0 && live
+            ? ' · so far'
+            : change
+              ? ` · <span class="${diff > 0.05 ? 'up' : diff < -0.05 ? 'down' : ''}">${Math.abs(change)}% ${change > 0 ? 'above' : 'below'}</span>`
+              : ' · as usual'
+          : '';
+      h += `<button class="crow" data-a="catdetail" data-c="${esc(x.c.name)}"><div class="sparkrow"><div><span class="name"><i class="dot" style="background:${x.c.color}"></i>${esc(x.c.name)}</span><span class="sub">avg ${money(x.avg, false)}${note}</span></div>${spark(x.vals, x.c.color)}<b class="num sparkv">${money(last, false)}</b></div></button>`;
     });
   if (!series.length) h += `<div class="empty">Not enough history yet.</div>`;
   return h + `</div>`;
 }
 
 function spark(vals, color) {
-  const W = 120,
+  const W = isPhone() ? 72 : 120,
     H = 34,
     max = Math.max(1, ...vals);
   const y = (v) => (H - (Math.max(0, v) / max) * H * 0.85 - 2).toFixed(1);
-  const pts = vals.map((v, i) => `${((i / 11) * W).toFixed(1)},${y(v)}`);
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="overflow:visible;flex:none"><polyline points="${pts.join(' ')}" fill="none" style="stroke:${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${W}" cy="${y(vals[11])}" r="3" style="fill:${color}"/></svg>`;
+  const pts = vals.map((v, i) => `${(vals.length < 2 ? W : (i / (vals.length - 1)) * W).toFixed(1)},${y(v)}`);
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="overflow:visible;flex:none"><polyline points="${pts.join(' ')}" fill="none" style="stroke:${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${W}" cy="${y(vals.at(-1))}" r="3" style="fill:${color}"/></svg>`;
 }
 
 export function sumMonths(ms, avgIt, cut) {
@@ -365,11 +392,14 @@ function cmpYears() {
   return out;
 }
 
+/** What to compare with: what was chosen, or the most useful one there is history for. */
+const cmpMode = () => ui.cmp || (hasData(shiftMonth(ui.month, -12)) ? 'year' : 'lastmonth');
+
 function cmpSpec() {
   const m = ui.month,
     Y = cmpYr(),
     inY = (ym) => Y + ym.slice(4);
-  switch (ui.cmp) {
+  switch (cmpMode()) {
     case 'lastmonth':
       return { a: [m], b: [shiftMonth(m, -1)], al: mShort(m), bl: mShort(shiftMonth(m, -1)) };
     case 'avg3':
@@ -395,13 +425,14 @@ function cmpSpec() {
 
 function insCompare() {
   const modes = [
-    ['year', 'Same month, another year'],
     ['lastmonth', 'Last month'],
-    ['avg3', '3-month average'],
-    ['avg12', '12-month average'],
-    ['ytd', 'Year to date'],
-    ['pick', 'Pick two months'],
+    ['avg3', '3-mo average'],
+    ['avg12', '1-yr average'],
+    ['year', 'A year ago'],
+    ['ytd', 'Year so far'],
+    ['pick', 'Two months'],
   ];
+  const mode = cmpMode();
   const sp = cmpSpec();
   const lastA = sp.a[sp.a.length - 1];
   const live = lastA === curYm() && !sp.avgB && sp.b[sp.b.length - 1] < lastA;
@@ -413,14 +444,14 @@ function insCompare() {
   }
   const A = sumMonths(sp.a),
     B = sumMonths(sp.b, sp.avgB, cutB);
-  let h = `<div class="scope" role="group" aria-label="Compare with">${modes.map(([k, l]) => `<button class="chip" aria-pressed="${ui.cmp === k || (k === 'year' && ui.cmp === 'lastyear')}" data-a="cmp" data-v="${k}">${l}</button>`).join('')}</div>`;
-  if (ui.cmp === 'year' || ui.cmp === 'lastyear' || ui.cmp === 'ytd')
+  let h = `<div class="scope grid" role="group" aria-label="Compare with">${modes.map(([k, l]) => `<button class="chip" aria-pressed="${mode === k}" data-a="cmp" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (mode === 'year' || mode === 'ytd')
     h += `<label class="ovsel" style="margin:0"><span>Compare with</span><select id="cmpyear" aria-label="Year to compare with">${cmpYears()
       .map((y) => `<option ${y === cmpYr() ? 'selected' : ''}>${y}</option>`)
       .join('')}</select></label>`;
-  if (ui.cmp === 'pick')
+  if (mode === 'pick')
     h += `<div class="row2"><label class="ovsel" style="margin:0"><span>Month</span><input type="month" id="cmpa" value="${sp.a[0]}"></label><label class="ovsel" style="margin:0"><span>vs</span><input type="month" id="cmpb" value="${sp.b[0]}"></label></div>`;
-  h += `<p class="sub" style="margin:-6px 0 0">${esc(sp.al)} compared with ${esc(sp.bl)}${live ? `, both up to day ${day} so it's a fair match` : lastA === curYm() ? ` (this month is still in progress)` : ''}.${ui.cmp === 'pick' ? '' : ' Change the month from ☰.'}</p>`;
+  h += `<p class="sub inslede">${esc(sp.al)} compared with ${esc(sp.bl)}${live ? `, both up to day ${day} so it's a fair match` : lastA === curYm() ? ` (this month is still in progress)` : ''}.${mode === 'pick' ? '' : ' To look at another month, change it at the top.'}</p>`;
   if (!B.has)
     return (
       h +
@@ -430,24 +461,38 @@ function insCompare() {
     const d = a - b;
     const p = b ? (d / Math.abs(b)) * 100 : null;
     const cls = Math.abs(d) < 1 ? '' : d > 0 === goodUp ? 'down' : 'up';
-    return `<div class="card stat"><span class="l">${l}</span><span class="v">${money(a, false)}</span><span class="s">vs ${money(b, false)} · <span class="${cls}">${d >= 0 ? '+' : '−'}${money(Math.abs(d), false)}${p != null && isFinite(p) ? ` (${d >= 0 ? '+' : ''}${Math.round(p)}%)` : ''}</span></span></div>`;
+    return `<div class="card stat"><span class="l">${l}</span><span class="v">${money(a, false)}</span><span class="s">vs ${money(b, false)} · ${cls ? `<span class="${cls}">${d >= 0 ? '+' : '−'}${money(Math.abs(d), false)}${p != null && isFinite(p) ? ` (${d >= 0 ? '+' : '−'}${Math.abs(Math.round(p))}%)` : ''}</span>` : 'the same'}</span></div>`;
   };
-  h += `<div class="kpis">${kpi('Spent', A.spent, B.spent, false)}${kpi('Income', A.income, B.income, true)}${kpi('Saved to goals', A.saved, B.saved, true)}</div>`;
+  h += `<div class="kpis cmpk">${kpi('Spent', A.spent, B.spent, false)}${kpi('Income', A.income, B.income, true)}${kpi('Saved to goals', A.saved, B.saved, true)}</div>`;
   const rows = expCats()
     .map((c) => ({ c, a: A.cats[c.name] || 0, b: B.cats[c.name] || 0 }))
     .filter((r) => r.a || r.b)
     .map((r) => ({ ...r, d: r.a - r.b }))
     .sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
   const mx = Math.max(1, ...rows.map((r) => Math.abs(r.d)));
-  h +=
-    `<div class="h4"><h3>By category</h3><span class="note">biggest changes first</span></div><div class="card tablewrap"><table class="mt"><tr><th>Category</th><th>${esc(sp.ah || mName(sp.a[0], true) + ' ’' + sp.a[0].slice(2, 4))}</th><th>${esc(sp.avgB ? 'Avg' : sp.bh || mName(sp.b[0], true) + ' ’' + sp.b[0].slice(2, 4))}</th><th>Change</th><th></th></tr>` +
-    rows
-      .map((r) => {
-        const w = (Math.abs(r.d) / mx) * 50;
-        return `<tr class="click" data-a="catdetail" data-c="${esc(r.c.name)}"><td><i class="dot" style="background:${r.c.color};margin-right:6px"></i>${esc(r.c.name)}</td><td class="num">${money(r.a, false)}</td><td class="num">${money(r.b, false)}</td><td class="num ${r.d > 0.5 ? 'up' : r.d < -0.5 ? 'down' : ''}">${r.d >= 0 ? '+' : '−'}${money(Math.abs(r.d), false)}</td><td><span class="dbar"><i style="${r.d >= 0 ? `left:50%;width:${w}%;background:var(--danger)` : `right:50%;width:${w}%;background:var(--accent)`}"></i></span></td></tr>`;
-      })
-      .join('') +
-    `</table></div>`;
+  h += `<div class="h4"><h3>By category</h3><span class="note">biggest changes first</span></div>`;
+  h += listHTML(
+    'compare',
+    rows.map((r) => {
+      const w = (Math.abs(r.d) / mx) * 50;
+      return {
+        attrs: `data-a="catdetail" data-c="${esc(r.c.name)}"`,
+        color: r.c.color,
+        name: r.c.name,
+        sub: `${money(r.b, false)} → ${money(r.a, false)}`,
+        value:
+          Math.abs(r.d) < 0.5
+            ? '<small>same</small>'
+            : `<span class="${r.d > 0.5 ? 'up' : r.d < -0.5 ? 'down' : ''}">${r.d >= 0 ? '+' : '−'}${money(Math.abs(r.d), false)}</span>`,
+        below:
+          Math.abs(r.d) < 0.5
+            ? ''
+            : `<span class="dbar"><i style="${r.d >= 0 ? `left:50%;width:${w}%;background:var(--danger)` : `right:50%;width:${w}%;background:var(--accent)`}"></i></span>`,
+      };
+    }),
+    'Nothing spent in either.',
+    8,
+  );
   return h;
 }
 
@@ -467,30 +512,6 @@ function placesIn(ms) {
   return Object.values(m).sort((a, b) => b.total - a.total);
 }
 
-function recurring() {
-  const ms = monthsBack(curYm(), 5);
-  const set = new Set(ms);
-  const m = {};
-  data.txns.forEach((t) => {
-    if (!set.has(t.date.slice(0, 7)) || kindOfTx(t) !== 'expense' || t.amount <= 0) return;
-    const k = placeKey(t);
-    if (!k || genericBank(k)) return;
-    const key = k.toLowerCase();
-    const o = m[key] || (m[key] = { name: k, cat: t.cat, by: {} });
-    o.by[t.date.slice(0, 7)] = (o.by[t.date.slice(0, 7)] || 0) + t.amount;
-  });
-  return Object.values(m)
-    .map((o) => {
-      const vals = Object.values(o.by);
-      const full = fullMonthsBefore(curYm(), 4).filter((ym) => o.by[ym]).length;
-      const mn = Math.min(...vals),
-        mx = Math.max(...vals);
-      return { ...o, months: full, monthly: median(vals), steady: mx <= mn * 1.6 };
-    })
-    .filter((o) => o.months >= 3 && o.steady)
-    .sort((a, b) => b.monthly - a.monthly);
-}
-
 function smallStats() {
   const cur = curYm();
   let n = 0,
@@ -505,30 +526,46 @@ function smallStats() {
       tot += t.amount;
     }
   });
-  const past = fullMonthsBefore(cur, 6).map((ym) => per[ym] || 0);
+  const past = fullMonthsBefore(cur, 6)
+    .filter(hasData)
+    .map((ym) => per[ym] || 0);
   return { n, tot, avg: avg(past) };
 }
 
-function insPatterns() {
-  let h =
-    chartCard('pace') +
-    rangeChips() +
-    `<div class="gridcards">${chartCard('dow')}${chartCard('srate')}</div><div class="gridcards"><div class="col">`;
-  const pl = placesIn(rangeMonths()).slice(0, 10);
-  h += `<div class="h4"><h3>Where your money goes</h3><span class="note">top places, ${rangeMonths().length} months</span></div>`;
-  h += pl.length
-    ? `<div class="card tablewrap"><table class="mt"><tr><th>Place</th><th>Visits</th><th>Avg</th><th>Total</th></tr>${pl.map((p) => `<tr class="click" data-a="searchfor" data-q="${esc(p.name)}"><td>${esc(p.name)}</td><td class="num">${p.n}</td><td class="num">${money(p.total / p.n, false)}</td><td class="num">${money(p.total, false)}</td></tr>`).join('')}</table></div>`
-    : `<div class="card empty">Not enough named purchases yet.</div>`;
+function insHabits() {
+  const ms = rangeMonths();
+  let h = rangeChips() + chartCard('dow') + `<div class="gridcards"><div class="col">`;
+  h += `<div class="h4"><h3>Where your money goes</h3><span class="note">${ms.length} months</span></div>`;
+  h += listHTML(
+    'places',
+    placesIn(ms)
+      .slice(0, 20)
+      .map((p) => ({
+        attrs: `data-a="searchfor" data-q="${esc(p.name)}"`,
+        name: p.name,
+        sub: p.n === 1 ? '1 time' : `${p.n} times · about ${money(p.total / p.n, false)} each`,
+        value: money(p.total, false),
+      })),
+    'Not enough named purchases yet.',
+  );
   h += `</div><div class="col">`;
-  const rc = recurring();
-  const rtot = rc.reduce((s, r) => s + r.monthly, 0);
-  h += `<div class="h4"><h3>Recurring charges</h3><span class="note num">${money(rtot, false)}/mo · ${money(rtot * 12, false)}/yr</span></div>`;
-  h += rc.length
-    ? `<div class="card tablewrap"><table class="mt"><tr><th>Charge</th><th>Monthly</th><th>Yearly</th></tr>${rc.map((r) => `<tr class="click" data-a="searchfor" data-q="${esc(r.name)}"><td>${esc(r.name)} <span class="sub">${esc(r.cat || '')}</span></td><td class="num">${money(r.monthly)}</td><td class="num">${money(r.monthly * 12, false)}</td></tr>`).join('')}</table></div>`
-    : `<div class="card empty">No repeating charges found in the last few months.</div>`;
+  const charges = monthlyCharges();
+  const total = charges.reduce((sum, c) => sum + c.monthly, 0);
+  h += `<div class="h4"><h3>Monthly charges</h3>${charges.length ? `<span class="note num">${money(total, false)}/mo · ${money(total * 12, false)}/yr</span>` : ''}</div>`;
+  h += listHTML(
+    'charges',
+    charges.map((c) => ({
+      attrs: `data-a="searchfor" data-q="${esc(c.name)}"`,
+      color: catBy(c.cat)?.color,
+      name: c.name,
+      sub: `${esc(c.cat)} · ${money(c.monthly * 12, false)} a year`,
+      value: money(c.monthly),
+    })),
+    'Nothing has come once a month for the last few months.',
+  );
   h += `</div></div>`;
   const sm = smallStats();
-  h += `<div class="h4"><h3>Small purchases</h3><span class="note">under ${money(SMALL, false)} each</span></div><div class="kpis"><div class="card stat"><span class="l">This month</span><span class="v">${money(sm.tot, false)}</span><span class="s">${sm.n} purchases</span></div><div class="card stat"><span class="l">Usual month</span><span class="v">${money(sm.avg, false)}</span><span class="s">last 6 months</span></div><div class="card stat"><span class="l">Per year</span><span class="v">${money(sm.avg * 12, false)}</span><span class="s">at that rate</span></div></div>`;
+  h += `<div class="h4"><h3>Small purchases</h3><span class="note">under ${money(SMALL, false)} each</span></div><div class="card trio"><div><span class="l">${MON[+curYm().slice(5) - 1]} so far</span><span class="v num">${money(sm.tot, false)}</span><span class="s">${sm.n} purchase${sm.n === 1 ? '' : 's'}</span></div><div><span class="l">Usual</span><span class="v num">${money(sm.avg, false)}</span><span class="s">a month</span></div><div><span class="l">A year</span><span class="v num">${money(sm.avg * 12, false)}</span><span class="s">at that rate</span></div></div>`;
   return h;
 }
 

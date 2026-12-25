@@ -1,7 +1,7 @@
 // Interactive line and bar charts, drawn as SVG.
 import { expCats, firstYm } from './calc.js';
 import { CHARTS } from './chartCards.js';
-import { $, closest, esc } from './dom.js';
+import { $, closest, esc, isPhone } from './dom.js';
 import { kfmt, mName, money, shiftMonth } from './format.js';
 import { EXPAND } from './icons.js';
 import { closeOv, openOv } from './overlays.js';
@@ -26,13 +26,13 @@ function chartW(big) {
   const m = $('#main');
   let base = (m && m.clientWidth) || vw;
   if (big) base = Math.min(base, 1000);
-  return Math.round(Math.max(290, Math.min(1400, base - 34)));
+  return Math.round(Math.max(240, Math.min(1400, base - 34)));
 }
 
 function frame(o, vis) {
   const W = chartW(o.h > 260),
     H = o.h || 220,
-    L = 46,
+    L = isPhone() ? 38 : 46,
     R = 10,
     T = 12,
     B = 26;
@@ -100,9 +100,10 @@ export function lineChart(o) {
           : `<polyline data-s="${esc(se.k)}" points="${p.join(' ')}" fill="none" style="stroke:${se.color}" stroke-width="${se.w || 2}"${se.dash ? ' stroke-dasharray="5 5"' : ''} stroke-linecap="round" stroke-linejoin="round"/>`;
     });
   });
-  s += `<line class="xh" x1="0" x2="0" y1="${f.T}" y2="${f.T + f.ph}" visibility="hidden"/><g class="dots"></g></svg>`;
-  charts[id] = { type: 'line', o, vis, x, f, n };
-  return `<div class="ichart${o.drill ? ' pickable' : ''}" data-id="${id}"${o.drill ? ' data-a="chartpick"' : ''}>${s}<div class="tip" hidden></div></div>`;
+  const c = (charts[id] = { type: 'line', o, vis, x, f, n });
+  const at = firstShown(c);
+  s += `<line class="xh" x1="${at < 0 ? 0 : x(at)}" x2="${at < 0 ? 0 : x(at)}" y1="${f.T}" y2="${f.T + f.ph}" visibility="${at < 0 ? 'hidden' : 'visible'}"/><g class="dots">${at < 0 ? '' : dotsHTML(c, at)}</g></svg>`;
+  return chartBox(id, s, o.drill, at);
 }
 
 export function barChart(o) {
@@ -113,8 +114,12 @@ export function barChart(o) {
   const n = o.labels.length;
   const bw = f.pw / n;
   const x = (i) => f.L + (i + 0.5) * bw;
+  const c = (charts[id] = { type: 'bar', o, vis, x, f, n, bw });
+  const at = firstShown(c);
   let s =
-    f.s + `<rect class="band" x="0" y="${f.T}" width="0" height="${f.ph}" visibility="hidden"/>` + xLabels(o, f, x);
+    f.s +
+    `<rect class="band" x="${at < 0 ? 0 : (f.L + at * bw).toFixed(1)}" y="${f.T}" width="${at < 0 ? 0 : bw.toFixed(1)}" height="${f.ph}" visibility="${at < 0 ? 'hidden' : 'visible'}"/>` +
+    xLabels(o, f, x);
   const gw = Math.min(bw * 0.74, 46),
     w = gw / Math.max(1, vis.length);
   vis.forEach((se, j) =>
@@ -122,14 +127,63 @@ export function barChart(o) {
       if (v == null) return;
       const y0 = f.y(0),
         y1 = f.y(v);
-      const sel = o.sel === i;
+      const sel = o.sel === i || at >= 0;
       s += `<rect data-s="${esc(se.k)}" x="${(x(i) - gw / 2 + j * w + 0.5).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${Math.max(1, w - 1).toFixed(1)}" height="${Math.max(0, Math.abs(y1 - y0)).toFixed(1)}" rx="2" style="fill:${se.color}" opacity="${se.op != null ? se.op : o.sel == null || sel ? 1 : 0.5}"/>`;
     }),
   );
   s += `</svg>`;
-  charts[id] = { type: 'bar', o, vis, x, f, n, bw };
-  const clk = o.pick || o.drill;
-  return `<div class="ichart${clk ? ' pickable' : ''}" data-id="${id}"${clk ? ' data-a="chartpick"' : ''}>${s}<div class="tip" hidden></div></div>`;
+  return chartBox(id, s, o.pick || o.drill, at);
+}
+
+// On a phone a finger covers the chart and a floating box covers the rest, so the numbers have their own
+// place underneath. They start on the latest month, follow a finger sliding sideways, and stay put.
+
+/** Where a chart on a phone starts: the last point that has a value. -1 anywhere else. */
+function firstShown(c) {
+  if (!isPhone()) return -1;
+  const start = c.o.start ?? c.o.sel ?? -1;
+  if (start >= 0) return (c.lastI = start);
+  for (let i = c.n - 1; i > 0; i--) if (c.vis[0]?.vals[i] != null) return (c.lastI = i);
+  return (c.lastI = 0);
+}
+
+function chartBox(id, svg, opens, at) {
+  const phone = at >= 0;
+  const press = opens && !phone; // on a phone the button under the chart opens the point instead
+  return (
+    `<div class="ichart${press ? ' pickable' : ''}" data-id="${id}"${press ? ' data-a="chartpick"' : ''}>${svg}<div class="tip" hidden></div></div>` +
+    (phone ? `<div class="read">${readHTML(charts[id], id, at)}</div>` : '')
+  );
+}
+
+const readOf = (w) => /** @type {HTMLElement} */ (w.nextElementSibling?.matches('.read') ? w.nextElementSibling : null);
+
+function dotsHTML(c, i, hl = null) {
+  return c.vis
+    .map((s) => {
+      const v = s.vals[i];
+      return v == null
+        ? ''
+        : `<circle cx="${c.x(i).toFixed(1)}" cy="${c.f.y(v).toFixed(1)}" r="${s.k === hl ? 5 : 3.5}" style="fill:${s.color};stroke:var(--surface);stroke-width:2"/>`;
+    })
+    .join('');
+}
+
+const pointName = (c, i) => esc(c.o.tips ? c.o.tips[i] : c.o.labels[i]);
+
+function readHTML(c, id, i) {
+  const fm = c.o.tfmt || ((v) => money(v));
+  const opens = c.o.drill ? 'Transactions' : c.o.pick ? 'Open month' : '';
+  return (
+    `<div class="read-h"><b>${pointName(c, i)}</b>${opens ? `<button class="btn sm" data-a="chartopen" data-id="${id}">${opens} ›</button>` : ''}</div>` +
+    c.vis
+      .map(
+        (s) =>
+          `<div class="r"><span><i class="dot" style="background:${s.color};opacity:${s.op ?? 1}"></i>${esc(s.name)}</span><span class="num">${s.vals[i] == null ? '–' : fm(s.vals[i])}</span></div>`,
+      )
+      .join('') +
+    (c.o.extra ? c.o.extra(i) : '')
+  );
 }
 
 function showTip(w, e) {
@@ -147,10 +201,12 @@ function showTip(w, e) {
         : Math.round((vx - c.f.L) / (c.f.pw / (c.n - 1)))
       : Math.floor((vx - c.f.L) / c.bw);
   const i = Math.max(0, Math.min(c.n - 1, i0));
+  const read = readOf(w);
+  if (read && c.lastI === i) return;
   c.prevI = c.lastI;
   c.lastI = i;
   let hl = null;
-  if (c.type === 'line') {
+  if (c.type === 'line' && !read) {
     let best = 22;
     c.vis.forEach((s) => {
       const v = s.vals[i];
@@ -170,14 +226,7 @@ function showTip(w, e) {
     xh.setAttribute('x1', c.x(i));
     xh.setAttribute('x2', c.x(i));
     xh.setAttribute('visibility', 'visible');
-    svg.querySelector('.dots').innerHTML = c.vis
-      .map((s) => {
-        const v = s.vals[i];
-        return v == null
-          ? ''
-          : `<circle cx="${c.x(i).toFixed(1)}" cy="${c.f.y(v).toFixed(1)}" r="${s.k === hl ? 5 : 3.5}" style="fill:${s.color};stroke:var(--surface);stroke-width:2"/>`;
-      })
-      .join('');
+    svg.querySelector('.dots').innerHTML = dotsHTML(c, i, hl);
     svg.querySelectorAll('[data-s]').forEach((p) => {
       p.style.opacity = hl && p.dataset.s !== hl ? '.18' : '';
     });
@@ -186,6 +235,10 @@ function showTip(w, e) {
     b.setAttribute('x', (c.f.L + i * c.bw).toFixed(1));
     b.setAttribute('width', c.bw.toFixed(1));
     b.setAttribute('visibility', 'visible');
+  }
+  if (read) {
+    read.innerHTML = readHTML(c, w.dataset.id, i);
+    return;
   }
   const rows = c.vis.map((s) => ({ s, v: s.vals[i] })).filter((q) => q.v != null);
   if (c.type === 'line') rows.sort((a, b) => b.v - a.v);
@@ -196,7 +249,7 @@ function showTip(w, e) {
   const fm = c.o.tfmt || ((v) => money(v));
   const tip = w.querySelector('.tip');
   tip.innerHTML =
-    `<div class="t">${esc(c.o.tips ? c.o.tips[i] : c.o.labels[i])}</div>` +
+    `<div class="t">${pointName(c, i)}</div>` +
     rows
       .slice(0, 12)
       .map(
@@ -218,6 +271,7 @@ function showTip(w, e) {
 }
 
 function hideTip(w) {
+  if (readOf(w)) return;
   const svg = w.querySelector('svg');
   if (!svg) return;
   const t = w.querySelector('.tip');
@@ -296,6 +350,20 @@ export function overlaySel(ch, ms) {
     .join('')}</select></label>`;
 }
 
+/** Open what is behind the chosen point: its transactions, or that month. */
+function openPoint(c) {
+  if (c.o.drill) {
+    c.o.drill(c.lastI, c.lastHl, c.vis);
+    return;
+  }
+  ui.month = c.o.pick[c.lastI];
+  ui.tab = 'overview';
+  ui.ovr = 'm';
+  closeOv();
+  refresh();
+  window.scrollTo(0, 0);
+}
+
 /** What each data-a button does. */
 export const actions = {
   chartpick({ el }) {
@@ -305,16 +373,19 @@ export const actions = {
       c.prevI = c.lastI;
       return;
     }
-    if (c.o.drill) {
-      c.o.drill(c.lastI, c.lastHl, c.vis);
-      return;
-    }
-    ui.month = c.o.pick[c.lastI];
-    ui.tab = 'overview';
-    ui.ovr = 'm';
-    closeOv();
-    refresh();
-    window.scrollTo(0, 0);
+    openPoint(c);
+  },
+  chartopen({ el }) {
+    const c = charts[el.dataset.id];
+    if (c) openPoint(c);
+  },
+  /** One category at a time, on a phone. */
+  chartfocus({ el }) {
+    ui.focusCat = el.dataset.c;
+    const row = el.parentElement.scrollLeft;
+    redrawCharts();
+    const again = $('.chbody .lg.one');
+    if (again) again.scrollLeft = row;
   },
   expand({ el }) {
     openOv('chart', el.dataset.chart);
@@ -336,10 +407,17 @@ export const actions = {
 };
 
 export function listen() {
+  // sliding along a chart picks a point; starting to scroll the page over one doesn't
+  let press = null;
   document.addEventListener(
     'pointermove',
     (e) => {
       const w = closest(e, '.ichart');
+      if (w && e.pointerType === 'touch' && readOf(w)) {
+        if (press && !press.sliding) press.sliding = Math.abs(e.clientX - press.x) > 6;
+        if (press?.sliding) showTip(w, e);
+        return;
+      }
       if (w) showTip(w, e);
       else if (ui.activeChart) {
         hideTip(ui.activeChart);
@@ -351,12 +429,20 @@ export function listen() {
   document.addEventListener('pointerdown', (e) => {
     lastPtr = e.pointerType || 'mouse';
     const w = closest(e, '.ichart');
+    press = { x: e.clientX, sliding: false };
+    if (w && readOf(w) && lastPtr === 'touch') return;
     if (w) showTip(w, e);
     else if (ui.activeChart) {
       hideTip(ui.activeChart);
       ui.activeChart = null;
     }
   });
+  document.addEventListener('pointerup', (e) => {
+    const w = closest(e, '.ichart');
+    if (w && readOf(w)) showTip(w, e);
+    press = null;
+  });
+  document.addEventListener('pointercancel', () => (press = null));
   /** Pointing at a name in the legend fades the other lines. */
   const highlight = (e, on) => {
     const button = closest(e, '.lg button[data-s]');
