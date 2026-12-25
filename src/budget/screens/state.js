@@ -23,6 +23,9 @@ export function needsAccount(reason) {
 /** The person's budget, as last read from the backend. */
 export const data = {
   debts: [],
+  /** Project budgets, as Projects.all() in ../projects.js gives them. */
+  projects: [],
+  receiptsWaiting: { ids: [], problem: '' },
   setupDone: true,
   prefs: {},
   budgetStart: '',

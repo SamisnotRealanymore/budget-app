@@ -4,6 +4,7 @@ import '@fontsource-variable/plus-jakarta-sans';
 import './styles/app.css';
 import './styles/auth.css';
 import './styles/stone.css';
+import './styles/projects.css';
 import './styles/themes.css';
 import './styles/motion.css';
 import * as inbox from './alerts/inbox.js';
@@ -196,6 +197,7 @@ async function unsavedChanges(account) {
   if (!store) return account ? countUnsaved(account.userId || account.id) : 0;
   try {
     await store.sync();
+    await store.files.flush();
   } catch (e) {
     console.warn('Saving before sign-out failed', e);
   }

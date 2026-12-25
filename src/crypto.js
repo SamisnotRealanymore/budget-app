@@ -183,6 +183,14 @@ export function decryptRecord(dataKey, userId, id, sealed) {
   return JSON.parse(s().to_string(open(dataKey, sealed, `rec/${userId}/${id}`)));
 }
 
+// ---- receipts: photos and PDFs, bound to their owner and id in the same way
+export function encryptFile(dataKey, label, bytes) {
+  return seal(dataKey, bytes, label);
+}
+export function decryptFile(dataKey, label, sealed) {
+  return open(dataKey, sealed, label);
+}
+
 // ---- bank alerts: anyone with the public key can lock; only the owner can open.
 export function sealAlert(publicKeyB64, text) {
   return toB64(s().crypto_box_seal(utf8(text), fromB64(publicKeyB64)));

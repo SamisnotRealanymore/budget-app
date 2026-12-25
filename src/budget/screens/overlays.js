@@ -9,6 +9,7 @@ import { mName, mShort, shiftMonth } from './format.js';
 import { goalDetailHTML } from './goals.js';
 import { BACK, CLOSE } from './icons.js';
 import { rangeChips } from './insights.js';
+import { lineHTML, lineTitle, projectHTML, projectTitle } from './projects.js';
 import { reportHTML } from './report.js';
 import { ui } from './state.js';
 import { bindImport, importHTML } from './statementImport.js';
@@ -71,6 +72,14 @@ export function drawOv() {
     const ym = o.arg;
     title = mName(ym) + ' report';
     body = `<div class="crumbs"><button class="btn sm" data-a="rpmonth" data-m="${shiftMonth(ym, -1)}" aria-label="Previous month">‹ ${mShort(shiftMonth(ym, -1))}</button><span class="sp"></span>${ym < curYm() ? `<button class="btn sm" data-a="rpmonth" data-m="${shiftMonth(ym, 1)}" aria-label="Next month">${mShort(shiftMonth(ym, 1))} ›</button>` : ''}</div>${ym === curYm() ? `<p class="hint">This month isn't over yet, so the numbers are so far.</p>` : ''}${reportHTML(ym)}<div class="rdl"><button class="btn primary" data-a="rpdl" data-m="${ym}">Download report</button><button class="btn" data-a="rpcsv" data-m="${ym}">Download as spreadsheet (CSV)</button></div><p class="sub">Downloads are not encrypted: keep them somewhere private. Open the report and use Print to save it as a PDF.</p>`;
+  }
+  if (o.type === 'project') {
+    title = projectTitle(o.arg);
+    body = projectHTML(o.arg);
+  }
+  if (o.type === 'pjline') {
+    title = lineTitle(o.arg);
+    body = lineHTML(o.arg);
   }
   if (o.type === 'drill') {
     title = drillTitle(o.arg);

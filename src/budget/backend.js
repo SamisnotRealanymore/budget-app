@@ -12,10 +12,12 @@
 //   goal     { name, target, monthly, due, start }
 //   debt     { name, balance, asOf: 'YYYY-MM-DD', rate, min, due: day of month, cat }  (cat: the budget category its payments go to)
 //   settings { accounts: [], budgetStart: 'YYYY-MM' }           (id derived)
+// Project budgets have their own kinds, in projects.js.
 import { MAX_AMOUNT, roundCents as money } from './money.js';
 import { derivedId } from '../crypto.js';
 import { mergeRecord } from '../merge.js';
 import { newId } from '../store.js';
+import { PROJECT_OPS, Projects, isProjectRecord } from './projects.js';
 import { clean as cleanPrefs } from '../theme.js';
 
 const TYPES = ['expense', 'income', 'savings'];
@@ -133,6 +135,7 @@ const STARTER = {
 export class Backend {
   constructor(store) {
     this.store = store;
+    this.projects = new Projects(store);
   }
 
   id(label) {
@@ -297,6 +300,8 @@ export class Backend {
       trash,
       slots,
       debts,
+      projects: this.projects.all(),
+      receiptsWaiting: { ids: [...(this.store.files?.waiting.keys() || [])], problem: this.store.files?.problem || '' },
       setupDone: !!st.setupDone || this.txs().length > 0,
     };
   }
@@ -804,11 +809,14 @@ export class Backend {
   }
 
   // ------------------------------------------------------------ bring over the Google Sheet
-  /** Replace everything with what was read from the Sheet (see sheetImport.js). Keeps theme settings. */
+  /** Replace everything with what was read from the Sheet (see sheetImport.js). Keeps theme settings and projects. */
   async replaceWithSheet(plan) {
     if (!plan || !Array.isArray(plan.tx) || !Array.isArray(plan.cats)) fail('Nothing to import.');
     const keep = this.settings();
-    const removes = [...this.store.items.keys()];
+    const removes = this.store
+      .all()
+      .filter((r) => !isProjectRecord(r))
+      .map((r) => r.id);
     const puts = [];
     const now = Date.now();
     puts.push({
@@ -1167,9 +1175,10 @@ export class Backend {
       'saveDebt',
       'deleteDebt',
     ];
-    if (!ops.includes(fn)) return Promise.reject(new Error('Unknown action ' + fn));
+    const owner = PROJECT_OPS.includes(fn) ? this.projects : ops.includes(fn) ? this : null;
+    if (!owner) return Promise.reject(new Error('Unknown action ' + fn));
     try {
-      return Promise.resolve(this[fn](...(args || [])));
+      return Promise.resolve(owner[fn](...(args || [])));
     } catch (e) {
       return Promise.reject(e);
     }
