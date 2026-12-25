@@ -39,6 +39,8 @@ function ingest(d) {
     { g: 'Transfers', k: 'transfer' },
   ];
   data.debts = d.debts || [];
+  data.projects = d.projects || [];
+  data.receiptsWaiting = d.receiptsWaiting || { ids: [], problem: '' };
   data.setupDone = d.setupDone !== false;
   data.cats = d.cats.map((c, i) => ({
     name: c.name,
@@ -351,6 +353,12 @@ function undo() {
   }
   if (u.restore) {
     restoreTrash(u.restore, 'Undone');
+    after();
+    return;
+  }
+  if (u.call) {
+    enqueue(...u.call, () => resync(true));
+    toast('Undone');
     after();
     return;
   }

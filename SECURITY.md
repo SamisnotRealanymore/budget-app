@@ -50,6 +50,15 @@ Each person runs their own copy of a small Apps Script in their own Google accou
 - The script sends the locked alert to `drop_alert(token, sealed)`. The **drop-off token** (32 random bytes) is in the script only; the server keeps just its SHA-256. The token can only add sealed alerts for that one person: anonymous callers have no access to `alert_inbox` or `alert_tokens`, and an inbox holds at most 1000 waiting alerts. The token is kept encrypted in the person's own data, so making the script again reuses it; Turn off deletes it, which switches the old script off. After each run the script calls `alert_checkin(token, error)`, which only records when it last ran and its last error (300 characters max), so Settings can show whether pickup is working. The owner can read but not change those two fields.
 - The app opens waiting alerts on the device, reads them (`src/alerts/parse.js`), adds each transaction under an id derived from its Gmail message id (so the same alert can never be added twice), and deletes the sealed copies from the server.
 
+## Receipts (`src/receipts/`)
+
+- A receipt is read **on the device**: photos with Tesseract and PDFs with pdf.js, both served from this site with everything they need. The picture is never sent to a reading service.
+- Each file is encrypted with the data key on the device, tied to its owner and its own id, before it is saved or uploaded. The server sees its size and when it was saved, not its name, type or contents.
+- Files can only be added or removed through `save_receipt` and `delete_receipts`, which need the proof of the data key. The owner can read only their own.
+- A receipt added without a connection waits on the device, encrypted, and is sent later. Signing out says so first if one is still waiting.
+- Each file, each account and the whole table have a size limit, to protect the shared free tier.
+- The backup download holds records only. A project's own download holds its receipts, and those files are **not** encrypted: they are ordinary pictures and PDFs, for handing on.
+
 ## Server (`supabase/migrations/`)
 
 - `keyrings` and `records` have row level security enabled **and forced**; policies only match `user_id = auth.uid()`.
@@ -71,6 +80,7 @@ Each person runs their own copy of a small Apps Script in their own Google accou
 - `tests/alerts.test.js`: runs the real Gmail script with a stand-in Google; checks only the owner can open what it sends, it never resends, it asks only for read-only Gmail; the email reader; adding alerts once.
 - `tests/db/security.test.js`: RLS on every table, the alert drop-off (token only adds, can't read, wrong or replaced tokens refused), anon has no access, user A can't read, change, insert into, or delete from user B's data, server-assigned revisions, cascade delete.
 - `tests/api/api-security.test.js`: the same through the real Supabase API, plus "the server never receives the password or plaintext".
+- `tests/receipts.test.js`, `tests/projects.test.js`: encrypted files, waiting without a connection, reading totals and dates, and the project download.
 - `tests/store.test.js`, `tests/merge.test.js`: two devices editing at once, lost connections, and combining edits.
 - `tests/backend.test.js`, `tests/calc.test.js`, `tests/money.test.js`, `tests/csv.test.js`: the budget logic that runs on the device (budgets, goals, trash, amounts to the cent, imports that never count a purchase twice).
 - `tests/trial.test.js`: the sample budget is complete and up to date on any day of the month.

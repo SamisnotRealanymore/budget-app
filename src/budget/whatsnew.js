@@ -2,6 +2,15 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
+    v: '2026-12-25.3',
+    title: 'Projects, with receipts',
+    items: [
+      'New: Menu → Projects. Give an album, a trip or a renovation its own budget, apart from your monthly one.',
+      'Take a photo of a receipt, or add a PDF, and the app fills in the amount, date and shop for you to check. It is read on your own device and stored encrypted.',
+      'Download a project as one file: spreadsheets, plus every receipt sorted into folders.',
+    ],
+  },
+  {
     v: '2026-12-25.1',
     title: 'A better swipe back, and tidier phone screens',
     items: [

@@ -18,6 +18,9 @@ import * as newsScreen from './news.js';
 import * as overlaysScreen from './overlays.js';
 import * as overviewScreen from './overview.js';
 import * as pickerScreen from './picker.js';
+import * as projectExportScreen from './projectExport.js';
+import * as projectFormsScreen from './projectForms.js';
+import * as projectsScreen from './projects.js';
 import * as reportScreen from './report.js';
 import * as settingsScreen from './settings.js';
 import * as setupScreen from './setup.js';
@@ -52,6 +55,9 @@ const SCREENS = [
   overlaysScreen,
   overviewScreen,
   pickerScreen,
+  projectExportScreen,
+  projectFormsScreen,
+  projectsScreen,
   reportScreen,
   settingsScreen,
   setupScreen,

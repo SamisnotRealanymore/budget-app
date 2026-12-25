@@ -22,15 +22,33 @@ const FIELDS = {
   balance: 'Balance',
   rate: 'Interest rate',
   min: 'Minimum payment',
+  total: 'Money for the project',
+  planned: 'Planned',
+  approved: 'Approved amount',
+  from: 'Starts',
+  until: 'Ends',
 };
-const MONEY = new Set(['amount', 'def', 'target', 'monthly', 'start', 'balance', 'min']);
+const MONEY = new Set([
+  'amount',
+  'def',
+  'target',
+  'monthly',
+  'start',
+  'balance',
+  'min',
+  'total',
+  'planned',
+  'approved',
+]);
 
 const titleOf = (v) =>
   v.kind === 'tx'
     ? `${v.desc || v.bank || 'Transaction'}, ${dName(v.date)}`
     : v.kind === 'budget'
       ? `Budget for ${v.month}`
-      : v.name || 'Settings';
+      : v.kind === 'pspend'
+        ? `${v.desc || 'Project spending'}, ${dName(v.date)}`
+        : v.name || 'Settings';
 
 const show = (field, value) => {
   if (value === undefined || value === '' || value === null) return 'nothing';

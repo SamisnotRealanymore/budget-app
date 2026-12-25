@@ -16,6 +16,7 @@ import { renderInsights } from './insights.js';
 import { updHist } from './nav.js';
 import { closeLayer, closeOv, drawOv } from './overlays.js';
 import { renderOverview } from './overview.js';
+import { renderProjects } from './projects.js';
 import { renderSettings } from './settings.js';
 import { PAGE_SIZE, data, ui, undoStack } from './state.js';
 import { resync, setStatus } from './sync.js';
@@ -62,6 +63,7 @@ export function renderSide() {
      )
      .join('')}</nav>
    <nav class="side-nav side-tools" aria-label="Manage">${[
+     ['projects', 'Projects'],
      ['debt', 'Debt'],
      ['trash', 'Trash'],
    ]
@@ -110,6 +112,7 @@ export function refresh() {
       budget: renderBudget,
       insights: renderInsights,
       goals: renderGoals,
+      projects: renderProjects,
       debt: renderDebt,
       trash: renderTrash,
       settings: renderSettings,
@@ -141,6 +144,7 @@ function openDrawer() {
    <button data-a="add">${ICONS.add}<span>Add a transaction</span></button>
    ${undoStack.length ? `<button data-a="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo: ${esc(undoStack[undoStack.length - 1].msg || 'last change')}</span></button>` : ''}
    <button data-a="find">${ICONS.search}<span>Search</span></button>
+   <button data-a="tab" data-t="projects">${ICONS.projects}<span>Projects</span></button>
    <button data-a="tab" data-t="debt">${ICONS.debt}<span>Debt</span></button>
    <button data-a="report">${ICONS.report}<span>Monthly report</span></button>
    <button data-a="tab" data-t="trash">${ICONS.trash}<span>Trash</span>${data.trash.length ? `<span class="cnt">${data.trash.length}</span>` : ''}</button>
