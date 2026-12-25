@@ -4,13 +4,15 @@ import { $, closest, isDesk } from './dom.js';
 import { openEdit } from './editor.js';
 import { drawFind, find, openFind } from './find.js';
 import { STANDALONE } from './install.js';
-import { backOv, closeLayer, closeOv } from './overlays.js';
+import { backOv, closeLayer, closeOv, pageBehind } from './overlays.js';
 import { closeSideOverlay, refresh } from './shell.js';
 import { PAGE_SIZE, ui } from './state.js';
+import { listenForSwipes } from './swipe.js';
+import { pauseMotion } from '../../motion.js';
 
 const navHistory = { back: [], fwd: [] };
 let navPre = null;
-export const snapNav = () =>
+const describeNav = () =>
   JSON.stringify({
     tab: ui.tab,
     month: ui.month,
@@ -20,8 +22,14 @@ export const snapNav = () =>
     bview: ui.bview,
     act: ui.tab === 'activity' ? ui.act : null,
   });
-function setNav(js) {
-  const o = JSON.parse(js);
+
+/** How many screens back a picture is kept, for swiping back to it. */
+const PICTURES = 8;
+/** Where the person is now, how it looks and how far it is scrolled. Take it before going somewhere else. */
+export const snapNav = () => ({ nav: describeNav(), picture: [...$('#main').children], y: window.scrollY });
+
+function setNav({ nav, y }) {
+  const o = JSON.parse(nav);
   ui.tab = o.tab;
   ui.month = o.month;
   ui.ovr = o.ovr;
@@ -35,7 +43,7 @@ function setNav(js) {
   closeOv();
   closeLayer();
   refresh();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, y); // back to where they were on it
 }
 
 function goHist(d) {
@@ -56,9 +64,10 @@ export function updHist() {
 
 export function noteNav(pre) {
   if (!ui.loaded || pre == null) return;
-  const now = snapNav();
-  if (now !== pre) {
+  if (describeNav() !== pre.nav) {
     navHistory.back.push(pre);
+    const old = navHistory.back.at(-1 - PICTURES);
+    if (old) old.picture = undefined;
     if (navHistory.back.length > 60) navHistory.back.shift();
     navHistory.fwd.length = 0;
     if (!STANDALONE) {
@@ -75,6 +84,8 @@ export function noteNav(pre) {
 }
 
 let pushedStates = 0;
+/** The app's own back button was pressed, not the browser's. */
+let ownBack = false;
 function doBack() {
   if (isAsking()) {
     closeConfirm();
@@ -98,8 +109,10 @@ function doBack() {
 /** What each data-a button does. */
 export const actions = {
   back() {
-    if (pushedStates > 0) history.back();
-    else goHist(-1);
+    if (pushedStates > 0) {
+      ownBack = true;
+      history.back();
+    } else goHist(-1);
   },
   fwd() {
     goHist(1);
@@ -107,61 +120,25 @@ export const actions = {
 };
 
 export function listen() {
-  addEventListener('popstate', () => {
+  addEventListener('popstate', (e) => {
     if (pushedStates > 0) pushedStates--;
-    if (ui.loaded) doBack();
+    // Safari's own swipe has already moved the page: moving it again would show it twice
+    const alreadyMoved = e.hasUAVisualTransition || (!ownBack && matchMedia('(pointer: coarse)').matches);
+    ownBack = false;
+    if (!ui.loaded) return;
+    if (alreadyMoved) pauseMotion(doBack);
+    else doBack();
   });
-  {
-    let sx = 0,
-      sy = 0,
-      on = false,
-      dx = 0;
-    const sh = () => $('#shell');
-    document.addEventListener(
-      'touchstart',
-      (e) => {
-        const t = e.touches[0];
-        on = STANDALONE && ui.loaded && e.touches.length === 1 && t.clientX <= 24;
-        sx = t.clientX;
-        sy = t.clientY;
-        dx = 0;
+  if (STANDALONE)
+    listenForSwipes({
+      covered: () => !ui.loaded || isAsking() || !!$('#layer').innerHTML,
+      behind() {
+        if (ui.ov) return { moves: 'page', ...pageBehind() };
+        const before = navHistory.back.at(-1);
+        return before ? { moves: 'screen', picture: before.picture, y: before.y } : null;
       },
-      { passive: true },
-    );
-    document.addEventListener(
-      'touchmove',
-      (e) => {
-        if (!on) return;
-        const t = e.touches[0];
-        dx = t.clientX - sx;
-        if (Math.abs(t.clientY - sy) > Math.max(40, dx)) {
-          on = false;
-          const el = sh();
-          if (el) el.style.transform = '';
-          return;
-        }
-        const el = sh();
-        if (el && dx > 0) {
-          el.style.transition = 'none';
-          el.style.transform = `translateX(${Math.min(dx * 0.4, 60)}px)`;
-        }
-      },
-      { passive: true },
-    );
-    document.addEventListener(
-      'touchend',
-      () => {
-        const el = sh();
-        if (el) {
-          el.style.transition = 'transform .18s ease';
-          el.style.transform = '';
-        }
-        if (on && dx > 70) doBack();
-        on = false;
-      },
-      { passive: true },
-    );
-  }
+      back: doBack,
+    });
   document.addEventListener(
     'click',
     (e) => {

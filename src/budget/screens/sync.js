@@ -162,7 +162,13 @@ let scrollT = null;
 const scrolling = () => Date.now() - lastScroll < 900;
 export function busyUI() {
   const a = document.activeElement;
-  return isAsking() || !!$('#layer').innerHTML || (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || scrolling();
+  return (
+    isAsking() ||
+    !!$('#layer').innerHTML ||
+    !!$('.swiping') ||
+    (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) ||
+    scrolling()
+  );
 }
 
 export function resync(force) {
