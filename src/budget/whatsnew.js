@@ -2,6 +2,17 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
+    v: '2026-12-25.4',
+    title: 'Insights, made for your phone',
+    items: [
+      'Insights opens on a new Month page: how much is safe to spend until Sunday with your bills kept aside, which bills are coming in the next 30 days, and how this month compares with a usual one.',
+      'It also points out purchases worth checking, like the same charge twice, and has a calendar that shows what you spent each day.',
+      'Under Changes, “Try a cut” shows what spending less on something is worth in a year and how much sooner you’d reach a goal.',
+      'On a phone, slide your finger along a chart and the numbers show underneath. All five pages fit across the screen, and tables are now easy-to-tap lists.',
+      'With only a few months of history, categories no longer look like they went up when they didn’t.',
+    ],
+  },
+  {
     v: '2026-12-25.3',
     title: 'Projects, with receipts',
     items: [

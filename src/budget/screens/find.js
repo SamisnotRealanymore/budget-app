@@ -73,7 +73,7 @@ function findResults(q) {
       }),
     ],
     [
-      'Compare with last year',
+      'Compare with another month or year',
       '',
       go(() => {
         ui.tab = 'insights';

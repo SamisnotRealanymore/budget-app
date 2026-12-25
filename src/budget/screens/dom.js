@@ -10,6 +10,8 @@ let toastTimer = null;
 
 export const isDesk = () =>
   window.matchMedia ? window.matchMedia('(min-width:1000px)').matches : window.innerWidth >= 1000;
+/** A phone held upright: charts show their numbers underneath instead of in a floating box. */
+export const isPhone = () => window.matchMedia('(max-width: 640px)').matches;
 /** @returns {any} the first match; the caller knows which element its selector finds */
 export const $ = (s) => document.querySelector(s);
 /** The nearest matching element around an event's target, or null. @returns {HTMLElement | null} */

@@ -14,7 +14,7 @@ import {
   stats,
 } from './calc.js';
 import { barChart, chgPct, hiddenSet, legendHTML, lineChart, ovK, ovYears, overlaySel, tickLabel } from './charts.js';
-import { esc } from './dom.js';
+import { esc, isPhone } from './dom.js';
 import { openDrill } from './drill.js';
 import { mName, mShort, money, pct, shiftMonth } from './format.js';
 import { data, ui } from './state.js';
@@ -22,7 +22,8 @@ import { data, ui } from './state.js';
 export const CHARTS = {
   cashflow: {
     title: 'Spending vs income',
-    sub: () => `${rangeMonths().length} months to ${mShort(ui.month)} · click a month to see its transactions`,
+    sub: () =>
+      `${rangeMonths().length} months to ${mShort(ui.month)}${isPhone() ? '' : ' · click a month to see its transactions'}`,
     render(big) {
       const ms = rangeMonths();
       const sp = ms.map((ym) => stats(ym).spent),
@@ -71,10 +72,10 @@ export const CHARTS = {
   },
   cattrend: {
     title: 'Categories over time',
-    sub: () => 'Tap a name to show or hide it · click a month to see its transactions',
+    sub: () => (isPhone() ? '' : 'Click a name to show or hide it, or a month to see its transactions'),
     render(big) {
       const ms = rangeMonths();
-      const series = expCats()
+      let series = expCats()
         .map((c) => ({ k: c.name, name: c.name, color: c.color, vals: ms.map((ym) => catSpent(ym, c.name)) }))
         .filter((s) => s.vals.some((v) => v));
       if (!ui.hiddenInit && series.length) {
@@ -86,6 +87,11 @@ export const CHARTS = {
         });
       }
       if (!series.length) return `<div class="sub">No spending in this period.</div>`;
+      // a dozen lines can't be told apart on a phone: one category at a time there, all of them full screen
+      const one = isPhone() && !big;
+      // what someone decides on day by day comes first, then the fixed bills
+      const names = [...series].sort((a, b) => +isFixedCat(a.k) - +isFixedCat(b.k) || avg(b.vals) - avg(a.vals));
+      if (one) series = [names.find((s) => s.k === ui.focusCat) || names[0]];
       const k = ovK('cattrend', ms),
         yl = k ? ovYears(ms, k) : '';
       const back = (ym) => shiftMonth(ym, -12 * k);
@@ -103,10 +109,19 @@ export const CHARTS = {
           )
         : series;
       return (
-        `<div class="chtools">${legendHTML('cattrend', series, `<button class="lgx" data-a="lgall" data-key="cattrend">All</button><button class="lgx" data-a="lgnone" data-key="cattrend">None</button>`)}${overlaySel('cattrend', ms)}</div>` +
+        `<div class="chtools">${
+          one
+            ? `<div class="lg one" role="group" aria-label="Category">${names.map((s) => `<button data-a="chartfocus" data-c="${esc(s.k)}" aria-pressed="${s.k === series[0].k}"><i class="dot" style="background:${s.color}"></i>${esc(s.name)}</button>`).join('')}</div>`
+            : legendHTML(
+                'cattrend',
+                series,
+                `<button class="lgx" data-a="lgall" data-key="cattrend">All</button><button class="lgx" data-a="lgnone" data-key="cattrend">None</button>`,
+              )
+        }${overlaySel('cattrend', ms)}</div>` +
         (k ? `<p class="sub" style="margin:-4px 0 10px">Dashed lines = the same months in ${esc(yl)}</p>` : '') +
         lineChart({
-          key: 'cattrend',
+          key: one ? undefined : 'cattrend',
+          area: one && !k,
           labels: tickLabel(ms),
           tips: ms.map((x) => mName(x)),
           series: all,
@@ -191,6 +206,7 @@ export const CHARTS = {
         labels: order.map((d) => names[d]),
         tips: order.map((d) => full[d]),
         h: big ? 320 : 190,
+        start: vals.indexOf(Math.max(...vals)),
         aria: 'Average spending by weekday',
         series: [{ k: 'd', name: 'Average', color: 'var(--c6)', vals }],
       });

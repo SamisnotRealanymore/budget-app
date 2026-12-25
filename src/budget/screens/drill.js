@@ -1,9 +1,9 @@
 // Tapping a month on a chart opens the transactions behind that number.
 import { txRowHTML } from './activity.js';
-import { catBy, kindOfCat, kindOfTx, placeKey } from './calc.js';
+import { catBy, isFixedCat, kindOfCat, kindOfTx, placeKey } from './calc.js';
 import { chgPct } from './charts.js';
 import { esc } from './dom.js';
-import { mName, mShort, money } from './format.js';
+import { dName, mName, mShort, money } from './format.js';
 import { openOv } from './overlays.js';
 import { data } from './state.js';
 
@@ -19,15 +19,18 @@ function drillTx(sp, ym) {
   return data.txns
     .filter(
       (t) =>
-        t.date.startsWith(ym) &&
+        t.date.startsWith(sp.day && ym === sp.ym ? sp.day : ym) &&
         t.cat &&
         (set ? set.has(t.cat) : kinds.includes(kindOfTx(t))) &&
         (!q || placeKey(t).toLowerCase().includes(q)) &&
+        (!sp.flexible || !isFixedCat(t.cat)) &&
         (!sp.max || (t.amount > 0 && t.amount < sp.max)),
     )
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 }
 
+/** The day or month being looked at. */
+const when = (sp) => (sp.day ? dName(sp.day) : mName(sp.ym));
 const tsum = (l) => l.reduce((s, t) => s + t.amount, 0);
 export function drillTitle(sp) {
   return (
@@ -37,7 +40,7 @@ export function drillTitle(sp) {
         ? 'Under ' + money(sp.max, false) + ' · '
         : sp.cats && sp.cats.length === 1
           ? sp.cats[0] + ' · '
-          : '') + mName(sp.ym)
+          : '') + when(sp)
   );
 }
 
@@ -78,8 +81,8 @@ export function drillHTML(sp) {
   h += `<div class="card trio">${cells.map(([l, v]) => `<div><span class="l">${l}</span><span class="v num">${v}</span></div>`).join('')}</div>`;
   if (ctx && both)
     h += `<div class="notebox">${esc(mName(sp.cmp))}: spent ${money(cspent)} ${chgPct(spent, cspent)}, income ${money(cinc)}.</div>`;
-  h += `<div class="h4"><h3>${esc(mName(sp.ym))}</h3><span class="note">${tx.length} · tap one to edit</span></div>`;
-  h += tx.length ? drillGroups(tx) : `<div class="card empty">Nothing here for ${esc(mName(sp.ym))}.</div>`;
+  h += `<div class="h4"><h3>${esc(when(sp))}</h3><span class="note">${tx.length} · tap one to edit</span></div>`;
+  h += tx.length ? drillGroups(tx) : `<div class="card empty">Nothing here for ${esc(when(sp))}.</div>`;
   if (ctx) {
     h += `<div class="h4" style="margin-top:14px"><h3>Same in ${esc(mName(sp.cmp))}</h3><span class="note">${ctx.length}</span></div>`;
     h += ctx.length ? drillGroups(ctx) : `<div class="card empty">Nothing in ${esc(mName(sp.cmp))}.</div>`;

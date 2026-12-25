@@ -6,6 +6,7 @@ import './styles/auth.css';
 import './styles/stone.css';
 import './styles/projects.css';
 import './styles/themes.css';
+import './styles/insights.css';
 import './styles/motion.css';
 import * as inbox from './alerts/inbox.js';
 import { accountWindow } from './app/accountWindow.js';

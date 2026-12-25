@@ -49,7 +49,7 @@ export function catDetailHTML(name) {
   }</div></div>`;
   const series = [{ k: 't', name: 'This year', color: c.color, vals }];
   if (ly.some((v) => v)) series.push({ k: 'l', name: 'Year before', color: 'var(--chart-muted)', vals: ly });
-  h += `<div class="card chart"><div class="ch-head"><div><h4>By month</h4><span class="sub">click a month to see its transactions</span></div></div>${series.length > 1 ? `<div class="legend"><span><b style="background:${c.color}"></b>12 months to ${mShort(ui.month)}</span><span><b style="background:var(--chart-muted)"></b>Year before</span></div>` : ''}${barChart(
+  h += `<div class="card chart"><div class="ch-head"><div><h4>By month</h4><span class="sub">tap a month to see its transactions</span></div></div>${series.length > 1 ? `<div class="legend"><span><b style="background:${c.color}"></b>12 months to ${mShort(ui.month)}</span><span><b style="background:var(--chart-muted)"></b>Year before</span></div>` : ''}${barChart(
     {
       drill: (i) => openDrill({ ym: ms[i], cats: [name], cmp: ly[i] ? shiftMonth(ms[i], -12) : '' }),
       labels: tickLabel(ms),

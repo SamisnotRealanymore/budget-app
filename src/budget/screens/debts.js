@@ -16,7 +16,7 @@ function debtShare(d) {
   return Math.max(1, data.debts.filter((x) => x.cat && x.cat === d.cat).length);
 }
 
-function debtInfo(d) {
+export function debtInfo(d) {
   const cm = curYm(),
     r = d.rate / 1200;
   const since = d.asOf ? Math.max(0, monthDiff(d.asOf.slice(0, 7), cm)) : 0;
