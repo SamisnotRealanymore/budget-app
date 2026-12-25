@@ -2,6 +2,15 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
+    v: '2026-12-25.5',
+    title: 'New icons, and you pick them',
+    items: [
+      'Every category has a new icon, drawn for this app instead of emoji. They take the colours of your theme.',
+      'Tap an icon under Budget → Categories & rules, or on a category’s own page, to choose another from more than 150. You can search them.',
+      'New categories, savings goals and projects get an icon that fits their name, until you pick one yourself.',
+    ],
+  },
+  {
     v: '2026-12-25.4',
     title: 'Insights, made for your phone',
     items: [

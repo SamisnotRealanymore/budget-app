@@ -2,7 +2,7 @@
 // monthly budget. Like backend.js, this runs on the device over encrypted records.
 //
 // Record kinds:
-//   project  { name, emoji, total, note, from, until, archived }
+//   project  { name, icon, total, note, from, until, archived }
 //   pline    { pid, cat, name, planned, approved, quote, buffer, notes, order }   a line of its budget
 //   pspend   { pid, line, date, desc, amount, notes, receipts, at, deleted? }     money spent; line '' = not in the budget
 //   plog     { pid, at, action, what, before, after }                             what changed, and when
@@ -11,8 +11,20 @@
 import { mergeRecord } from '../merge.js';
 import { newId } from '../store.js';
 import { localDay, localStamp } from './dates.js';
+import { isIcon } from './iconLibrary.js';
 import { MAX_AMOUNT, roundCents } from './money.js';
 
+/** Projects had an emoji before the icon library; these are the ones that could be picked. */
+const OLD_PICTURES = {
+  '🎵': 'music',
+  '🎬': 'film',
+  '🎨': 'palette',
+  '🏠': 'home',
+  '✈️': 'plane',
+  '🎉': 'party',
+  '💼': 'briefcase',
+  '🌱': 'plant',
+};
 const PROJECT_KINDS = ['project', 'pline', 'pspend', 'plog'];
 export const isProjectRecord = (value) => PROJECT_KINDS.includes(value?.kind);
 
@@ -81,6 +93,7 @@ export class Projects {
           .sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
         return {
           ...p,
+          icon: p.icon || OLD_PICTURES[p.emoji] || '',
           lines,
           spends: spends.filter((s) => !s.deleted),
           deleted: spends.filter((s) => s.deleted),
@@ -94,7 +107,8 @@ export class Projects {
     const old = this.record(id, 'project');
     const fields = {
       name,
-      emoji: clean(p.emoji).slice(0, 16),
+      icon: isIcon(p.icon) ? p.icon : '',
+      emoji: '',
       total: planned(p.total),
       note: clean(p.note),
       from: day(p.from),

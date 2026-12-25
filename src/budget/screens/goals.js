@@ -2,9 +2,10 @@
 import { parseMoney, parseMoneyOr0, roundCents } from '../money.js';
 import { txRowHTML } from './activity.js';
 import { catBy, curYm, goalAdded, goalBal, goalBy, goalPlan, goalTx, savingsAcct } from './calc.js';
+import { iconButton } from './categories.js';
 import { lineChart, tickLabel } from './charts.js';
 import { askConfirm } from './confirm.js';
-import { $, esc, focusField, toast } from './dom.js';
+import { $, esc, focusField, tile, toast } from './dom.js';
 import { mName, mShort, money, monthDiff, monthsBack, pct } from './format.js';
 import { CLOSE } from './icons.js';
 import { closeLayer, closeOv, openOv } from './overlays.js';
@@ -41,7 +42,7 @@ function goalCard(g) {
   const pc = g.target > 0 ? Math.min(100, (p.bal / g.target) * 100) : 0;
   const thisM = goalAdded(g, curYm());
   const quick = [...new Set([5, 10, g.monthly].filter((v) => v > 0))].sort((a, b) => a - b);
-  return `<div class="card goal"><button class="gt" data-a="goal" data-g="${esc(g.name)}"><b>${esc(g.name)}</b><span class="sub">${g.target > 0 ? pct(pc) : ''} ›</span></button>
+  return `<div class="card goal"><button class="gt" data-a="goal" data-g="${esc(g.name)}"><span class="gname2">${tile(g.name, catBy(g.name)?.color || 'var(--accent)')}<b>${esc(g.name)}</b></span><span class="sub">${g.target > 0 ? pct(pc) : ''} ›</span></button>
     <div class="gbal">${money(p.bal)}${g.target > 0 ? `<small>of ${money(g.target, false)}</small>` : ''}</div>
     ${g.target > 0 ? `<div class="meter"><i style="width:${pc}%"></i></div>` : ''}
     <span class="sub">${goalStatus(g, p)}</span>
@@ -55,7 +56,8 @@ export function goalDetailHTML(name) {
   const p = goalPlan(g);
   const pc = g.target > 0 ? Math.min(100, (p.bal / g.target) * 100) : 0;
   const tx = goalTx(g).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-  let h = `<div class="card goal"><div class="gbal">${money(p.bal)}${g.target > 0 ? `<small>of ${money(g.target, false)} · ${pct(pc)}</small>` : ''}</div>${g.target > 0 ? `<div class="meter"><i style="width:${pc}%"></i></div>` : ''}<span class="sub">${goalStatus(g, p)}</span>
+  const c = catBy(name);
+  let h = `${c ? `<div class="crumbs">${iconButton(c)}<span class="sub">Tap the icon to change it</span></div>` : ''}<div class="card goal"><div class="gbal">${money(p.bal)}${g.target > 0 ? `<small>of ${money(g.target, false)} · ${pct(pc)}</small>` : ''}</div>${g.target > 0 ? `<div class="meter"><i style="width:${pc}%"></i></div>` : ''}<span class="sub">${goalStatus(g, p)}</span>
     <div class="gbtns"><button class="main" data-a="gmove" data-g="${esc(g.name)}" data-dir="in">Put money in</button><button data-a="gmove" data-g="${esc(g.name)}" data-dir="out">Take money out</button></div></div>`;
   if (tx.length) {
     const first = tx[tx.length - 1].date.slice(0, 7);

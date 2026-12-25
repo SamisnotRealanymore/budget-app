@@ -1,8 +1,9 @@
 // Small helpers for drawing: finding elements, escaping text, toasts, sheets, downloads.
 import { esc } from '../../html.js';
 import { saveFile } from '../../device.js';
+import { iconFor, iconSVG } from '../iconLibrary.js';
 import { CLOSE } from './icons.js';
-import { undoStack } from './state.js';
+import { data, undoStack } from './state.js';
 
 export { esc };
 
@@ -36,39 +37,26 @@ export function toast(msg, canUndo, region = '#toasts') {
 /** Something went wrong: stays longer, and interrupts a screen reader. */
 export const toastError = (msg) => toast(msg, false, '#toasterrors');
 
-/* a soft coloured tile with the category's first letter */
-/** @type {[RegExp, string][]} */
-const EMOJI = [
-  [/grocer|supermarket|food/i, '🛒'],
-  [/eat|restaurant|dining|take.?out|coffee|caf/i, '🍜'],
-  [/transport|transit|bus|gas|fuel|car|uber|parking/i, '🚌'],
-  [/rent|housing|mortgage|home/i, '🏠'],
-  [/utilit|hydro|electric|water|heat/i, '💡'],
-  [/phone|internet|mobile|wifi/i, '📱'],
-  [/shop|cloth|amazon/i, '🛍️'],
-  [/entertain|movie|fun|game|concert/i, '🎬'],
-  [/subscri|stream|netflix|spotify|apple/i, '🔁'],
-  [/health|medic|pharm|dental|gym|fitness/i, '🩺'],
-  [/gift|donat|charit/i, '🎁'],
-  [/travel|trip|flight|hotel|vacation/i, '✈️'],
-  [/tuition|school|book|course|student/i, '🎓'],
-  [/amex|visa|credit|debt|loan|payment/i, '💳'],
-  [/insur/i, '🛡️'],
-  [/pet|vet/i, '🐾'],
-  [/beauty|hair|personal|care/i, '💈'],
-  [/kid|child|baby/i, '🧸'],
-  [/save|saving|fund|emergency/i, '🏦'],
-  [/pay|salary|income|wage|bursary/i, '💵'],
-  [/misc|other/i, '🧾'],
-];
-const emojiFor = (n) => {
-  for (const [r, e] of EMOJI) if (r.test(n)) return e;
-  return '';
-};
-export const tile = (name, color) => {
-  const e = emojiFor(String(name || ''));
-  return `<i class="tile${e ? ' emo' : ''}" style="--cc:${color}" aria-hidden="true">${e || esc((String(name || '?').match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase())}</i>`;
-};
+/** The icon of a category, as SVG: the one picked for it, or else one that fits its name. '' if none does. */
+const catIcon = (name, icon) =>
+  iconSVG(icon || data.cats.find((c) => c.name === name)?.icon) || iconSVG(name === '?' ? 'question' : iconFor(name));
+
+/**
+ * A soft coloured tile with the category's icon, or its first letter when no icon fits.
+ * @param {string} [icon] an icon to use whatever the name is
+ */
+export function tile(name, color, icon) {
+  const letter = () => esc((String(name || '?').match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase());
+  return `<i class="tile" style="--cc:${color}" aria-hidden="true">${catIcon(name, icon) || letter()}</i>`;
+}
+
+/** The icon by itself, small, for buttons with a category's name. A dot when no icon fits. */
+export function miniIcon(name, color) {
+  const icon = catIcon(name);
+  return icon
+    ? `<i class="icmini" style="--cc:${color}" aria-hidden="true">${icon}</i>`
+    : `<i class="dot" style="background:${color}"></i>`;
+}
 export function sheetHTML(title, body, label, closeAction = 'close') {
   return `<div class="scrim" data-a="${closeAction}"></div><div class="sheetwrap"><form class="sheet small" data-a="${label}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheethead"><h2>${esc(title)}</h2><button class="x" type="button" data-a="${closeAction}" aria-label="Close">${CLOSE}</button></div>${body}</form></div>`;
 }

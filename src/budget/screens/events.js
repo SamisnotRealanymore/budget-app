@@ -11,6 +11,7 @@ import * as drillScreen from './drill.js';
 import * as editorScreen from './editor.js';
 import * as findScreen from './find.js';
 import * as goalsScreen from './goals.js';
+import * as iconPickerScreen from './iconPicker.js';
 import * as insightsCutScreen from './insightsCut.js';
 import * as insightsMonthScreen from './insightsMonth.js';
 import * as insightsPartsScreen from './insightsParts.js';
@@ -51,6 +52,7 @@ const SCREENS = [
   editorScreen,
   findScreen,
   goalsScreen,
+  iconPickerScreen,
   insightsCutScreen,
   insightsMonthScreen,
   insightsPartsScreen,

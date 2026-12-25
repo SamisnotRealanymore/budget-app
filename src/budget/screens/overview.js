@@ -48,7 +48,7 @@ export function renderOverview() {
     welcome +
     (ui.ovr === 'm' ? storyMonth(seg) : storyPeriod(seg)) +
     (hasData(rym)
-      ? `<button class="cl rlink" data-a="report" data-m="${rym}"><span class="cl-n">${tile('R', 'var(--accent)')}${esc(mName(rym))} report</span><span class="cl-v">›</span><span class="cl-s">Budget vs actual, trends, habits, and a plan for next month.</span></button>`
+      ? `<button class="cl rlink" data-a="report" data-m="${rym}"><span class="cl-n">${tile('Report', 'var(--accent)', 'pie')}${esc(mName(rym))} report</span><span class="cl-v">›</span><span class="cl-s">Budget vs actual, trends, habits, and a plan for next month.</span></button>`
       : '') +
     `</div>`
   );

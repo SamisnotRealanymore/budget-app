@@ -3,7 +3,7 @@ import { openAlertSetup } from './alerts.js';
 import { catBy, groupOf, isLive } from './calc.js';
 import { parseMoneyOr0 } from '../money.js';
 import { askConfirm } from './confirm.js';
-import { $, esc, focusField, toast } from './dom.js';
+import { $, esc, focusField, miniIcon, toast } from './dom.js';
 import { money } from './format.js';
 import { installHTML } from './install.js';
 import { closeLayer } from './overlays.js';
@@ -197,7 +197,7 @@ function drawSetup() {
     title = '',
     sub = '';
   const chk = (p, key, where) =>
-    `<label class="pick ${p.on ? 'on' : ''}"><input type="checkbox" data-a="supick" data-w="${where}" data-n="${esc(p.name)}" ${p.on ? 'checked' : ''}><span>${esc(p.name)}</span></label>`;
+    `<label class="pick ${p.on ? 'on' : ''}"><input type="checkbox" data-a="supick" data-w="${where}" data-n="${esc(p.name)}" ${p.on ? 'checked' : ''}><span>${miniIcon(p.name, 'var(--accent)')}${esc(p.name)}</span></label>`;
   if (st === 'cats') {
     title = 'Pick your categories';
     sub = 'Tick what you spend on. You can rename, add or remove any of these later.';

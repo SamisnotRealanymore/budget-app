@@ -44,6 +44,7 @@ function ingest(d) {
   data.setupDone = d.setupDone !== false;
   data.cats = d.cats.map((c, i) => ({
     name: c.name,
+    icon: c.icon || '',
     fixed: !!c.fixed,
     archived: c.archived || '',
     realGroup: c.group,
@@ -375,11 +376,19 @@ function undo() {
   }
   if (u.readd) {
     const r = u.readd;
-    data.cats.push({ name: r.name, fixed: r.fixed, archived: '', realGroup: r.group, group: r.group, color: r.color });
+    data.cats.push({
+      name: r.name,
+      icon: r.icon,
+      fixed: r.fixed,
+      archived: '',
+      realGroup: r.group,
+      group: r.group,
+      color: r.color,
+    });
     if (r.def) data.defaults[r.name] = r.def;
     refresh();
     toast(`${r.name} is back`);
-    enqueue('addCategory', [r.name, 'expense', r.group], () => {
+    enqueue('addCategory', [r.name, 'expense', r.group, r.icon], () => {
       if (r.def) enqueue('setDefaultBudgets', [{ [r.name]: r.def }]);
       scheduleSync(300);
     });

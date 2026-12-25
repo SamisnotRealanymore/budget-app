@@ -1,7 +1,7 @@
 // Activity: the list of transactions, its filters, and picking several at once.
 import { catBy, genericBank, isIn, kindOfTx, quickFor, transferHint, txTitle } from './calc.js';
 import { askConfirm } from './confirm.js';
-import { $, esc, tile } from './dom.js';
+import { $, esc, miniIcon, tile } from './dom.js';
 import { setCats } from './editor.js';
 import { dName, mName, mShort, money, shiftMonth } from './format.js';
 import { closeLayer, closeOv } from './overlays.js';
@@ -117,7 +117,7 @@ export function txRowHTML(t, quick) {
         ? `<div class="quick">${quickFor(t)
             .map(
               (qc) =>
-                `<button class="qchip" data-a="quick" data-id="${t.id}" data-c="${esc(qc)}"><i class="dot" style="background:${catBy(qc).color}"></i>${esc(qc)}</button>`,
+                `<button class="qchip" data-a="quick" data-id="${t.id}" data-c="${esc(qc)}">${miniIcon(qc, catBy(qc).color)}${esc(qc)}</button>`,
             )
             .join('')}</div>`
         : ''

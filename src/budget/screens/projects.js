@@ -62,10 +62,7 @@ function card(p) {
   const t = totals(p);
   return `<button class="card pjcard" data-a="pjopen" data-p="${esc(p.id)}"><span class="pjname">${projectTile(p)}<b>${esc(p.name)}</b></span><span class="gbal">${money(t.spent)}<small>${t.pot ? `of ${money(t.pot, false)}` : 'spent'}</small></span>${meter(t.spent, t.pot)}<span class="sub">${t.pot ? leftText(t.left) : 'No budget yet'}${t.noReceipt ? ` · ${plural(t.noReceipt, 'missing receipt')}` : ''}</span></button>`;
 }
-const projectTile = (p) =>
-  p.emoji
-    ? `<i class="tile emo" style="--cc:var(--c1)" aria-hidden="true">${esc(p.emoji)}</i>`
-    : tile(p.name, 'var(--c1)');
+const projectTile = (p) => tile(p.name, 'var(--c1)', p.icon);
 
 /** Receipts that aren't online yet, and why. */
 function waitingNote() {
