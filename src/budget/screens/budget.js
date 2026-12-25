@@ -4,7 +4,7 @@ import { txRowHTML } from './activity.js';
 import { budgetFor, catBy, catSpent, expCats, expGroups, fullMonthsBefore, groupOf, stats } from './calc.js';
 import { renderCategories } from './categories.js';
 import { debtBudgetCard } from './debts.js';
-import { $, bar, esc, toast } from './dom.js';
+import { $, bar, esc, tile, toast } from './dom.js';
 import { mName, money, shiftMonth } from './format.js';
 import { catRowHTML } from './overview.js';
 import { refresh, renderSide } from './shell.js';
@@ -63,7 +63,7 @@ export function renderBudget() {
         const b = bval(ui.month, c.name);
         const changed = b !== c.budget;
         const over = b > 0 && c.spent > b;
-        h += `<div class="brow"><span class="bname"><i class="dot" style="background:${c.color}"></i>${esc(c.name)}${changed ? ' <span class="tag was">was ' + money(c.budget, false) + '</span>' : ''}</span>
+        h += `<div class="brow"><span class="bname">${tile(c.name, c.color)}<span>${esc(c.name)}</span>${changed ? ' <span class="tag was">was ' + money(c.budget, false) + '</span>' : ''}</span>
         <label class="binput ${changed ? 'changed' : ''}"><span class="num" aria-hidden="true">$</span><input class="num" id="b-${esc(c.name)}" inputmode="decimal" data-a="budget" data-c="${esc(c.name)}" value="${Math.round(b)}" aria-label="${esc(c.name)} budget"></label>
         <span class="bnums">${money(c.spent)} spent · ${over ? `<span class="over">${money(c.spent - b)} over</span>` : `${money(Math.max(0, b - c.spent))} left`}</span>${bar(c.spent, b)}</div>`;
       });

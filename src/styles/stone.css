@@ -85,9 +85,6 @@ h3,
   font-weight: 800;
   letter-spacing: -0.035em;
 }
-.panel .clist {
-  border-top-color: var(--grid);
-}
 .notebox {
   border-radius: var(--r-xl);
 }
@@ -108,9 +105,6 @@ h3,
 }
 .cl-n {
   gap: 12px;
-}
-.tx {
-  border-top-color: var(--grid);
 }
 
 /* header and navigation */
@@ -263,22 +257,96 @@ select.in {
 .dirseg {
   margin-bottom: 10px;
 }
-/* categories as separate bubbles (design C) */
-.cll {
+/* line items: in every list, each one is its own bubble, with space between them instead of a line */
+.cll,
+.list,
+.clist,
+.blist,
+.ilist,
+.flushcard,
+.rows,
+.rec,
+.setcard,
+.pjlog {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  padding: 0;
+  background: none;
+  border-radius: 0;
 }
-.cl {
-  background: var(--surface);
+.cl,
+.tx,
+.crow,
+.brow,
+.irow,
+.ins,
+.crow2,
+.mrow,
+.trow,
+.trashrow,
+.recr,
+.setrow,
+.setlink,
+.themes,
+.pjlog > div,
+.trio > div,
+:is(.list, .clist, .ilist, .flushcard, .setcard) > :is(.empty, .sub) {
   border: 0;
   border-radius: var(--r-xl);
-  padding: 12px 14px;
+  background: var(--surface);
   box-shadow: 0 1px 2px rgba(40, 30, 20, 0.04);
 }
-.cl:last-child {
-  border-bottom: 0;
+.trio {
+  background: none;
 }
-.cl:active {
+.recr,
+.setrow,
+.setlink,
+.themes {
+  padding: 12px 16px;
+}
+.setcard > .sub {
+  padding: 14px 16px;
+}
+.setlink {
+  min-height: 52px;
+}
+:is(.tx, .crow, .irow, .recr, .setlink, .insb):hover {
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+}
+.tx.picked {
+  background: var(--accent-soft);
+}
+:is(.crow, .irow, .recr, .setlink, .insb, .cl):active {
   transform: scale(0.99);
+}
+/* the same inside a card, where the card is already white */
+.rtab,
+table.mt {
+  border-collapse: separate;
+  border-spacing: 0 6px;
+}
+.rtab tbody :is(th, td),
+table.mt td {
+  background: var(--bg);
+}
+.rtab tbody :is(th, td):first-child,
+table.mt td:first-child {
+  border-radius: var(--r-md) 0 0 var(--r-md);
+}
+.rtab tbody :is(th, td):last-child,
+table.mt td:last-child {
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+}
+.rsec li,
+.pjgone {
+  padding: 9px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.cl {
+  padding: 12px 14px;
 }
 /* month switcher in the header: ‹ Month ▾ › */
 .mpicker {
@@ -484,31 +552,32 @@ select.in {
   font-size: var(--text-base);
 }
 .rsec ul {
-  margin: 4px 0;
-  padding-left: 18px;
-}
-.rsec li {
-  margin: 3px 0;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .rtab {
   width: 100%;
-  border-collapse: collapse;
   font-variant-numeric: tabular-nums;
   font-size: var(--text-base);
 }
 .rtab th,
 .rtab td {
   text-align: right;
-  padding: 7px 4px;
-  border-bottom: 1px solid var(--line);
-}
-.rtab tr:last-child th,
-.rtab tr:last-child td {
-  border-bottom: 0;
+  padding: 9px 4px;
+  white-space: nowrap;
 }
 .rtab th:first-child {
+  padding-left: 10px;
+  white-space: normal;
   text-align: left;
   font-weight: 600;
+}
+.rtab :is(th, td):last-child {
+  padding-right: 8px;
 }
 .rtab thead th {
   color: var(--muted);
@@ -1108,32 +1177,17 @@ select.in {
   grid-template-columns: minmax(0, 1fr) minmax(0, 8.5rem) auto;
   gap: 8px;
 }
-.rows {
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border-radius: var(--r-xl);
-  overflow: hidden;
-}
 .trow {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
-  border-top: 1px solid var(--grid);
   cursor: pointer;
   font: inherit;
   color: inherit;
-  background: none;
-  border-left: 0;
-  border-right: 0;
-  border-bottom: 0;
   text-align: left;
   width: 100%;
-}
-.trow:first-child {
-  border-top: 0;
 }
 .trow > span:first-child {
   display: flex;

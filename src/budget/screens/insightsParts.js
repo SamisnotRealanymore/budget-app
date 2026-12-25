@@ -1,5 +1,6 @@
 // The rows the Insights lists are made of: a name with a line under it, and an amount.
-import { esc } from './dom.js';
+import { catBy } from './calc.js';
+import { esc, tile } from './dom.js';
 import { refresh } from './shell.js';
 import { ui } from './state.js';
 
@@ -9,7 +10,7 @@ import { ui } from './state.js';
  * @property {string} sub HTML
  * @property {string} value HTML
  * @property {string} [attrs] what a tap does; without it the row is only text
- * @property {string} [color]
+ * @property {string} [cat] the category whose tile goes in front
  * @property {string} [valueSub] HTML
  * @property {string} [below] HTML across the full width
  */
@@ -17,11 +18,11 @@ import { ui } from './state.js';
 /** @param {Row} row */
 function rowHTML(row) {
   const tag = row.attrs ? 'button' : 'div';
-  return `<${tag} class="irow" ${row.attrs || ''}>${row.color ? `<i class="dot" style="background:${row.color}"></i>` : ''}<span class="irow-n"><b>${esc(row.name)}</b><small>${row.sub}</small></span><span class="irow-v num">${row.value}${row.valueSub ? `<small>${row.valueSub}</small>` : ''}</span>${row.below || ''}</${tag}>`;
+  return `<${tag} class="irow" ${row.attrs || ''}>${row.cat ? tile(row.cat, catBy(row.cat)?.color || 'var(--c9)') : ''}<span class="irow-n"><b>${esc(row.name)}</b><small>${row.sub}</small></span><span class="irow-v num">${row.value}${row.valueSub ? `<small>${row.valueSub}</small>` : ''}</span>${row.below || ''}</${tag}>`;
 }
 
 /**
- * A card with rows; long ones start short, with a button for the rest.
+ * Rows, each its own bubble; long lists start short, with a button for the rest.
  * @param {string} key names the list, to remember that it was opened
  * @param {Row[]} rows
  * @param {string} empty what to say without any

@@ -206,7 +206,7 @@ function storyMonth(seg) {
           .concat(down)
           .map(
             (x) =>
-              `<button class="idea" data-a="catdetail" data-c="${esc(x.c.name)}"><i class="dot" style="background:${x.c.color}"></i><span><b>${esc(x.c.name)}</b><span>${money(x.c.spent, false)} vs a typical ${money(x.typ, false)}</span></span><span class="amt num ${x.d > 0 ? 'over' : 'good'}">${x.d > 0 ? '+' : '−'}${money(Math.abs(x.d), false)}</span></button>`,
+              `<button class="idea" data-a="catdetail" data-c="${esc(x.c.name)}">${tile(x.c.name, x.c.color)}<span><b>${esc(x.c.name)}</b><span>${money(x.c.spent, false)} vs a typical ${money(x.typ, false)}</span></span><span class="amt num ${x.d > 0 ? 'over' : 'good'}">${x.d > 0 ? '+' : '−'}${money(Math.abs(x.d), false)}</span></button>`,
           )
           .join('')}</div>`,
       );
@@ -279,7 +279,7 @@ function storyPeriod(seg) {
         .slice(0, 2);
     const line = (x) => {
       const c = catBy(x.k);
-      return `<button class="idea" data-a="catdetail" data-c="${esc(x.k)}"><i class="dot" style="background:${c ? c.color : 'var(--c9)'}"></i><span><b>${esc(x.k)}</b><span>${money(x.p / n, false)} → ${money(x.a / n, false)} a month</span></span><span class="amt num ${x.d > 0 ? 'over' : 'good'}">${x.d > 0 ? '+' : '−'}${money(Math.abs(x.d), false)}</span></button>`;
+      return `<button class="idea" data-a="catdetail" data-c="${esc(x.k)}">${tile(x.k, c ? c.color : 'var(--c9)')}<span><b>${esc(x.k)}</b><span>${money(x.p / n, false)} → ${money(x.a / n, false)} a month</span></span><span class="amt num ${x.d > 0 ? 'over' : 'good'}">${x.d > 0 ? '+' : '−'}${money(Math.abs(x.d), false)}</span></button>`;
     };
     if (up.length || down.length)
       h += stSec(
@@ -316,7 +316,7 @@ function storyPeriod(seg) {
       .map(([k, v]) => {
         const c = catBy(k);
         const share = A.spent ? (v / A.spent) * 100 : 0;
-        return `<button class="cl" data-a="catdetail" data-c="${esc(k)}"><span class="cl-n"><i class="dot" style="background:${c ? c.color : 'var(--c9)'}"></i>${esc(k)}</span><span class="cl-v num">${money(v / n, false)}<span class="sub">/mo</span></span><div class="pbar share"><i style="width:${share}%;background:${c ? c.color : 'var(--c9)'}"></i></div><span class="cl-s">${pct(share)} of spending · ${money(v, false)} total</span></button>`;
+        return `<button class="cl" data-a="catdetail" data-c="${esc(k)}"><span class="cl-n">${tile(k, c ? c.color : 'var(--c9)')}${esc(k)}</span><span class="cl-v num">${money(v / n, false)}<span class="sub">/mo</span></span><div class="pbar share"><i style="width:${share}%;background:${c ? c.color : 'var(--c9)'}"></i></div><span class="cl-s">${pct(share)} of spending · ${money(v, false)} total</span></button>`;
       })
       .join('')}</div>`,
     stLink('Trends', 'data-a="go" data-t="insights" data-i="trends"'),
@@ -349,7 +349,7 @@ function recentHTML(ms) {
   return `<div class="rec">${list
     .map((t) => {
       const c = catBy(t.cat);
-      return `<button class="recr" data-a="row" data-id="${t.id}"><i class="dot" style="background:${c ? c.color : 'var(--warn)'}"></i><span class="rd"><b>${esc(txTitle(t))}</b><span>${dName(t.date)} · ${esc(t.cat || 'needs a category')}</span></span>${amtHTML(t)}</button>`;
+      return `<button class="recr" data-a="row" data-id="${t.id}">${tile(t.cat || '?', c ? c.color : 'var(--warn)')}<span class="rd"><b>${esc(txTitle(t))}</b><span>${dName(t.date)} · ${esc(t.cat || 'needs a category')}</span></span>${amtHTML(t)}</button>`;
     })
     .join('')}</div>`;
 }
@@ -369,7 +369,7 @@ function streakHTML() {
 
 export function catRowHTML(c) {
   const left = c.budget - c.spent;
-  return `<button class="crow" data-a="catdetail" data-c="${esc(c.name)}"><div class="top"><span class="name"><i class="dot" style="background:${c.color}"></i>${esc(c.name)}</span><span class="num">${money(c.spent)} <span class="sub">/ ${money(c.budget, false)}</span></span></div>${bar(c.spent, c.budget)}
+  return `<button class="crow" data-a="catdetail" data-c="${esc(c.name)}"><div class="top"><span class="name">${tile(c.name, c.color)}<span>${esc(c.name)}</span></span><span class="num">${money(c.spent)} <span class="sub">/ ${money(c.budget, false)}</span></span></div>${bar(c.spent, c.budget)}
    <span class="sub">${c.count} purchase${c.count === 1 ? '' : 's'} · ${c.budget <= 0 ? 'no budget' : left >= 0 ? money(left) + ' left' : '<span class="over">' + money(-left) + ' over</span>'}</span></button>`;
 }
 

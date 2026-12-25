@@ -2,6 +2,14 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
+    v: '2026-12-25.5',
+    title: 'Everything in bubbles',
+    items: [
+      'Every list now looks like the categories on your Overview: each item is its own rounded bubble, with no lines between them. That goes for transactions, budgets, Insights, projects, the monthly report, Trash and Settings.',
+      'Categories show their picture in more places, instead of a small coloured dot.',
+    ],
+  },
+  {
     v: '2026-12-25.4',
     title: 'Insights, made for your phone',
     items: [
