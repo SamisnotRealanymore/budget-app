@@ -287,18 +287,24 @@ nav.tabs {
   left: 12px;
   right: 12px;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  padding-bottom: 0;
+  padding: 5px;
   border: 0;
   border-radius: var(--r-2xl);
-  background: var(--surface);
-  box-shadow: 0 10px 30px rgba(30, 24, 20, 0.14);
+  background: var(--tabs-bg);
+  box-shadow: 0 10px 30px rgba(30, 24, 20, 0.22);
 }
 nav.tabs button {
   font-weight: 600;
-  padding: 10px 0;
+  padding: 7px 0;
+  border-radius: 23px;
+  color: var(--tabs-muted);
 }
+nav.tabs button[aria-current='page'] {
+  background: var(--tabs-on);
+}
+nav.tabs button[aria-current='page'],
 nav.tabs button[aria-current='page'] svg {
-  color: var(--fg);
+  color: var(--tabs-fg);
 }
 nav.tabs button.addtab span.plus {
   width: 42px;

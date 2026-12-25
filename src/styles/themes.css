@@ -91,6 +91,10 @@
   --danger: light-dark(#b00000, #ff8a80);
   --warn: light-dark(#7a4300, #ffc266);
   --danger-ink: light-dark(#ffffff, #000000);
+  --tabs-bg: var(--accent);
+  --tabs-fg: var(--accent-ink);
+  --tabs-muted: var(--accent-ink);
+  --tabs-on: light-dark(rgba(0, 0, 0, 0.4), rgba(255, 255, 255, 0.5));
 }
 :root[data-palette='contrast'] .card {
   border-width: 2px;
