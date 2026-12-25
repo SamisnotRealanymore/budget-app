@@ -1302,6 +1302,7 @@ table.mt tr.click:hover td {
   background: var(--surface-2);
 }
 .tablewrap {
+  padding: 0 10px 4px;
   overflow-x: auto;
 }
 .dbar {
