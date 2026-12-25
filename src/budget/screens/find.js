@@ -28,6 +28,7 @@ function findResults(q) {
     ['budget', 'Budget'],
     ['insights', 'Insights'],
     ['goals', 'Goals'],
+    ['projects', 'Projects'],
     ['trash', 'Trash' + (data.trash.length ? ` (${data.trash.length})` : '')],
   ];
   /** @type {[label: string, hint: string, run: () => void][]} */
@@ -116,6 +117,9 @@ function findResults(q) {
   acts.forEach(([l, h, r]) => {
     if (l.toLowerCase().includes(ql)) add('Actions', l, h, r);
   });
+  data.projects
+    .filter((p) => p.name.toLowerCase().includes(ql))
+    .forEach((p) => add('Projects', p.name, p.archived ? 'finished' : '', () => openOv('project', p.id), p.emoji));
   // months: "march 2025", "mar 25", "2025-03", "2024"
   const months = new Set(Object.keys(agg()).concat(data.months || []));
   const toks = ql.split(/[\s,/-]+/).filter(Boolean);

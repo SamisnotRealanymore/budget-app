@@ -3,6 +3,7 @@
 // readable values exist only in memory while unlocked.
 import * as C from './crypto.js';
 import { mergeRecord, same } from './merge.js';
+import { Files, clearFiles, countWaitingFiles } from './receipts/files.js';
 import { supabase } from './supa.js';
 
 const BATCH = 200; // records per save
@@ -68,10 +69,12 @@ export class Store {
     this.clashes = []; // edits another device made to the same field, for the app to show
     this.status = 'idle'; // idle | syncing | offline | error
     this.flushing = null;
+    this.files = new Files(userId, dataKey, proof);
+    this.files.changed = () => this.emit();
   }
   /** Changes on this device that the server doesn't have yet. */
   get unsaved() {
-    return this.outbox.size;
+    return this.outbox.size + this.files.unsaved;
   }
   reportClash(value, clashes) {
     this.clashes.push({ value, clashes });
@@ -136,6 +139,7 @@ export class Store {
       });
       this.lastRev = meta?.lastRev || 0;
     }
+    await this.files.load();
     this.emit();
     await this.sync();
   }
@@ -167,6 +171,7 @@ export class Store {
       await this.pull(); // first, so edits from other devices are combined with ours before saving
       await this.flush();
       this.setStatus(this.outbox.size ? 'offline' : 'idle');
+      if (this.files.waiting.size) this.files.flush(); // big and slow, so nothing waits for it
     } catch (e) {
       console.warn('Sync failed', e);
       this.setStatus(navigator.onLine ? 'error' : 'offline');
@@ -360,6 +365,7 @@ export class Store {
     this.items.clear();
     this.synced.clear();
     this.listeners.clear();
+    this.files.close();
     this.dataKey = null;
     this.proof = null;
   }
@@ -367,13 +373,15 @@ export class Store {
 
 /** How many changes this device still has to save, for an account that isn't unlocked. */
 export async function countUnsaved(userId) {
+  const files = await countWaitingFiles(userId);
   const db = await openIdb();
-  if (!db) return 0;
-  return (await tx(db, ['outbox'], 'readonly', (t) => getAll(t.objectStore('outbox'), userId))).length;
+  if (!db) return files;
+  return files + (await tx(db, ['outbox'], 'readonly', (t) => getAll(t.objectStore('outbox'), userId))).length;
 }
 
 /** Remove this device's encrypted copy (used on sign-out). */
 export async function clearDeviceCache(userId) {
+  await clearFiles(userId);
   const db = await openIdb();
   if (!db) return;
   await tx(db, ['rows', 'outbox', 'meta'], 'readwrite', (t) => {

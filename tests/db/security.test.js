@@ -437,6 +437,77 @@ run('database security', () => {
     });
   });
 
+  describe('receipts', () => {
+    const k = C.createKeyring('receipts@x.test', 'a long enough password');
+    const proof = C.keyProof(k.dataKey);
+    const F = crypto.randomUUID();
+    const sealed = C.encryptFile(k.dataKey, 'file/f/r', new Uint8Array(1000).fill(7));
+    const save = (user, p, id, data) =>
+      as(user, (c) => c.query('select public.save_receipt($1, $2, $3)', [p, id, data]));
+    const get = async (user, id) =>
+      (await as(user, (c) => c.query('select public.get_receipt($1) as data', [id]))).rows[0].data;
+    const drop = (user, p, ids) => as(user, (c) => c.query('select public.delete_receipts($1, $2)', [p, ids]));
+    const id = rid();
+
+    beforeAll(async () => {
+      await db.query('insert into auth.users (id) values ($1)', [F]);
+      await db.query(
+        `insert into public.keyrings (user_id, kdf_version, wrapped_key_pw, wrapped_key_recovery, alert_public_key, alert_secret_enc, key_proof_hash)
+         values ($1, 1, $2, $3, $4, $5, $6)`,
+        [
+          F,
+          k.stored.wrapped_key_pw,
+          k.stored.wrapped_key_recovery,
+          k.stored.alert_public_key,
+          k.stored.alert_secret_enc,
+          C.keyProofHash(proof),
+        ],
+      );
+      await save(F, proof, id, sealed);
+    });
+
+    it('come back exactly as they were saved, whatever their length', async () => {
+      for (const size of [1, 2, 3, 100_001]) {
+        const data = C.encryptFile(k.dataKey, 'file/f/r', new Uint8Array(size).fill(size));
+        const one = rid();
+        await save(F, proof, one, data);
+        expect(await get(F, one)).toBe(data);
+      }
+    });
+    it('are only for their owner', async () => {
+      expect(await get(F, id)).toBe(sealed);
+      expect(await get(A, id)).toBeNull();
+      expect((await as(A, (c) => c.query('select * from public.receipts'))).rows).toEqual([]);
+      await expect(get(null, id)).rejects.toThrow(/permission denied/);
+    });
+    it("can't be written or deleted with a stolen login", async () => {
+      await expect(save(F, 'guess', rid(), sealed)).rejects.toThrow(/key proof/);
+      await expect(drop(F, 'guess', [id])).rejects.toThrow(/key proof/);
+      await expect(save(A, proof, rid(), sealed)).rejects.toThrow(/key proof/);
+      for (const sql of [
+        'delete from public.receipts',
+        "update public.receipts set data = ''",
+        "insert into public.receipts (id, data) values ('aaaaaaaaaaaaaaaaaaaa', 'x')",
+      ])
+        await expect(as(F, (c) => c.query(sql))).rejects.toThrow(/permission denied/);
+      expect(await get(F, id)).toBe(sealed);
+    });
+    it('never change once saved', async () => {
+      await save(F, proof, id, C.encryptFile(k.dataKey, 'file/f/r', new Uint8Array(1000)));
+      expect(await get(F, id)).toBe(sealed);
+    });
+    it('stop at the limit for one account', async () => {
+      const big = 'a'.repeat(5_600_000);
+      for (let i = 0; i < 24; i++) await save(F, proof, rid(), big);
+      await expect(save(F, proof, rid(), big)).rejects.toThrow(/RECEIPTS_FULL/);
+      await expect(save(F, proof, rid(), 'a'.repeat(5_700_004))).rejects.toThrow(/bad request/);
+    }, 60000);
+    it('are deleted for good by their owner', async () => {
+      await drop(F, proof, [id]);
+      expect(await get(F, id)).toBeNull();
+    });
+  });
+
   it('deleting a user removes all their data', async () => {
     const Z = crypto.randomUUID();
     await db.query('insert into auth.users (id) values ($1)', [Z]);

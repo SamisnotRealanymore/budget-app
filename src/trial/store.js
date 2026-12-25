@@ -8,6 +8,14 @@ export class TrialStore {
     this.listeners = new Set();
     this.status = 'idle';
     this.unsaved = 0;
+    const files = new Map();
+    this.files = {
+      waiting: new Map(),
+      problem: '',
+      put: async (id, bytes) => void files.set(id, bytes),
+      get: async (id) => files.get(id) || null,
+      remove: async (ids) => ids.forEach((id) => files.delete(id)),
+    };
   }
   onChange(fn) {
     this.listeners.add(fn);

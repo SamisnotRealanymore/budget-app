@@ -141,3 +141,102 @@ export function sampleRecords(today, settingsId) {
     ...values.map((value) => ({ id: newId(), value })),
   ];
 }
+
+/** @type {[category: string, name: string, planned: number, approved: number, more?: object][]} */
+const PROJECT_LINES = [
+  ['People', 'Drummer', 600, 600, { quote: true }],
+  ['People', 'Mixing', 900, 800, { quote: true, notes: 'Went up after the second quote.' }],
+  ['Space', 'Studio rental', 700, 700, { quote: true }],
+  ['Space', 'Extra studio day', 200, 200, { buffer: true, notes: 'Only if recording runs long.' }],
+  ['Equipment', 'Delay pedal', 180, 250],
+  ['Food', 'Meals on recording days', 220, 250],
+];
+/** The last one says whether the sample has its receipt.
+ * @type {[ago: number, line: number, shop: string, amount: number, receipt: boolean][]}
+ */
+const PROJECT_SPENDING = [
+  [24, 2, 'Basement Sound', 350, true],
+  [23, 5, 'Noodle House', 46.8, true],
+  [16, 4, 'Second Chance Music', 169.5, true],
+  [9, 0, 'First half for the drummer', 300, false],
+  [3, 5, 'Pizza Night', 38.25, true],
+];
+
+/** A made-up receipt, as a picture. */
+const sampleReceipt = (shop, date, amount) => {
+  const tax = Math.round((amount * 100) / 21) / 100;
+  const line = (y, left, right, bold = '') =>
+    `<text x="30" y="${y}" ${bold}>${left}</text><text x="330" y="${y}" text-anchor="end" ${bold}>${right}</text>`;
+  return new TextEncoder().encode(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="420" font-family="monospace" font-size="17"><rect width="360" height="420" fill="#fffdf8"/><text x="180" y="60" text-anchor="middle" font-size="22" font-weight="bold">${shop}</text><text x="180" y="92" text-anchor="middle">${date}</text><path d="M30 125H330M30 260H330" stroke="#999" stroke-dasharray="5 5"/>${line(170, 'Subtotal', (amount - tax).toFixed(2))}${line(205, 'GST 5%', tax.toFixed(2))}${line(305, 'TOTAL', '$' + amount.toFixed(2), 'font-weight="bold" font-size="22"')}<text x="180" y="370" text-anchor="middle" fill="#777">Sample receipt</text></svg>`,
+  );
+};
+
+/** One project with a budget, some spending and receipts. */
+export function sampleProject(today) {
+  const pid = newId();
+  const files = [];
+  const at = Date.parse(today + 'T12:00:00Z');
+  const project = { name: 'Our first EP', emoji: '🎵', total: 3000, note: 'Paid by a small arts grant', archived: '' };
+  /** @type {{ id: string, value: object }[]} */
+  const values = [
+    { id: pid, value: { kind: 'project', ...project, from: daysBefore(today, 30), until: daysBefore(today, -60), at } },
+  ];
+  const log = (ago, action, what, before, after) =>
+    values.push({
+      id: newId(),
+      value: {
+        kind: 'plog',
+        pid,
+        at: `${daysBefore(today, ago)}T12:00`,
+        ms: at - ago * 864e5,
+        action,
+        what,
+        before,
+        after,
+      },
+    });
+  const lines = PROJECT_LINES.map(([cat, name, planned, approved, more], i) => {
+    const id = newId();
+    const value = {
+      kind: 'pline',
+      pid,
+      cat,
+      name,
+      planned,
+      approved,
+      quote: false,
+      buffer: false,
+      notes: '',
+      order: i,
+    };
+    values.push({ id, value: { ...value, ...more } });
+    return id;
+  });
+  log(20, 'Edit', 'Mixing', 800, 900);
+  log(17, 'Edit', 'Delay pedal', 250, 180);
+  PROJECT_SPENDING.forEach(([ago, line, desc, amount, hasReceipt]) => {
+    const date = daysBefore(today, ago);
+    const receipts = {};
+    if (hasReceipt) {
+      const id = newId();
+      const bytes = sampleReceipt(desc, date, amount);
+      files.push([id, bytes]);
+      receipts[id] = { name: `${desc}.svg`, type: 'image/svg+xml', size: bytes.length, n: 0 };
+    }
+    const value = {
+      kind: 'pspend',
+      pid,
+      line: lines[line],
+      date,
+      desc,
+      amount,
+      notes: '',
+      receipts,
+      at: at - ago * 864e5,
+    };
+    values.push({ id: newId(), value });
+    log(ago, 'Spend', `${PROJECT_LINES[line][1]}: ${desc}`, null, amount);
+  });
+  return { records: values, files };
+}
