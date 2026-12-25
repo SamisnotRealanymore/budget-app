@@ -2,6 +2,13 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
+    v: '2026-12-25.7',
+    title: 'A bottom menu that stands out',
+    items: [
+      'On a phone, the menu at the bottom now has its own solid colour, taken from your theme, and the page you’re on is highlighted.',
+    ],
+  },
+  {
     v: '2026-12-25.6',
     title: 'New icons, and you pick them',
     items: [

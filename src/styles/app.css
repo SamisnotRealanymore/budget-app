@@ -58,6 +58,11 @@
   --f-body: 'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --f-num: 'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --danger-ink: light-dark(#ffffff, #2b0f07);
+  /* the phone's bottom menu: a solid bar in the theme's own colour, so it stands apart from the page */
+  --tabs-bg: light-dark(var(--accent), color-mix(in srgb, var(--accent) 34%, var(--bg)));
+  --tabs-fg: #ffffff;
+  --tabs-muted: rgba(255, 255, 255, 0.86);
+  --tabs-on: light-dark(rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.3));
 }
 /* Appearance in Settings: follow the device unless Light or Dark is picked */
 :root[data-theme='light'] {
