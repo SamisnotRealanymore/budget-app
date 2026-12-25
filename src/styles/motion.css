@@ -75,6 +75,45 @@
   z-index: var(--z-ask);
 }
 
+/* swiping back, see src/budget/screens/swipe.js: the page before, a shade over it, then the page that moves */
+.behind,
+.behindpage,
+.behindshade {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.behind {
+  z-index: 0;
+  overflow: hidden;
+}
+.behind[data-moves='page'] {
+  z-index: calc(var(--z-page) - 1);
+}
+.behind[data-moves='screen'] .behindpage {
+  background: var(--bg);
+}
+.behindpage,
+.swiping {
+  will-change: translate;
+}
+.behind * {
+  animation: none;
+}
+.behindshade {
+  background: #000;
+  opacity: 0;
+}
+.swiping {
+  background: var(--bg);
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.16);
+}
+main.swiping {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+}
+
 /* the highlight of a row of choices is its own layer, so it can slide */
 .seg button[aria-selected='true'],
 .seg button[aria-pressed='true'],

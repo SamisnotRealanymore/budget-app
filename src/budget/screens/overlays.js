@@ -18,11 +18,14 @@ import { tryPending } from './sync.js';
 const overlayStack = [];
 export function openOv(type, arg) {
   const box = $('#ov .ov');
-  if (ui.ov) overlayStack.push({ ...ui.ov, y: box ? box.scrollTop : 0 });
+  if (ui.ov) overlayStack.push({ ...ui.ov, y: box ? box.scrollTop : 0, picture: box ? [box] : undefined });
   ui.ov = { type, arg };
   $('#ov').innerHTML = '';
   drawOv();
 }
+
+/** The full-screen page under the open one, if there is one, for swiping back to it. */
+export const pageBehind = () => ({ picture: overlayStack.at(-1)?.picture, y: overlayStack.at(-1)?.y });
 
 export function backOv() {
   if (!overlayStack.length) {

@@ -2,6 +2,16 @@
 // Every change that goes live adds an entry here (plain words, what people will notice).
 export const WHATS_NEW = [
   {
+    v: '2026-12-25.1',
+    title: 'A better swipe back, and tidier phone screens',
+    items: [
+      'In the app on your home screen, swiping from the left edge now moves the page with your finger and shows the one you came from underneath. Let go early and it slides back.',
+      'Going back returns you to where you had scrolled to.',
+      'The date and account fields no longer run into each other on iPhones.',
+      'On phones, the lists and buttons for each category under Budget → Categories & rules are no longer squashed together.',
+    ],
+  },
+  {
     v: '2026-12-24.3',
     title: 'Smoother to use',
     items: [

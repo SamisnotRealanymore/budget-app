@@ -284,7 +284,8 @@ header.bar .wrap {
 main {
   padding-block: 18px;
 }
-#main {
+#main,
+.mainpic {
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1861,8 +1862,11 @@ select.in.pulse {
 }
 .two {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+.two > * {
+  min-width: 0;
 }
 .field {
   display: flex;
@@ -2420,7 +2424,8 @@ body.peek .side {
   grid-column: span 12;
   min-width: 0;
 }
-#main {
+#main,
+.mainpic {
   container-type: inline-size;
 }
 .krow {
@@ -2945,13 +2950,17 @@ button.kpi {
   .crow2 .cmore {
     grid-column: 1/-1;
     justify-content: flex-start;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     padding-left: 22px;
   }
+  /* the two lists share a row, the buttons go under them */
   .crow2 .cmore select {
-    flex: 1;
+    flex: 1 1 40%;
     min-width: 0;
     max-width: none;
+  }
+  .crow2 .cmore .minibtn {
+    order: 1;
   }
 }
 .crumbs {
@@ -3694,5 +3703,21 @@ button.kpi {
   select,
   textarea {
     font-size: 16px !important;
+  }
+}
+/* iPhones draw date and month fields at their own size, wider than the space they get, so they ran into the
+   field beside them. Without the built-in look they keep to their column; tapping still opens the wheel. */
+@supports (-webkit-touch-callout: none) {
+  input[type='date'],
+  input[type='month'] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 46px;
+  }
+  input::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: left;
   }
 }
