@@ -1,6 +1,7 @@
 // Choosing an icon: a searchable grid of the app's own icons, in a window of its own or inside a form.
 import { LIBRARY, iconFor, iconName, iconSVG, searchIcons } from '../iconLibrary.js';
 import { $, esc, focusField, sheetHTML, tile } from './dom.js';
+import { EDIT } from './icons.js';
 import { closeLayer } from './overlays.js';
 import { ui } from './state.js';
 
@@ -88,7 +89,7 @@ const FIELD_COLOR = 'var(--accent)';
 
 /** A name field with its icon in front, for forms that make something new or edit it. */
 export function nameWithIcon({ id, label, value = '', placeholder, icon = '' }) {
-  return `<div class="field"><label for="${id}">${esc(label)}</label><div class="icname"><button type="button" class="icbtn" data-a="iconopen" data-icon="${esc(icon)}" aria-label="Choose an icon" aria-expanded="false">${tile(value, FIELD_COLOR, icon)}</button><input class="in" id="${id}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off" data-a="iconname"></div><div class="icslot"></div></div>`;
+  return `<div class="field"><label for="${id}">${esc(label)}</label><div class="icname"><button type="button" class="icbtn" data-a="iconopen" data-icon="${esc(icon)}" aria-label="Choose an icon" aria-expanded="false">${tile(value, FIELD_COLOR, icon)}${EDIT}</button><input class="in" id="${id}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off" data-a="iconname"></div><div class="icslot"></div></div>`;
 }
 
 /** The icon chosen in a nameWithIcon field, or '' when it should follow the name. */
@@ -96,7 +97,7 @@ export const chosenIcon = () => $('#layer .icname .icbtn')?.dataset.icon || '';
 
 const nameField = () => $('#layer .icname input');
 function redrawButton() {
-  $('#layer .icname .icbtn').innerHTML = tile(nameField().value, FIELD_COLOR, chosenIcon());
+  $('#layer .icname .icbtn').innerHTML = tile(nameField().value, FIELD_COLOR, chosenIcon()) + EDIT;
 }
 
 /** What each data-a button does. */

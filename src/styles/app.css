@@ -2799,7 +2799,7 @@ button.kpi {
 }
 .crow2 {
   display: grid;
-  grid-template-columns: auto minmax(120px, 1.3fr) auto minmax(90px, 1fr) minmax(0, auto);
+  grid-template-columns: auto minmax(150px, 1.6fr) auto minmax(56px, 1fr) minmax(0, auto);
   gap: 10px;
   align-items: center;
   padding: 8px 12px 8px 16px;

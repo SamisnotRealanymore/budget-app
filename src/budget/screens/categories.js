@@ -9,6 +9,7 @@ import { askConfirm } from './confirm.js';
 import { $, esc, focusField, sheetHTML, tile, toast } from './dom.js';
 import { openDrill } from './drill.js';
 import { mName, mShort, money, monthsBack, shiftMonth } from './format.js';
+import { EDIT } from './icons.js';
 import { chosenIcon, nameWithIcon, openIconSheet } from './iconPicker.js';
 import { closeLayer, closeOv, openOv } from './overlays.js';
 import { refresh } from './shell.js';
@@ -94,7 +95,7 @@ function catUsage() {
 
 /** The category's icon as a button that opens the icon library. */
 export const iconButton = (c) =>
-  `<button type="button" class="icbtn" data-a="caticon" data-c="${esc(c.name)}" aria-label="Change the icon of ${esc(c.name)}" title="Change icon">${tile(c.name, c.color)}</button>`;
+  `<button type="button" class="icbtn" data-a="caticon" data-c="${esc(c.name)}" aria-label="Change the icon of ${esc(c.name)}" title="Change icon">${tile(c.name, c.color)}${EDIT}</button>`;
 
 export function renderCategories() {
   const use = catUsage();

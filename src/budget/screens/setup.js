@@ -1,4 +1,5 @@
 // First time: a short tour, then picking categories step by step.
+import { iconSVG } from '../iconLibrary.js';
 import { openAlertSetup } from './alerts.js';
 import { catBy, groupOf, isLive } from './calc.js';
 import { parseMoneyOr0 } from '../money.js';
@@ -137,28 +138,28 @@ function setupState() {
   };
 }
 
-/** @type {[title: string, text: string, emoji: string, draw?: () => string][]} */
+/** @type {[title: string, text: string, icon: string, draw?: () => string][]} */
 const TOUR = [
   [
     'Your budget, private',
     "Everything you type is locked on your phone before it's saved. Nobody else can read it, not even the person who runs the app.",
-    '🔒',
+    'lock',
   ],
-  ['Put it on your home screen', '', '📲', () => installHTML()],
+  ['Put it on your home screen', '', 'phone', () => installHTML()],
   [
     'Overview',
     "The dark card shows what's left to spend this month and about how much a day. Below it: what needs your attention and each category.",
-    '🏠',
+    'home',
   ],
   [
     'Activity, Budget and Goals',
     "Activity is every transaction. Budget is your plan for the month. Goals is what you're saving for. Debt (in the menu) tracks what you owe.",
-    '📊',
+    'pie',
   ],
   [
     'Transactions come in by themselves',
     'Connect your Gmail bank alerts and purchases show up within minutes. You can also add one by hand or import a statement.',
-    '✉️',
+    'mail',
   ],
 ];
 function openTour(thenSetup) {
@@ -175,7 +176,7 @@ export function drawTour() {
   $('#layer').innerHTML =
     `<div class="onb" role="dialog" aria-modal="true" aria-label="Welcome tour"><div class="onbin">
    <div class="onbtop"><span class="dots">${TOUR.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><button class="link" data-a="tourskip">${setup.thenSetup ? 'Skip tour' : 'Close'}</button></div>
-   <div class="onbhero"><span class="onbemo" aria-hidden="true">${e}</span><h2>${esc(t)}</h2>${fn ? `<div class="onbtext">${fn()}</div>` : `<p>${esc(b)}</p>`}</div>
+   <div class="onbhero"><span class="onbemo" aria-hidden="true">${iconSVG(e)}</span><h2>${esc(t)}</h2>${fn ? `<div class="onbtext">${fn()}</div>` : `<p>${esc(b)}</p>`}</div>
    <div class="onbbtns">${i ? `<button class="btn" data-a="tourback">Back</button>` : '<span></span>'}<button class="btn primary" data-a="tournext">${last ? (setup.thenSetup ? 'Set up my budget' : 'Done') : 'Next'}</button></div></div></div>`;
 }
 
@@ -262,8 +263,8 @@ function drawSetup() {
   if (st === 'finish') {
     title = 'Almost done';
     sub = 'Two optional extras. You can do both later from the menu and Settings.';
-    body = `<div class="rows"><button class="trow linkrow" data-a="sudone" data-then="debt"><span>💳 Add your debts<small>Credit cards, student loans, car loans. See what's due and when you'll be debt-free.</small></span><span>›</span></button>
-      <button class="trow linkrow" data-a="sudone" data-then="alerts"><span>✉️ Connect bank alerts from Gmail<small>Purchases show up by themselves. Best done on a computer, about 5 minutes.</small></span><span>›</span></button></div>`;
+    body = `<div class="rows"><button class="trow linkrow" data-a="sudone" data-then="debt"><span>Add your debts<small>Credit cards, student loans, car loans. See what's due and when you'll be debt-free.</small></span><span>›</span></button>
+      <button class="trow linkrow" data-a="sudone" data-then="alerts"><span>Connect bank alerts from Gmail<small>Purchases show up by themselves. Best done on a computer, about 5 minutes.</small></span><span>›</span></button></div>`;
   }
   const n = SETUP_STEPS.length,
     last = st === 'finish';

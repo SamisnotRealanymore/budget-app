@@ -118,6 +118,11 @@ h3,
 .ico-b {
   fill: color-mix(in srgb, currentColor 20%, transparent);
 }
+.onbemo .ico {
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+}
 .icmini {
   display: inline-grid;
   flex: none;
@@ -127,30 +132,30 @@ h3,
   width: 17px;
   height: 17px;
 }
-/* a tile that opens the icon library; the dot in its corner says it can be changed */
+/* a tile that opens the icon library; the pencil in its corner says so */
 .icbtn {
   padding: 0;
   border: 0;
   background: none;
   border-radius: var(--r-md);
   flex: none;
-}
-button.icbtn .tile {
   position: relative;
 }
 button.icbtn:hover .tile {
   background: color-mix(in srgb, var(--cc) 30%, var(--surface));
 }
-button.icbtn .tile::after {
-  content: '';
+.icedit {
   position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 11px;
-  height: 11px;
+  right: -5px;
+  bottom: -5px;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
-  border: 2px solid var(--surface);
-  background: var(--accent);
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: 0 1px 3px rgba(30, 24, 20, 0.25);
 }
 .icname {
   display: flex;
@@ -176,6 +181,9 @@ button.icbtn .tile::after {
 }
 .icpanel .search {
   flex: none;
+}
+.icpanel .search input {
+  padding-left: 34px;
 }
 .icslot .icpanel {
   margin-top: 10px;

@@ -50,6 +50,7 @@ The API tests also need the keys that `npx supabase status` prints; `.github/wor
 | `src/store.js`, `src/merge.js` | The encrypted copy on the device, syncing it, and combining edits from two devices |
 | `src/budget/backend.js` | The budget's rules: everything that reads or changes records. It runs on the device, not on a server |
 | `src/budget/screens/` | One file per screen. `calc.js` is the budget math, `events.js` routes clicks to the screens |
+| `src/budget/iconLibrary.js` | The icons people can pick, and which one fits a name |
 | `src/focus.js` | Keyboard and screen reader focus for everything that opens over the page |
 | `src/budget/projects.js` | Projects: a budget, its spending and its change log, kept apart from the monthly budget |
 | `src/receipts/` | Receipts: reading them on the device, storing them encrypted, and the download |
